@@ -1,0 +1,370 @@
+---
+interface Props {
+	elementId?: string;
+	code?: string;
+}
+
+const { elementId = 'void', code = '01' } = Astro.props;
+---
+
+<div class="wf-fx-root" data-fx-element={elementId} aria-hidden="true">
+	<!-- Глубинный слой 1: гигантский номер + диагональный энергетический крест -->
+	<div class="wf-fx-parallax-deep">
+		<span class="wf-fx-watermark" data-fx-watermark>{code}</span>
+		<div class="wf-fx-crest"></div>
+	</div>
+
+	<!-- Эффекты Разреза / Бездны (Excalibur) -->
+	<div class="wf-fx-layer wf-fx-void">
+		<span class="wf-slash wf-slash-1"></span>
+		<span class="wf-slash wf-slash-2"></span>
+		<span class="wf-slash wf-slash-3"></span>
+		<span class="wf-mote wf-mote-1"></span>
+		<span class="wf-mote wf-mote-2"></span>
+		<span class="wf-mote wf-mote-3"></span>
+		<span class="wf-mote wf-mote-4"></span>
+	</div>
+
+	<!-- Эффекты Магнетизма (Mag) -->
+	<div class="wf-fx-layer wf-fx-magnetic">
+		<span class="wf-mag-ring wf-mag-ring-1"></span>
+		<span class="wf-mag-ring wf-mag-ring-2"></span>
+		<span class="wf-mag-ring wf-mag-ring-3"></span>
+		<span class="wf-shard wf-shard-1"></span>
+		<span class="wf-shard wf-shard-2"></span>
+		<span class="wf-shard wf-shard-3"></span>
+	</div>
+
+	<!-- Эффекты Электричества (Volt) -->
+	<div class="wf-fx-layer wf-fx-electric">
+		<svg class="wf-bolt wf-bolt-1" viewBox="0 0 140 240" fill="none">
+			<path
+				d="M78 6L46 86H86L34 176L62 124H24L78 6Z"
+				stroke="currentColor"
+				stroke-width="2.4"
+				stroke-linejoin="round"
+			/>
+		</svg>
+		<svg class="wf-bolt wf-bolt-2" viewBox="0 0 120 200" fill="none">
+			<path
+				d="M84 14L40 84L74 92L28 186"
+				stroke="currentColor"
+				stroke-width="2.2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			/>
+		</svg>
+		<span class="wf-spark wf-spark-1"></span>
+		<span class="wf-spark wf-spark-2"></span>
+		<span class="wf-spark wf-spark-3"></span>
+	</div>
+
+	<!-- Эффекты Огня / Термии -->
+	<div class="wf-fx-layer wf-fx-heat">
+		<span class="wf-ember wf-ember-1"></span>
+		<span class="wf-ember wf-ember-2"></span>
+		<span class="wf-ember wf-ember-3"></span>
+		<span class="wf-ember wf-ember-4"></span>
+		<span class="wf-ember wf-ember-5"></span>
+	</div>
+
+	<!-- Эффекты Токсина / Вируса -->
+	<div class="wf-fx-layer wf-fx-toxin">
+		<span class="wf-spore wf-spore-1"></span>
+		<span class="wf-spore wf-spore-2"></span>
+		<span class="wf-spore wf-spore-3"></span>
+		<span class="wf-spore wf-spore-4"></span>
+	</div>
+</div>
+
+<style>
+	.wf-fx-root {
+		position: absolute;
+		inset: 0;
+		overflow: hidden;
+		pointer-events: none;
+		z-index: 1;
+	}
+
+	.wf-fx-parallax-deep {
+		position: absolute;
+		inset: 0;
+		transform: translate3d(calc(var(--px, 0) * -18px), calc(var(--py, 0) * -14px), 0);
+		transition: transform 0.18s ease-out;
+	}
+
+	.wf-fx-watermark {
+		position: absolute;
+		top: -0.08em;
+		left: 4%;
+		font-family: var(--wf-font-hud, 'Orbitron', sans-serif);
+		font-size: clamp(6.5rem, 15vw, 12.5rem);
+		font-weight: 800;
+		line-height: 0.9;
+		color: transparent;
+		-webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.11);
+		user-select: none;
+		transition: opacity 0.25s ease;
+	}
+
+	.wf-fx-crest {
+		position: absolute;
+		width: 72%;
+		aspect-ratio: 1;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%) rotate(-12deg);
+		border-radius: 28%;
+		background:
+			linear-gradient(135deg, var(--el-glow, rgba(242, 211, 124, 0.22)) 0%, transparent 55%),
+			radial-gradient(circle, var(--el-tint, rgba(56, 217, 245, 0.18)) 0%, transparent 68%);
+		filter: blur(2px);
+		opacity: 0.85;
+	}
+
+	.wf-fx-layer {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		transition: opacity 0.35s ease;
+		transform: translate3d(calc(var(--px, 0) * 14px), calc(var(--py, 0) * 10px), 0);
+	}
+
+	.wf-fx-root[data-fx-element='void'] .wf-fx-void,
+	.wf-fx-root[data-fx-element='magnetic'] .wf-fx-magnetic,
+	.wf-fx-root[data-fx-element='electric'] .wf-fx-electric,
+	.wf-fx-root[data-fx-element='heat'] .wf-fx-heat,
+	.wf-fx-root[data-fx-element='toxin'] .wf-fx-toxin {
+		opacity: 1;
+	}
+
+	/* === VOID / SLASH === */
+	.wf-slash {
+		position: absolute;
+		height: 2px;
+		border-radius: 999px;
+		background: linear-gradient(90deg, transparent, #f6dc8a, #70e8ff, transparent);
+		box-shadow: 0 0 18px rgba(112, 232, 255, 0.65);
+		opacity: 0;
+		transform-origin: center;
+	}
+
+	.wf-slash-1 {
+		width: 68%;
+		top: 28%;
+		left: 16%;
+		animation: wf-slash-sweep 3.8s ease-in-out infinite;
+	}
+
+	.wf-slash-2 {
+		width: 54%;
+		top: 56%;
+		left: 24%;
+		animation: wf-slash-sweep 3.8s ease-in-out 1.2s infinite;
+	}
+
+	.wf-slash-3 {
+		width: 44%;
+		top: 42%;
+		left: 32%;
+		animation: wf-slash-sweep-rev 4.4s ease-in-out 0.6s infinite;
+	}
+
+	.wf-mote {
+		position: absolute;
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: #f6dc8a;
+		box-shadow: 0 0 14px #f6dc8a;
+		animation: wf-float-up 5.5s linear infinite;
+	}
+
+	.wf-mote-1 { left: 22%; bottom: 18%; animation-delay: 0s; }
+	.wf-mote-2 { left: 74%; bottom: 12%; animation-delay: 1.4s; background: #70e8ff; box-shadow: 0 0 14px #70e8ff; }
+	.wf-mote-3 { left: 36%; bottom: 8%; animation-delay: 2.8s; }
+	.wf-mote-4 { left: 62%; bottom: 24%; animation-delay: 4s; background: #70e8ff; }
+
+	/* === MAGNETIC === */
+	.wf-mag-ring {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		border-radius: 999px;
+		border: 1.5px solid rgba(139, 155, 255, 0.48);
+		box-shadow: 0 0 22px rgba(56, 189, 248, 0.2);
+	}
+
+	.wf-mag-ring-1 {
+		width: 310px;
+		height: 310px;
+		margin: -155px 0 0 -155px;
+		animation: wf-mag-orbit 9s linear infinite;
+	}
+
+	.wf-mag-ring-2 {
+		width: 230px;
+		height: 230px;
+		margin: -115px 0 0 -115px;
+		border-style: dashed;
+		border-color: rgba(56, 189, 248, 0.55);
+		animation: wf-mag-orbit-rev 7s linear infinite;
+	}
+
+	.wf-mag-ring-3 {
+		width: 380px;
+		height: 150px;
+		margin: -75px 0 0 -190px;
+		border-color: rgba(167, 139, 250, 0.4);
+		animation: wf-mag-tilt 6s ease-in-out infinite;
+	}
+
+	.wf-shard {
+		position: absolute;
+		width: 10px;
+		height: 16px;
+		background: linear-gradient(160deg, #98a8ff, #38bdf8);
+		clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+		box-shadow: 0 0 16px rgba(139, 155, 255, 0.7);
+		animation: wf-levitate 4.4s ease-in-out infinite;
+	}
+
+	.wf-shard-1 { left: 20%; top: 32%; animation-delay: 0s; }
+	.wf-shard-2 { right: 20%; top: 26%; animation-delay: 1.3s; }
+	.wf-shard-3 { left: 26%; bottom: 26%; animation-delay: 2.5s; }
+
+	/* === ELECTRIC === */
+	.wf-bolt {
+		position: absolute;
+		color: #46f4ff;
+		filter: drop-shadow(0 0 12px #46f4ff);
+		opacity: 0;
+	}
+
+	.wf-bolt-1 {
+		width: 120px;
+		top: 14%;
+		left: 16%;
+		animation: wf-arc-flash 2.6s ease-in-out infinite;
+	}
+
+	.wf-bolt-2 {
+		width: 105px;
+		top: 26%;
+		right: 14%;
+		color: #a3ff57;
+		filter: drop-shadow(0 0 12px #a3ff57);
+		animation: wf-arc-flash 2.6s ease-in-out 1.1s infinite;
+	}
+
+	.wf-spark {
+		position: absolute;
+		width: 52px;
+		height: 2px;
+		background: linear-gradient(90deg, transparent, #46f4ff, #ffffff);
+		box-shadow: 0 0 12px #46f4ff;
+		animation: wf-spark-zip 1.8s linear infinite;
+	}
+
+	.wf-spark-1 { top: 36%; left: 10%; animation-delay: 0s; }
+	.wf-spark-2 { top: 62%; left: 18%; animation-delay: 0.6s; }
+	.wf-spark-3 { top: 48%; right: 12%; animation-delay: 1.2s; }
+
+	/* === HEAT === */
+	.wf-ember {
+		position: absolute;
+		width: 7px;
+		height: 7px;
+		border-radius: 999px;
+		background: #ff7a45;
+		box-shadow: 0 0 16px #ff7a45, 0 0 28px #fbbf24;
+		animation: wf-float-up 4.2s ease-in infinite;
+	}
+
+	.wf-ember-1 { left: 18%; bottom: 10%; animation-delay: 0s; }
+	.wf-ember-2 { left: 38%; bottom: 14%; animation-delay: 0.9s; background: #fbbf24; }
+	.wf-ember-3 { left: 58%; bottom: 8%; animation-delay: 1.8s; }
+	.wf-ember-4 { left: 76%; bottom: 16%; animation-delay: 2.5s; background: #fbbf24; }
+	.wf-ember-5 { left: 48%; bottom: 20%; animation-delay: 3.1s; }
+
+	/* === TOXIN === */
+	.wf-spore {
+		position: absolute;
+		width: 12px;
+		height: 12px;
+		border-radius: 999px;
+		background: radial-gradient(circle, #a3e635 0%, rgba(62, 232, 158, 0.15) 72%);
+		box-shadow: 0 0 18px rgba(62, 232, 158, 0.55);
+		animation: wf-levitate 5.2s ease-in-out infinite;
+	}
+
+	.wf-spore-1 { left: 18%; top: 24%; animation-delay: 0s; }
+	.wf-spore-2 { right: 20%; top: 38%; animation-delay: 1.3s; }
+	.wf-spore-3 { left: 30%; bottom: 22%; animation-delay: 2.4s; }
+	.wf-spore-4 { right: 26%; bottom: 26%; animation-delay: 3.6s; }
+
+	@keyframes wf-slash-sweep {
+		0%, 100% { opacity: 0; transform: rotate(-28deg) translateX(-40px) scaleX(0.4); }
+		20%, 40% { opacity: 0.9; transform: rotate(-28deg) translateX(10px) scaleX(1); }
+		60% { opacity: 0; transform: rotate(-28deg) translateX(55px) scaleX(0.5); }
+	}
+
+	@keyframes wf-slash-sweep-rev {
+		0%, 100% { opacity: 0; transform: rotate(22deg) translateX(30px) scaleX(0.4); }
+		30%, 50% { opacity: 0.78; transform: rotate(22deg) translateX(-10px) scaleX(1); }
+		75% { opacity: 0; transform: rotate(22deg) translateX(-45px) scaleX(0.5); }
+	}
+
+	@keyframes wf-float-up {
+		0% { opacity: 0; transform: translateY(18px) scale(0.7); }
+		25% { opacity: 0.9; }
+		100% { opacity: 0; transform: translateY(-220px) scale(1.15); }
+	}
+
+	@keyframes wf-mag-orbit {
+		from { transform: rotateX(58deg) rotateZ(0deg); }
+		to { transform: rotateX(58deg) rotateZ(360deg); }
+	}
+
+	@keyframes wf-mag-orbit-rev {
+		from { transform: rotateY(48deg) rotateZ(360deg); }
+		to { transform: rotateY(48deg) rotateZ(0deg); }
+	}
+
+	@keyframes wf-mag-tilt {
+		0%, 100% { transform: rotate(-16deg) scale(1); opacity: 0.45; }
+		50% { transform: rotate(12deg) scale(1.06); opacity: 0.85; }
+	}
+
+	@keyframes wf-levitate {
+		0%, 100% { transform: translateY(0px) rotate(0deg); }
+		50% { transform: translateY(-16px) rotate(12deg); }
+	}
+
+	@keyframes wf-arc-flash {
+		0%, 64%, 100% { opacity: 0; transform: scale(0.92); }
+		68%, 74% { opacity: 0.95; transform: scale(1.04); }
+		78% { opacity: 0.25; }
+		82% { opacity: 0.9; }
+	}
+
+	@keyframes wf-spark-zip {
+		0% { opacity: 0; transform: translateX(-30px) rotate(-14deg) scaleX(0.5); }
+		20% { opacity: 1; }
+		100% { opacity: 0; transform: translateX(140px) rotate(-14deg) scaleX(1.3); }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.wf-slash,
+		.wf-mote,
+		.wf-mag-ring,
+		.wf-shard,
+		.wf-bolt,
+		.wf-spark,
+		.wf-ember,
+		.wf-spore {
+			animation: none !important;
+			opacity: 0.45;
+		}
+	}
+</style>

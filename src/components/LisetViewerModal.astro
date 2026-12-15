@@ -1,0 +1,585 @@
+---
+import { Image } from 'astro:assets';
+import lisetPoster from '../assets/liset-prime.jpg';
+import { withBase } from '../utils/url';
+
+const modelUrl = withBase('/models/liset_prime.glb');
+const starChartUrl = withBase('/worlds/star-chart-and-open-worlds/');
+const rotationsUrl = withBase('/worlds/planet-rotations/');
+---
+
+<div
+	class="liset-modal"
+	id="liset-modal"
+	hidden
+	role="dialog"
+	aria-modal="true"
+	aria-labelledby="liset-modal-title"
+	data-model-url={modelUrl}
+>
+	<div class="liset-backdrop" data-close-liset></div>
+
+	<div class="liset-dialog">
+		<header class="liset-dialog-head">
+			<div class="liset-head-title">
+				<span class="liset-tag">ORBITER // LISET PRIME 3D</span>
+				<h2 id="liset-modal-title">Ангар орбитального корабля</h2>
+			</div>
+
+			<div class="liset-head-actions">
+				<button type="button" class="liset-btn-ghost" id="liset-spin-btn" aria-pressed="true">
+					Автовращение: ВКЛ
+				</button>
+				<button type="button" class="liset-btn-ghost" id="liset-reset-btn">Сброс камеры</button>
+				<button
+					type="button"
+					class="liset-close-btn"
+					data-close-liset
+					aria-label="Закрыть 3D-ангар"
+				>
+					✕
+				</button>
+			</div>
+		</header>
+
+		<div class="liset-viewport-wrap">
+			<!-- Заставка/предзагрузка до готовности WebGL -->
+			<div class="liset-loading-overlay" id="liset-loading">
+				<Image src={lisetPoster} alt="Liset Prime" width={960} class="liset-poster-bg" />
+				<div class="liset-loading-hud">
+					<span class="liset-loader-badge">ПРЕДЗАГРУЗКА 3D-МОДЕЛИ</span>
+					<div class="liset-progress-track">
+						<div class="liset-progress-fill" id="liset-progress-fill"></div>
+					</div>
+					<p class="liset-progress-text" id="liset-progress-text">
+						Подготовка сцены Liset Prime...
+					</p>
+				</div>
+			</div>
+
+			<!-- Контейнер Three.js Canvas -->
+			<div class="liset-canvas-host" id="liset-canvas-host"></div>
+
+			<div class="liset-hint">
+				<span>ЛКМ / палец — вращать</span>
+				<span>Колёсико — масштаб</span>
+			</div>
+		</div>
+
+		<footer class="liset-dialog-foot">
+			<div class="liset-foot-info">
+				<strong>Liset Prime</strong>
+				<span>Готов к запуску навигации по планетам Системы Источника</span>
+			</div>
+			<div class="liset-foot-links">
+				<a href={rotationsUrl} class="liset-btn-ghost">Ротация планет</a>
+				<a href={starChartUrl} class="liset-btn-launch">
+					<span>Начать путешествие</span>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+						<path d="M5 12h14M13 6l6 6-6 6" />
+					</svg>
+				</a>
+			</div>
+		</footer>
+	</div>
+</div>
+
+<script>
+	import {
+		preloadGlb,
+		scheduleIdlePreload,
+		subscribePreloadProgress,
+		type PreloadProgress,
+	} from '../utils/modelPreloader';
+
+	const modal = document.getElementById('liset-modal');
+	const modelUrl = modal?.dataset.modelUrl || '';
+	const canvasHost = document.getElementById('liset-canvas-host');
+	const loadingOverlay = document.getElementById('liset-loading');
+	const progressFill = document.getElementById('liset-progress-fill');
+	const progressText = document.getElementById('liset-progress-text');
+	const spinBtn = document.getElementById('liset-spin-btn');
+	const resetBtn = document.getElementById('liset-reset-btn');
+	const externalStatusBadges = document.querySelectorAll<HTMLElement>('[data-liset-preload-label]');
+
+	let sceneMounted = false;
+	let isOpen = false;
+	let autoSpin = true;
+	let rafId = 0;
+	let renderer: import('three').WebGLRenderer | null = null;
+	let camera: import('three').PerspectiveCamera | null = null;
+	let controls: import('three/examples/jsm/controls/OrbitControls.js').OrbitControls | null = null;
+	let scene: import('three').Scene | null = null;
+	let defaultCamPos: import('three').Vector3 | null = null;
+
+	function updatePreloadBadges(state: PreloadProgress) {
+		externalStatusBadges.forEach((el) => {
+			if (state.status === 'ready') {
+				el.textContent = '3D готово';
+				el.dataset.state = 'ready';
+			} else if (state.status === 'loading') {
+				el.textContent = `Буфер ${state.percent}%`;
+				el.dataset.state = 'loading';
+			} else if (state.status === 'error') {
+				el.textContent = '3D ошибка';
+				el.dataset.state = 'error';
+			} else {
+				el.textContent = '3D ожидание';
+				el.dataset.state = 'idle';
+			}
+		});
+
+		if (progressFill) {
+			progressFill.style.width = `${state.percent}%`;
+		}
+		if (progressText) {
+			if (state.status === 'loading') {
+				const loadedMb = (state.loadedBytes / (1024 * 1024)).toFixed(1);
+				const totalMb = state.totalBytes > 0 ? (state.totalBytes / (1024 * 1024)).toFixed(1) : '4.3';
+				progressText.textContent = `Загрузка модели: ${state.percent}% (${loadedMb} / ${totalMb} МБ)`;
+			} else if (state.status === 'ready') {
+				progressText.textContent = 'Сборка 3D-геометрии и материалов Орокин...';
+			} else if (state.status === 'error') {
+				progressText.textContent = `Ошибка загрузки: ${state.error || 'повторите попытку'}`;
+			}
+		}
+	}
+
+	if (modelUrl) {
+		subscribePreloadProgress(modelUrl, updatePreloadBadges);
+		scheduleIdlePreload(modelUrl, 1600);
+	}
+
+	async function ensureThreeScene() {
+		if (sceneMounted || !canvasHost || !modelUrl) return;
+		sceneMounted = true;
+
+		try {
+			const [buffer, THREE, { GLTFLoader }, { OrbitControls }, { RoomEnvironment }] =
+				await Promise.all([
+					preloadGlb(modelUrl),
+					import('three'),
+					import('three/examples/jsm/loaders/GLTFLoader.js'),
+					import('three/examples/jsm/controls/OrbitControls.js'),
+					import('three/examples/jsm/environments/RoomEnvironment.js'),
+				]);
+
+			const width = Math.max(canvasHost.clientWidth, 320);
+			const height = Math.max(canvasHost.clientHeight, 320);
+
+			renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+			renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+			renderer.setSize(width, height);
+			renderer.toneMapping = THREE.ACESFilmicToneMapping;
+			renderer.toneMappingExposure = 1.15;
+			canvasHost.replaceChildren(renderer.domElement);
+
+			scene = new THREE.Scene();
+			const pmrem = new THREE.PMREMGenerator(renderer);
+			scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+			pmrem.dispose();
+
+			camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 400);
+
+			// Атмосферное освещение Орокин (тёплое золото + холодный свет Бездны)
+			const keyLight = new THREE.DirectionalLight(0xfff1cf, 2.2);
+			keyLight.position.set(18, 22, 20);
+			scene.add(keyLight);
+
+			const rimLight = new THREE.DirectionalLight(0x38d9f5, 1.8);
+			rimLight.position.set(-22, 10, -18);
+			scene.add(rimLight);
+
+			const loader = new GLTFLoader();
+			const gltf = await new Promise<import('three/examples/jsm/loaders/GLTFLoader.js').GLTF>(
+				(resolve, reject) => {
+					loader.parse(buffer.slice(0), '', resolve, reject);
+				}
+			);
+
+			const ship = gltf.scene;
+			const box = new THREE.Box3().setFromObject(ship);
+			const center = box.getCenter(new THREE.Vector3());
+			const size = box.getSize(new THREE.Vector3());
+			ship.position.sub(center);
+
+			const maxDim = Math.max(size.x, size.y, size.z) || 1;
+			const scale = 12 / maxDim;
+			ship.scale.setScalar(scale);
+			ship.rotation.y = Math.PI * 0.22;
+			scene.add(ship);
+
+			// Лёгкое звёздное поле вокруг корабля
+			const starCount = 260;
+			const starPos = new Float32Array(starCount * 3);
+			for (let i = 0; i < starCount; i++) {
+				starPos[i * 3] = (Math.random() - 0.5) * 65;
+				starPos[i * 3 + 1] = (Math.random() - 0.5) * 40;
+				starPos[i * 3 + 2] = (Math.random() - 0.5) * 65;
+			}
+			const starGeom = new THREE.BufferGeometry();
+			starGeom.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+			const starMat = new THREE.PointsMaterial({
+				color: 0xbfefff,
+				size: 0.16,
+				transparent: true,
+				opacity: 0.72,
+			});
+			scene.add(new THREE.Points(starGeom, starMat));
+
+			defaultCamPos = new THREE.Vector3(10.5, 5.2, 11.8);
+			camera.position.copy(defaultCamPos);
+
+			controls = new OrbitControls(camera, renderer.domElement);
+			controls.enableDamping = true;
+			controls.dampingFactor = 0.06;
+			controls.enablePan = false;
+			controls.minDistance = 6.5;
+			controls.maxDistance = 26;
+			controls.autoRotate = autoSpin;
+			controls.autoRotateSpeed = 1.15;
+			controls.update();
+
+			loadingOverlay?.classList.add('is-hidden');
+
+			const handleResize = () => {
+				if (!canvasHost || !renderer || !camera) return;
+				const w = canvasHost.clientWidth;
+				const h = canvasHost.clientHeight;
+				if (w > 0 && h > 0) {
+					camera.aspect = w / h;
+					camera.updateProjectionMatrix();
+					renderer.setSize(w, h);
+				}
+			};
+
+			const ro = new ResizeObserver(handleResize);
+			ro.observe(canvasHost);
+
+			const tick = () => {
+				if (!isOpen || document.hidden) {
+					rafId = 0;
+					return;
+				}
+				controls?.update();
+				if (renderer && scene && camera) {
+					renderer.render(scene, camera);
+				}
+				rafId = requestAnimationFrame(tick);
+			};
+
+			(modal as HTMLElement & { __startRender?: () => void }).__startRender = () => {
+				handleResize();
+				if (!rafId) tick();
+			};
+
+			if (isOpen) tick();
+		} catch (err) {
+			sceneMounted = false;
+			if (progressText) {
+				progressText.textContent =
+					err instanceof Error ? `Не удалось инициализировать 3D: ${err.message}` : 'Ошибка 3D';
+			}
+		}
+	}
+
+	function openLisetModal() {
+		if (!modal) return;
+		modal.hidden = false;
+		isOpen = true;
+		document.body.style.overflow = 'hidden';
+		void ensureThreeScene();
+		const startRender = (modal as HTMLElement & { __startRender?: () => void }).__startRender;
+		startRender?.();
+	}
+
+	function closeLisetModal() {
+		if (!modal) return;
+		modal.hidden = true;
+		isOpen = false;
+		document.body.style.overflow = '';
+		if (rafId) {
+			cancelAnimationFrame(rafId);
+			rafId = 0;
+		}
+	}
+
+	document.querySelectorAll('[data-open-liset]').forEach((el) => {
+		el.addEventListener('click', openLisetModal);
+	});
+
+	document.querySelectorAll('[data-close-liset]').forEach((el) => {
+		el.addEventListener('click', closeLisetModal);
+	});
+
+	window.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && isOpen) closeLisetModal();
+	});
+
+	spinBtn?.addEventListener('click', () => {
+		autoSpin = !autoSpin;
+		if (controls) controls.autoRotate = autoSpin;
+		spinBtn.setAttribute('aria-pressed', String(autoSpin));
+		spinBtn.textContent = `Автовращение: ${autoSpin ? 'ВКЛ' : 'ВЫКЛ'}`;
+	});
+
+	resetBtn?.addEventListener('click', () => {
+		if (camera && controls && defaultCamPos) {
+			camera.position.copy(defaultCamPos);
+			controls.target.set(0, 0, 0);
+			controls.update();
+		}
+	});
+</script>
+
+<style>
+	.liset-modal[hidden] {
+		display: none;
+	}
+
+	.liset-modal {
+		position: fixed;
+		inset: 0;
+		z-index: 120;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+	}
+
+	.liset-backdrop {
+		position: absolute;
+		inset: 0;
+		background: rgba(4, 7, 15, 0.82);
+		backdrop-filter: blur(12px);
+	}
+
+	.liset-dialog {
+		position: relative;
+		width: min(980px, 100%);
+		border-radius: 24px;
+		background: linear-gradient(160deg, rgba(20, 26, 44, 0.98), rgba(9, 13, 24, 0.99));
+		border: 1px solid rgba(242, 211, 124, 0.28);
+		box-shadow: 0 36px 90px rgba(0, 0, 0, 0.72);
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.liset-dialog-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 1rem 1.3rem;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+		flex-wrap: wrap;
+	}
+
+	.liset-tag {
+		display: block;
+		font-family: var(--wf-font-hud, 'Orbitron', sans-serif);
+		font-size: 0.66rem;
+		letter-spacing: 0.14em;
+		color: #f2d37c;
+		margin-bottom: 0.2rem;
+	}
+
+	.liset-head-title h2 {
+		margin: 0;
+		font-family: var(--wf-font-display, 'Exo 2 Variable', sans-serif);
+		font-size: 1.25rem;
+		color: #ffffff;
+	}
+
+	.liset-head-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	.liset-btn-ghost {
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		background: rgba(255, 255, 255, 0.05);
+		color: #d7e4fb;
+		padding: 0.48rem 0.85rem;
+		border-radius: 999px;
+		font-size: 0.78rem;
+		font-weight: 600;
+		cursor: pointer;
+		text-decoration: none;
+		transition: border-color 0.18s ease, background-color 0.18s ease;
+	}
+
+	.liset-btn-ghost:hover {
+		border-color: #38d9f5;
+		background: rgba(56, 217, 245, 0.12);
+	}
+
+	.liset-close-btn {
+		width: 34px;
+		height: 34px;
+		border-radius: 999px;
+		border: 1px solid rgba(255, 255, 255, 0.16);
+		background: rgba(255, 255, 255, 0.08);
+		color: #ffffff;
+		cursor: pointer;
+		font-size: 0.95rem;
+	}
+
+	.liset-viewport-wrap {
+		position: relative;
+		height: clamp(320px, 54vh, 490px);
+		background:
+			radial-gradient(circle at 50% 45%, rgba(56, 217, 245, 0.14), transparent 62%),
+			radial-gradient(circle at 30% 25%, rgba(242, 211, 124, 0.12), transparent 55%),
+			#060912;
+	}
+
+	.liset-canvas-host {
+		width: 100%;
+		height: 100%;
+		cursor: grab;
+	}
+
+	.liset-canvas-host:active {
+		cursor: grabbing;
+	}
+
+	.liset-loading-overlay {
+		position: absolute;
+		inset: 0;
+		z-index: 3;
+		display: grid;
+		place-items: center;
+		background: #080c16;
+		transition: opacity 0.35s ease, visibility 0.35s ease;
+	}
+
+	.liset-loading-overlay.is-hidden {
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+	}
+
+	.liset-poster-bg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		opacity: 0.28;
+		filter: blur(2px) saturate(1.1);
+	}
+
+	.liset-loading-hud {
+		position: relative;
+		z-index: 2;
+		width: min(360px, 86%);
+		padding: 1.15rem 1.25rem;
+		border-radius: 16px;
+		background: rgba(9, 13, 24, 0.88);
+		border: 1px solid rgba(242, 211, 124, 0.32);
+		text-align: center;
+		backdrop-filter: blur(10px);
+	}
+
+	.liset-loader-badge {
+		display: inline-block;
+		font-family: var(--wf-font-hud, 'Orbitron', sans-serif);
+		font-size: 0.65rem;
+		letter-spacing: 0.14em;
+		color: #f2d37c;
+		margin-bottom: 0.65rem;
+	}
+
+	.liset-progress-track {
+		width: 100%;
+		height: 7px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.1);
+		overflow: hidden;
+		margin-bottom: 0.65rem;
+	}
+
+	.liset-progress-fill {
+		width: 0%;
+		height: 100%;
+		border-radius: 999px;
+		background: linear-gradient(90deg, #38d9f5, #f2d37c);
+		transition: width 0.2s ease;
+	}
+
+	.liset-progress-text {
+		margin: 0;
+		font-size: 0.82rem;
+		color: #d6e2f8;
+	}
+
+	.liset-hint {
+		position: absolute;
+		bottom: 0.85rem;
+		left: 1rem;
+		z-index: 2;
+		display: flex;
+		gap: 0.75rem;
+		font-size: 0.72rem;
+		color: rgba(220, 232, 255, 0.7);
+		padding: 0.32rem 0.7rem;
+		border-radius: 999px;
+		background: rgba(8, 12, 22, 0.7);
+		pointer-events: none;
+	}
+
+	.liset-dialog-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.95rem 1.3rem;
+		border-top: 1px solid rgba(255, 255, 255, 0.08);
+		flex-wrap: wrap;
+	}
+
+	.liset-foot-info {
+		display: flex;
+		flex-direction: column;
+		gap: 0.12rem;
+	}
+
+	.liset-foot-info strong {
+		font-family: var(--wf-font-display, 'Exo 2 Variable', sans-serif);
+		color: #ffffff;
+	}
+
+	.liset-foot-info span {
+		font-size: 0.78rem;
+		color: #93a3c0;
+	}
+
+	.liset-foot-links {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		flex-wrap: wrap;
+	}
+
+	.liset-btn-launch {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.56rem 1.15rem;
+		border-radius: 999px;
+		background: linear-gradient(135deg, #f3d47f 0%, #d4af37 100%);
+		color: #101422;
+		font-family: var(--wf-font-display, 'Exo 2 Variable', sans-serif);
+		font-weight: 800;
+		font-size: 0.86rem;
+		text-decoration: none;
+	}
+
+	.liset-btn-launch svg {
+		width: 16px;
+		height: 16px;
+	}
+</style>

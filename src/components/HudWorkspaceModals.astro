@@ -1,0 +1,852 @@
+---
+import { ACCENT_PRESETS, TENNO_DAILY_TASKS, type UiAccentId } from '../utils/uiSettings';
+import { withBase } from '../utils/url';
+
+const accentList = Object.values(ACCENT_PRESETS);
+---
+
+<!-- Затемнение для дровера настроек и модалки задач -->
+<div class="wf-hud-backdrop" id="wf-hud-backdrop" hidden></div>
+
+<!-- =========================================================================
+     ДРОВЕР НАСТРОЕК ИНТЕРФЕЙСА (TENNO OS // INTERFACE CUSTOMIZER)
+     ========================================================================= -->
+<aside
+	class="wf-settings-drawer"
+	id="wf-settings-drawer"
+	hidden
+	role="dialog"
+	aria-modal="true"
+	aria-labelledby="wf-settings-title"
+>
+	<header class="wf-hud-modal-head">
+		<div>
+			<span class="wf-hud-kicker">OROKIN OS // INTERFACE CONFIG</span>
+			<h2 id="wf-settings-title">Настройка интерфейса</h2>
+		</div>
+		<button type="button" class="wf-hud-close" data-close-hud-modals aria-label="Закрыть настройки">
+			✕
+		</button>
+	</header>
+
+	<div class="wf-settings-body">
+		<!-- Поверхность: Platinum Lab (светлая) / Obsidian Void (тёмная) -->
+		<div class="wf-setting-group">
+			<span class="wf-setting-label">Тема поверхности</span>
+			<div class="wf-mode-grid">
+				<button type="button" class="wf-mode-card" data-setting-mode="platinum">
+					<span class="wf-mode-swatch is-platinum"></span>
+					<div>
+						<strong>Platinum Lab</strong>
+						<small>Светлый техно-шаблон</small>
+					</div>
+				</button>
+				<button type="button" class="wf-mode-card" data-setting-mode="obsidian">
+					<span class="wf-mode-swatch is-obsidian"></span>
+					<div>
+						<strong>Obsidian Void</strong>
+						<small>Тёмный тактический HUD</small>
+					</div>
+				</button>
+			</div>
+		</div>
+
+		<!-- Цветовой акцент -->
+		<div class="wf-setting-group">
+			<span class="wf-setting-label">Цветовой протокол (акцент)</span>
+			<div class="wf-accent-grid">
+				{
+					accentList.map((preset) => (
+						<button
+							type="button"
+							class="wf-accent-btn"
+							data-setting-accent={preset.id as UiAccentId}
+						>
+							<span
+								class="wf-accent-dot"
+								style={`background: linear-gradient(135deg, ${preset.accent}, ${preset.secondary});`}
+							></span>
+							<span>{preset.shortLabel}</span>
+						</button>
+					))
+				}
+			</div>
+		</div>
+
+		<!-- Переключатели модулей интерфейса -->
+		<div class="wf-setting-group">
+			<span class="wf-setting-label">Модули и эффекты HUD</span>
+			<div class="wf-toggle-list">
+				<label class="wf-toggle-row">
+					<div>
+						<strong>Корпус визора (Bezel)</strong>
+						<small>Металлическая рамка с калиперами 360°</small>
+					</div>
+					<input type="checkbox" data-setting-toggle="bezel" checked />
+				</label>
+
+				<label class="wf-toggle-row">
+					<div>
+						<strong>Сетка, штриховка и глитч</strong>
+						<small>Фоновые линии чертежей и метки лаборатории</small>
+					</div>
+					<input type="checkbox" data-setting-toggle="grid" checked />
+				</label>
+
+				<label class="wf-toggle-row">
+					<div>
+						<strong>Параллакс и плавный HUD</strong>
+						<small>Реакция 3D-рендеров на движение курсора</small>
+					</div>
+					<input type="checkbox" data-setting-toggle="motion" checked />
+				</label>
+
+				<label class="wf-toggle-row">
+					<div>
+						<strong>Компактная плотность</strong>
+						<small>Уменьшенные отступы карточек и таблиц</small>
+					</div>
+					<input type="checkbox" data-setting-density />
+				</label>
+
+				<label class="wf-toggle-row">
+					<div>
+						<strong>Звуковой отклик HUD</strong>
+						<small>Синтезированные клики меню (Web Audio)</small>
+					</div>
+					<input type="checkbox" data-setting-toggle="sound" checked />
+				</label>
+			</div>
+		</div>
+	</div>
+
+	<footer class="wf-hud-modal-foot">
+		<button type="button" class="wf-hud-btn-ghost" id="wf-settings-reset">
+			Сбросить по умолчанию
+		</button>
+		<button type="button" class="wf-hud-btn-solid" data-close-hud-modals>
+			Готово ✓
+		</button>
+	</footer>
+</aside>
+
+<!-- =========================================================================
+     МОДАЛКА ЗАДАЧ ТЭННО И ТАЙМЕРА СБРОСА (DAILY / WEEKLY CHECKLIST)
+     ========================================================================= -->
+<section
+	class="wf-tasks-modal"
+	id="wf-tasks-modal"
+	hidden
+	role="dialog"
+	aria-modal="true"
+	aria-labelledby="wf-tasks-title"
+>
+	<header class="wf-hud-modal-head">
+		<div>
+			<span class="wf-hud-kicker">TACTICAL LOG // ORIGIN SYSTEM</span>
+			<h2 id="wf-tasks-title">Задачи Тэнно и ротации</h2>
+		</div>
+		<button type="button" class="wf-hud-close" data-close-hud-modals aria-label="Закрыть задачи">
+			✕
+		</button>
+	</header>
+
+	<div class="wf-tasks-body">
+		<div class="wf-tasks-telemetry">
+			<div class="wf-tasks-stat">
+				<span>Прогресс чек-листа</span>
+				<strong id="wf-tasks-progress-text">0 / {TENNO_DAILY_TASKS.length}</strong>
+				<div class="wf-tasks-bar">
+					<span id="wf-tasks-progress-bar" style="width: 0%"></span>
+				</div>
+			</div>
+			<div class="wf-tasks-stat">
+				<span>До недельного сброса (пн 00:00 UTC)</span>
+				<strong id="wf-weekly-countdown">—</strong>
+				<small>Цепь Дувири • Архонт • Ночная Волна</small>
+			</div>
+		</div>
+
+		<div class="wf-tasks-list" id="wf-tasks-list">
+			{
+				TENNO_DAILY_TASKS.map((task) => (
+					<label class="wf-task-item" data-task-row={task.id}>
+						<input type="checkbox" data-task-checkbox={task.id} />
+						<div class="wf-task-copy">
+							<div class="wf-task-top">
+								<span class="wf-task-tag">{task.tag}</span>
+								<strong>{task.title}</strong>
+								<small>{task.cadence}</small>
+							</div>
+							<p>{task.reward}</p>
+						</div>
+					</label>
+				))
+			}
+		</div>
+	</div>
+
+	<footer class="wf-hud-modal-foot">
+		<button type="button" class="wf-hud-btn-ghost" id="wf-tasks-reset">
+			Сбросить отметки
+		</button>
+		<div class="wf-tasks-links">
+			<a href={withBase('/worlds/planet-rotations/')} class="wf-hud-btn-ghost">
+				Циклы планет →
+			</a>
+			<a href={withBase('/events/active-events/')} class="wf-hud-btn-solid">
+				Ивенты и Ночная Волна →
+			</a>
+		</div>
+	</footer>
+</section>
+
+<script>
+	import {
+		ACCENT_PRESETS,
+		DEFAULT_UI_SETTINGS,
+		TENNO_DAILY_TASKS,
+		applyUiSettings,
+		formatUtcWeeklyCountdown,
+		loadCompletedTasks,
+		loadUiSettings,
+		playHudTone,
+		saveCompletedTasks,
+		saveUiSettings,
+		type AccentPreset,
+		type UiAccentId,
+		type UiMode,
+		type UiSettings,
+	} from '../utils/uiSettings';
+
+	const backdrop = document.getElementById('wf-hud-backdrop');
+	const settingsDrawer = document.getElementById('wf-settings-drawer');
+	const tasksModal = document.getElementById('wf-tasks-modal');
+
+	let currentSettings: UiSettings = loadUiSettings();
+
+	function getPageFrameAccent(): AccentPreset | undefined {
+		const raw = document.body.dataset.wfFrameAccentJson;
+		if (!raw) return undefined;
+		try {
+			return JSON.parse(raw) as AccentPreset;
+		} catch {
+			return undefined;
+		}
+	}
+
+	function syncSettingsControls(s: UiSettings) {
+		document.querySelectorAll<HTMLElement>('[data-setting-mode]').forEach((btn) => {
+			btn.classList.toggle('is-active', btn.dataset.settingMode === s.mode);
+		});
+		document.querySelectorAll<HTMLElement>('[data-setting-accent]').forEach((btn) => {
+			btn.classList.toggle('is-active', btn.dataset.settingAccent === s.accent);
+		});
+		const setChecked = (selector: string, val: boolean) => {
+			const el = document.querySelector<HTMLInputElement>(selector);
+			if (el) el.checked = val;
+		};
+		setChecked('[data-setting-toggle="bezel"]', s.bezel);
+		setChecked('[data-setting-toggle="grid"]', s.grid);
+		setChecked('[data-setting-toggle="motion"]', s.motion);
+		setChecked('[data-setting-toggle="sound"]', s.sound);
+		setChecked('[data-setting-density]', s.density === 'compact');
+
+		document.querySelectorAll<HTMLElement>('[data-quick-mode-label]').forEach((el) => {
+			el.textContent = s.mode === 'platinum' ? 'Platinum' : 'Obsidian';
+		});
+	}
+
+	function updateSettings(patch: Partial<UiSettings>) {
+		currentSettings = { ...currentSettings, ...patch };
+		saveUiSettings(currentSettings);
+		applyUiSettings(currentSettings, getPageFrameAccent());
+		syncSettingsControls(currentSettings);
+	}
+
+	// Задачи Тэнно
+	let completedTasks = loadCompletedTasks();
+
+	function syncTasksUI() {
+		const total = TENNO_DAILY_TASKS.length;
+		const doneCount = TENNO_DAILY_TASKS.filter((t) => completedTasks.has(t.id)).length;
+		const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+
+		const progText = document.getElementById('wf-tasks-progress-text');
+		const progBar = document.getElementById('wf-tasks-progress-bar');
+		if (progText) progText.textContent = `${doneCount} / ${total}`;
+		if (progBar) progBar.style.width = `${pct}%`;
+
+		document.querySelectorAll<HTMLElement>('[data-tenno-task-count]').forEach((badge) => {
+			badge.textContent = `${doneCount}/${total}`;
+		});
+
+		document.querySelectorAll<HTMLInputElement>('[data-task-checkbox]').forEach((cb) => {
+			const id = cb.dataset.taskCheckbox || '';
+			const checked = completedTasks.has(id);
+			cb.checked = checked;
+			cb.closest('[data-task-row]')?.classList.toggle('is-done', checked);
+		});
+
+		const countdownEl = document.getElementById('wf-weekly-countdown');
+		if (countdownEl) countdownEl.textContent = formatUtcWeeklyCountdown();
+	}
+
+	function closeAllModals() {
+		if (settingsDrawer) settingsDrawer.hidden = true;
+		if (tasksModal) tasksModal.hidden = true;
+		if (backdrop) backdrop.hidden = true;
+		document.body.style.overflow = '';
+	}
+
+	function openSettingsModal() {
+		closeAllModals();
+		if (settingsDrawer) settingsDrawer.hidden = false;
+		if (backdrop) backdrop.hidden = false;
+		document.body.style.overflow = 'hidden';
+		syncSettingsControls(currentSettings);
+		playHudTone('click');
+	}
+
+	function openTasksModal() {
+		closeAllModals();
+		syncTasksUI();
+		if (tasksModal) tasksModal.hidden = false;
+		if (backdrop) backdrop.hidden = false;
+		document.body.style.overflow = 'hidden';
+		playHudTone('click');
+	}
+
+	// Глобальное делегирование для кнопок на любых страницах (включая дубли Starlight header/sidebar)
+	document.addEventListener('click', (e) => {
+		const target = e.target as HTMLElement | null;
+		if (!target) return;
+
+		if (target.closest('[data-open-hud-settings]')) {
+			e.preventDefault();
+			openSettingsModal();
+			return;
+		}
+		if (target.closest('[data-open-tenno-tasks]')) {
+			e.preventDefault();
+			openTasksModal();
+			return;
+		}
+		if (target.closest('[data-toggle-surface-mode]')) {
+			e.preventDefault();
+			playHudTone('toggle');
+			updateSettings({ mode: currentSettings.mode === 'platinum' ? 'obsidian' : 'platinum' });
+			return;
+		}
+		if (target.closest('[data-close-hud-modals]') || target === backdrop) {
+			playHudTone('click');
+			closeAllModals();
+		}
+	});
+
+	window.addEventListener('wf:open-settings', openSettingsModal);
+	window.addEventListener('wf:open-tasks', openTasksModal);
+	window.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && ((settingsDrawer && !settingsDrawer.hidden) || (tasksModal && !tasksModal.hidden))) {
+			closeAllModals();
+		}
+	});
+
+	// Переключатели внутри настроек
+	document.querySelectorAll<HTMLElement>('[data-setting-mode]').forEach((btn) => {
+		btn.addEventListener('click', () => {
+			const mode = btn.dataset.settingMode as UiMode | undefined;
+			if (!mode) return;
+			playHudTone('toggle');
+			updateSettings({ mode });
+		});
+	});
+
+	document.querySelectorAll<HTMLElement>('[data-setting-accent]').forEach((btn) => {
+		btn.addEventListener('click', () => {
+			const accent = btn.dataset.settingAccent as UiAccentId | undefined;
+			if (!accent || !(accent in ACCENT_PRESETS)) return;
+			playHudTone('confirm');
+			updateSettings({ accent });
+		});
+	});
+
+	document.querySelectorAll<HTMLInputElement>('[data-setting-toggle]').forEach((input) => {
+		input.addEventListener('change', () => {
+			const key = input.dataset.settingToggle as keyof Pick<UiSettings, 'bezel' | 'grid' | 'motion' | 'sound'>;
+			if (!key) return;
+			updateSettings({ [key]: input.checked });
+			playHudTone('toggle');
+		});
+	});
+
+	document.querySelector<HTMLInputElement>('[data-setting-density]')?.addEventListener('change', (e) => {
+		const checked = (e.currentTarget as HTMLInputElement).checked;
+		updateSettings({ density: checked ? 'compact' : 'normal' });
+		playHudTone('toggle');
+	});
+
+	document.getElementById('wf-settings-reset')?.addEventListener('click', () => {
+		playHudTone('confirm');
+		updateSettings({ ...DEFAULT_UI_SETTINGS });
+	});
+
+	// Переключатели задач Тэнно
+	document.querySelectorAll<HTMLInputElement>('[data-task-checkbox]').forEach((cb) => {
+		cb.addEventListener('change', () => {
+			const id = cb.dataset.taskCheckbox;
+			if (!id) return;
+			if (cb.checked) completedTasks.add(id);
+			else completedTasks.delete(id);
+			saveCompletedTasks(completedTasks);
+			syncTasksUI();
+			playHudTone(cb.checked ? 'confirm' : 'click');
+		});
+	});
+
+	document.getElementById('wf-tasks-reset')?.addEventListener('click', () => {
+		completedTasks = new Set();
+		saveCompletedTasks(completedTasks);
+		syncTasksUI();
+		playHudTone('toggle');
+	});
+
+	// Если главная страница или досье меняют активный фрейм при accent === 'auto'
+	window.addEventListener('wf:frame-accent-update', (e) => {
+		const detail = (e as CustomEvent<{ accentPreset?: AccentPreset }>).detail;
+		if (detail?.accentPreset) {
+			document.body.dataset.wfFrameAccentJson = JSON.stringify(detail.accentPreset);
+			if (currentSettings.accent === 'auto') {
+				applyUiSettings(currentSettings, detail.accentPreset);
+			}
+		}
+	});
+
+	// Инициализация
+	applyUiSettings(currentSettings, getPageFrameAccent());
+	syncSettingsControls(currentSettings);
+	syncTasksUI();
+</script>
+
+<style is:global>
+	.wf-hud-backdrop[hidden],
+	.wf-settings-drawer[hidden],
+	.wf-tasks-modal[hidden] {
+		display: none !important;
+	}
+
+	.wf-hud-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 210;
+		background: rgba(8, 12, 20, 0.58);
+		backdrop-filter: blur(6px);
+	}
+
+	.wf-settings-drawer,
+	.wf-tasks-modal {
+		--m-bg: #f4f6fa;
+		--m-surface: #ffffff;
+		--m-ink: #0c111a;
+		--m-muted: #556377;
+		--m-border: rgba(12, 17, 26, 0.14);
+		color: var(--m-ink);
+		background: var(--m-bg);
+		font-family: 'Inter Variable', 'Inter', sans-serif;
+	}
+
+	:root[data-wf-mode='obsidian'] .wf-settings-drawer,
+	:root[data-wf-mode='obsidian'] .wf-tasks-modal {
+		--m-bg: #0c111b;
+		--m-surface: #131b2b;
+		--m-ink: #f1f5ff;
+		--m-muted: #9aaac4;
+		--m-border: rgba(255, 255, 255, 0.12);
+	}
+
+	.wf-settings-drawer {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: min(410px, 94vw);
+		z-index: 220;
+		border-left: 2px solid var(--m-ink);
+		box-shadow: -24px 0 64px rgba(0, 0, 0, 0.35);
+		display: flex;
+		flex-direction: column;
+	}
+
+	.wf-tasks-modal {
+		position: fixed;
+		top: 50%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		width: min(760px, 94vw);
+		max-height: 88vh;
+		z-index: 220;
+		border: 2px solid var(--m-ink);
+		box-shadow: 0 32px 84px rgba(0, 0, 0, 0.45);
+		display: flex;
+		flex-direction: column;
+	}
+
+	.wf-hud-modal-head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 1.15rem 1.35rem;
+		background: var(--m-surface);
+		border-bottom: 1px solid var(--m-border);
+	}
+
+	.wf-hud-kicker {
+		display: block;
+		font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+		font-size: 0.64rem;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		color: var(--wf-accent, #e11d48);
+		margin-bottom: 0.2rem;
+	}
+
+	.wf-hud-modal-head h2 {
+		margin: 0;
+		font-family: 'Exo 2 Variable', 'Exo 2', sans-serif;
+		font-size: 1.25rem;
+		font-weight: 800;
+		color: var(--m-ink);
+	}
+
+	.wf-hud-close {
+		width: 34px;
+		height: 34px;
+		border: 1px solid var(--m-border);
+		background: var(--m-bg);
+		color: var(--m-ink);
+		cursor: pointer;
+		font-size: 0.95rem;
+	}
+
+	.wf-hud-close:hover {
+		border-color: var(--wf-accent, #e11d48);
+	}
+
+	.wf-settings-body,
+	.wf-tasks-body {
+		padding: 1.2rem 1.35rem;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 1.25rem;
+		flex: 1;
+	}
+
+	.wf-setting-label {
+		display: block;
+		font-family: 'Exo 2 Variable', 'Exo 2', sans-serif;
+		font-size: 0.72rem;
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--m-muted);
+		margin-bottom: 0.55rem;
+	}
+
+	.wf-mode-grid {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.6rem;
+	}
+
+	.wf-mode-card {
+		border: 1.5px solid var(--m-border);
+		background: var(--m-surface);
+		color: var(--m-ink);
+		padding: 0.7rem 0.75rem;
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+		text-align: left;
+		cursor: pointer;
+		transition: border-color 0.16s ease, transform 0.16s ease;
+	}
+
+	.wf-mode-card.is-active {
+		border-color: var(--wf-accent, #e11d48);
+		box-shadow: inset 0 0 0 1px var(--wf-accent, #e11d48);
+	}
+
+	.wf-mode-swatch {
+		width: 26px;
+		height: 26px;
+		border: 1px solid rgba(128, 128, 128, 0.35);
+		flex-shrink: 0;
+	}
+
+	.wf-mode-swatch.is-platinum {
+		background: linear-gradient(135deg, #ffffff 50%, #0c111a 50%);
+	}
+
+	.wf-mode-swatch.is-obsidian {
+		background: linear-gradient(135deg, #0b101b 50%, #38d9f5 50%);
+	}
+
+	.wf-mode-card strong {
+		display: block;
+		font-family: 'Exo 2 Variable', 'Exo 2', sans-serif;
+		font-size: 0.86rem;
+	}
+
+	.wf-mode-card small {
+		display: block;
+		font-size: 0.7rem;
+		color: var(--m-muted);
+	}
+
+	.wf-accent-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.45rem;
+	}
+
+	.wf-accent-btn {
+		border: 1px solid var(--m-border);
+		background: var(--m-surface);
+		color: var(--m-ink);
+		padding: 0.5rem 0.55rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-family: 'Exo 2 Variable', 'Exo 2', sans-serif;
+		font-size: 0.76rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.wf-accent-btn.is-active {
+		background: var(--m-ink);
+		color: var(--m-bg);
+		border-color: var(--m-ink);
+	}
+
+	.wf-accent-dot {
+		width: 11px;
+		height: 11px;
+		border-radius: 2px;
+		flex-shrink: 0;
+	}
+
+	.wf-toggle-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.48rem;
+	}
+
+	.wf-toggle-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.68rem 0.8rem;
+		background: var(--m-surface);
+		border: 1px solid var(--m-border);
+		cursor: pointer;
+	}
+
+	.wf-toggle-row strong {
+		display: block;
+		font-family: 'Exo 2 Variable', 'Exo 2', sans-serif;
+		font-size: 0.84rem;
+		color: var(--m-ink);
+	}
+
+	.wf-toggle-row small {
+		font-size: 0.72rem;
+		color: var(--m-muted);
+	}
+
+	.wf-toggle-row input[type='checkbox'] {
+		width: 18px;
+		height: 18px;
+		accent-color: var(--wf-accent, #e11d48);
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+
+	.wf-hud-modal-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		padding: 0.95rem 1.35rem;
+		background: var(--m-surface);
+		border-top: 1px solid var(--m-border);
+	}
+
+	.wf-hud-btn-ghost,
+	.wf-hud-btn-solid {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0.52rem 0.95rem;
+		font-family: 'Exo 2 Variable', 'Exo 2', sans-serif;
+		font-size: 0.8rem;
+		font-weight: 700;
+		cursor: pointer;
+		text-decoration: none;
+	}
+
+	.wf-hud-btn-ghost {
+		border: 1px solid var(--m-border);
+		background: var(--m-bg);
+		color: var(--m-ink);
+	}
+
+	.wf-hud-btn-solid {
+		border: 1px solid var(--m-ink);
+		background: var(--m-ink);
+		color: var(--m-bg);
+	}
+
+	.wf-hud-btn-solid:hover {
+		background: var(--wf-accent, #e11d48);
+		border-color: var(--wf-accent, #e11d48);
+		color: #ffffff;
+	}
+
+	/* Задачи Тэнно */
+	.wf-tasks-telemetry {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.75rem;
+	}
+
+	.wf-tasks-stat {
+		padding: 0.85rem 1rem;
+		background: var(--m-surface);
+		border: 1px solid var(--m-border);
+		border-left: 3px solid var(--wf-accent, #e11d48);
+	}
+
+	.wf-tasks-stat span {
+		display: block;
+		font-size: 0.72rem;
+		color: var(--m-muted);
+	}
+
+	.wf-tasks-stat strong {
+		display: block;
+		font-family: 'Orbitron', 'Exo 2 Variable', sans-serif;
+		font-size: 1.18rem;
+		margin: 0.2rem 0 0.35rem;
+		color: var(--m-ink);
+	}
+
+	.wf-tasks-stat small {
+		font-size: 0.7rem;
+		color: var(--m-muted);
+	}
+
+	.wf-tasks-bar {
+		height: 6px;
+		background: var(--m-border);
+		overflow: hidden;
+	}
+
+	.wf-tasks-bar span {
+		display: block;
+		height: 100%;
+		background: var(--wf-accent, #e11d48);
+		transition: width 0.25s ease;
+	}
+
+	.wf-tasks-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.wf-task-item {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.75rem;
+		padding: 0.75rem 0.85rem;
+		background: var(--m-surface);
+		border: 1px solid var(--m-border);
+		cursor: pointer;
+		transition: border-color 0.16s ease, opacity 0.16s ease;
+	}
+
+	.wf-task-item.is-done {
+		opacity: 0.62;
+	}
+
+	.wf-task-item.is-done strong {
+		text-decoration: line-through;
+	}
+
+	.wf-task-item input {
+		width: 18px;
+		height: 18px;
+		margin-top: 2px;
+		accent-color: var(--wf-accent, #e11d48);
+		cursor: pointer;
+	}
+
+	.wf-task-copy {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.wf-task-top {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+		margin-bottom: 0.2rem;
+	}
+
+	.wf-task-tag {
+		font-family: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+		font-size: 0.6rem;
+		font-weight: 700;
+		padding: 0.14rem 0.42rem;
+		background: var(--m-ink);
+		color: var(--m-bg);
+	}
+
+	.wf-task-top strong {
+		font-family: 'Exo 2 Variable', 'Exo 2', sans-serif;
+		font-size: 0.9rem;
+	}
+
+	.wf-task-top small {
+		margin-left: auto;
+		font-size: 0.7rem;
+		color: var(--wf-accent, #e11d48);
+		font-weight: 600;
+	}
+
+	.wf-task-copy p {
+		margin: 0;
+		font-size: 0.78rem;
+		color: var(--m-muted);
+	}
+
+	.wf-tasks-links {
+		display: flex;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	@media (max-width: 640px) {
+		.wf-tasks-telemetry,
+		.wf-mode-grid,
+		.wf-accent-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

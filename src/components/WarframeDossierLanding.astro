@@ -1,0 +1,3489 @@
+---
+import { Image } from 'astro:assets';
+import HudWorkspaceModals from './HudWorkspaceModals.astro';
+import LisetViewerModal from './LisetViewerModal.astro';
+import lisetPosterImg from '../assets/liset-prime.jpg';
+import logoEmblemImg from '../assets/logo-emblem.svg';
+import {
+	WARFRAMES,
+	WARFRAME_ORDER,
+	type WarframeId,
+	type WarframeProfile,
+} from '../data/warframes';
+import { withBase } from '../utils/url';
+
+interface Props {
+	frameId: WarframeId;
+}
+
+const { frameId } = Astro.props;
+const wf: WarframeProfile = WARFRAMES[frameId];
+const d = wf.dossier;
+const pal = d.palette;
+
+const otherFrames = WARFRAME_ORDER.filter((id) => id !== frameId).map((id) => WARFRAMES[id]);
+const verticalLetters = wf.name.toUpperCase().split('');
+
+// Нормализованные значения шкалы характеристик для визуальных телеметрических баров
+const statMeters = [
+	{
+		label: 'Здоровье',
+		value: String(wf.stats.health),
+		unit: 'HP',
+		percent: Math.min(100, Math.round((wf.stats.health / 500) * 100)),
+		note: 'На 30 ранге',
+	},
+	{
+		label: 'Щиты',
+		value: String(wf.stats.shields),
+		unit: 'SHD',
+		percent: Math.min(100, Math.round((wf.stats.shields / 650) * 100)),
+		note: 'На 30 ранге',
+	},
+	{
+		label: 'Броня',
+		value: String(wf.stats.armor),
+		unit: 'ARM',
+		percent: Math.min(100, Math.round((wf.stats.armor / 350) * 100)),
+		note: `${Math.round((wf.stats.armor / (wf.stats.armor + 300)) * 100)}% сниж. урона`,
+	},
+	{
+		label: 'Энергия',
+		value: String(wf.stats.energy),
+		unit: 'EN',
+		percent: Math.min(100, Math.round((wf.stats.energy / 300) * 100)),
+		note: 'Макс. без модов',
+	},
+	{
+		label: 'Скорость бега',
+		value: wf.stats.sprint,
+		unit: 'SPD',
+		percent: Math.min(100, Math.round((parseFloat(wf.stats.sprint) / 1.3) * 100)),
+		note: 'Базовый спринт',
+	},
+	{
+		label: 'Аура',
+		value: wf.stats.auraPolarity,
+		unit: 'POL',
+		percent: 100,
+		note: d.chassisSpec.polarities.join(' • '),
+	},
+];
+
+const quickMenuLinks = [
+	{ label: 'Главная витрина (Выбор фрейма)', href: withBase('/') },
+	{ label: 'Кодекс Вики', href: withBase('/wiki/') },
+	{ label: 'Руководство новичка', href: withBase('/intro/new-player-guide/') },
+	{ label: 'Основы моддинга и урона', href: withBase('/arsenal/modding-basics/') },
+	{ label: 'Звёздная карта и миры', href: withBase('/worlds/star-chart-and-open-worlds/') },
+	{ label: 'Ротация планет и циклы', href: withBase('/worlds/planet-rotations/') },
+	{ label: "Торговец Бездны (Баро Ки'Тиир)", href: withBase('/trader/baro-ki-teer/') },
+];
+
+const sectionsNav = [
+	{ id: 'sec-overview', num: '01', label: 'Обзор' },
+	{ id: 'sec-origin', num: '02', label: 'Откуда фрейм' },
+	{ id: 'sec-abilities', num: '03', label: 'Способности' },
+	{ id: 'sec-build', num: '04', label: 'Билд и вариации' },
+];
+
+const [counterCur, counterTotal] = d.counterTag.split('/').map((s) => s.trim());
+---
+
+<div
+	class="dl-shell"
+	data-dossier-frame={frameId}
+	data-copy-farm={`${wf.name} (${wf.ruName}) — Источник: ${d.acquisition.planetNode} (${d.acquisition.bossOrLab}). Основной чертёж: ${d.acquisition.blueprintSource}. Ресурсы: ${d.acquisition.crafting.mainResources.join(', ')}.`}
+	data-copy-build={`${wf.name} (${wf.ruName}) — Билд: ${d.build.coreMods.map((m) => m.name).join(', ')}.`}
+	style={`--dl-accent: var(--wf-accent, ${pal.accent}); --dl-secondary: var(--wf-accent-2, ${pal.secondary}); --dl-badge-bg: var(--wf-badge-bg, ${pal.badgeBg}); --dl-badge-text: var(--wf-badge-text, ${pal.badgeText}); --dl-glow: var(--wf-accent-glow, ${pal.glow}); --dl-grid-stroke: var(--wf-grid-stroke, ${pal.gridStroke});`}
+>
+	<!-- Правая плавающая вертикальная шкала секций (как 01-02-03-04 на макетах) -->
+	<aside class="dl-scroll-rail" aria-label="Навигация по разделам досье">
+		<div class="dl-rail-track">
+			{
+				sectionsNav.map((sec, idx) => (
+					<a
+						href={`#${sec.id}`}
+						class:list={['dl-rail-item', { 'is-active': idx === 0 }]}
+						data-rail-target={sec.id}
+						title={sec.label}
+					>
+						<span class="dl-rail-num">{sec.num}</span>
+						<span class="dl-rail-line" aria-hidden="true"></span>
+						<span class="dl-rail-label">{sec.label}</span>
+					</a>
+				))
+			}
+		</div>
+	</aside>
+
+	<!-- Мобильное / быстрое выпадающее меню навигации -->
+	<div class="dl-drawer-backdrop" id="dl-drawer-backdrop" hidden></div>
+	<nav class="dl-drawer" id="dl-drawer" hidden aria-label="Меню досье и вики">
+		<div class="dl-drawer-head">
+			<div>
+				<span class="dl-drawer-kicker">OROKIN CODEX // INDEX</span>
+				<strong>Навигация по досье</strong>
+			</div>
+			<button type="button" class="dl-drawer-close" id="dl-drawer-close" aria-label="Закрыть меню">
+				✕
+			</button>
+		</div>
+
+		<div class="dl-drawer-group">
+			<span class="dl-drawer-label">Досье варфреймов</span>
+			<div class="dl-drawer-frames">
+				{
+					WARFRAME_ORDER.map((id) => {
+						const item = WARFRAMES[id];
+						return (
+							<a
+								href={withBase(item.slug)}
+								class:list={['dl-drawer-frame-link', { 'is-current': id === frameId }]}
+							>
+								<span class="dl-drawer-code">{item.code}</span>
+								<div>
+									<strong>{item.name}</strong>
+									<small>{item.ruName} • {item.classTitle}</small>
+								</div>
+							</a>
+						);
+					})
+				}
+			</div>
+		</div>
+
+		<div class="dl-drawer-group">
+			<span class="dl-drawer-label">Разделы энциклопедии</span>
+			<ul class="dl-drawer-list">
+				{
+					quickMenuLinks.map((link) => (
+						<li>
+							<a href={link.href}>{link.label}</a>
+						</li>
+					))
+				}
+			</ul>
+		</div>
+	</nav>
+
+	<main data-pagefind-body lang="ru" dir="ltr">
+		<!-- =======================================================================
+		     СЕКЦИЯ 01: КИБЕР-ЛАБ ВИЗОР (в стиле обоих референсных экранов)
+		     ======================================================================= -->
+		<section class="dl-hero-band" id="sec-overview" data-rail-section="sec-overview">
+			<div class="dl-bezel">
+				<!-- Декоративные угловые метки и болты на металлическом корпусе -->
+				<span class="dl-bezel-corner dl-bc-tl" aria-hidden="true"></span>
+				<span class="dl-bezel-corner dl-bc-tr" aria-hidden="true"></span>
+				<span class="dl-bezel-corner dl-bc-bl" aria-hidden="true"></span>
+				<span class="dl-bezel-corner dl-bc-br" aria-hidden="true"></span>
+
+				<span class="dl-bolts dl-bolts-tl" aria-hidden="true"></span>
+				<span class="dl-bolts dl-bolts-tr" aria-hidden="true"></span>
+				<span class="dl-bolts dl-bolts-bl" aria-hidden="true"></span>
+				<span class="dl-bolts dl-bolts-br" aria-hidden="true"></span>
+
+				<!-- Верхняя панель корпуса (PROTOTYPE + счётчик 01 | 03 + перфорация) -->
+				<div class="dl-bezel-top">
+					<div class="dl-bezel-top-left">
+						<span class="dl-proto-pill">{d.prototypeLabel}</span>
+						<span class="dl-proto-hatch" aria-hidden="true"></span>
+						<div class="dl-counter-box" aria-label={`Фрейм ${counterCur} из ${counterTotal}`}>
+							<span class="is-dim">{counterCur}</span>
+							<span class="dl-counter-sep">|</span>
+							<span class="is-lit">{counterTotal}</span>
+						</div>
+					</div>
+
+					<div class="dl-dot-grille" aria-hidden="true"></div>
+
+					<div class="dl-bezel-top-right">
+						<span class="dl-sys-bars" aria-hidden="true">
+							<i></i><i></i><i></i>
+						</span>
+						<span class="dl-bezel-telemetry">TENNO // {d.chassisSpec.masteryRank}</span>
+					</div>
+				</div>
+
+				<!-- Основная строка с левым и правым угломерами 360° и экраном внутри -->
+				<div class="dl-bezel-mid">
+					<div class="dl-caliper dl-caliper-left" aria-hidden="true">
+						<div class="dl-caliper-ticks"></div>
+						<div class="dl-caliper-badge"><span>360</span><i>◁</i></div>
+					</div>
+
+					<!-- ВНУТРЕННИЙ КИБЕР-ЭКРАН ЛАБОРАТОРИИ -->
+					<div class="dl-screen">
+						<!-- Фоновая диагональная штриховка и пиксельные глитч-полосы -->
+						<div class="dl-screen-hatch" aria-hidden="true"></div>
+						<div class="dl-glitch-strip dl-glitch-top" aria-hidden="true"></div>
+						<div class="dl-glitch-strip dl-glitch-bot" aria-hidden="true"></div>
+
+						<!-- Тонкая SVG-сетка и геометрический каркас сзади модели -->
+						<svg class="dl-wireframe-bg" viewBox="0 0 1200 680" fill="none" aria-hidden="true">
+							<path
+								d="M110 140H235L285 190V310L235 360H120"
+								stroke="var(--dl-grid-stroke)"
+								stroke-width="1.5"
+							/>
+							<path
+								d="M1070 155H915L860 210V355L925 415H1080"
+								stroke="var(--dl-grid-stroke)"
+								stroke-width="1.5"
+							/>
+							<circle cx="600" cy="340" r="245" stroke="rgba(15,23,42,0.06)" stroke-width="1.5" stroke-dasharray="10 8" />
+							<circle cx="600" cy="340" r="190" stroke="var(--dl-grid-stroke)" stroke-width="1.2" />
+							<line x1="80" y1="340" x2="1120" y2="340" stroke="rgba(15,23,42,0.07)" stroke-width="1" />
+						</svg>
+
+						<!-- Гигантские фоновые водяные знаки LAB и 001/002/003 -->
+						<span class="dl-bg-word dl-bg-lab" aria-hidden="true">LAB</span>
+						<span class="dl-bg-word dl-bg-num" aria-hidden="true">{d.labCode}</span>
+
+						<!-- Монументальная вертикальная типографика слева (как ALEPH X) -->
+						<div class="dl-vertical-col" aria-hidden="true">
+							<span class="dl-vertical-season">{d.seasonTag}</span>
+							<div class="dl-vertical-letters">
+								{verticalLetters.map((ch) => <span>{ch}</span>)}
+							</div>
+							<img src={logoEmblemImg.src} alt="" class="dl-vertical-emblem" width="28" height="28" />
+							<span class="dl-vertical-foot">T E N N O</span>
+						</div>
+
+						<!-- Правая вертикальная мини-шкала секций внутри экрана (как на макетах 01-02-03-04) -->
+						<div class="dl-screen-rail" aria-hidden="true">
+							<a href="#sec-overview" class="is-on">01</a>
+							<span class="dl-sr-line"></span>
+							<a href="#sec-origin">02</a>
+							<a href="#sec-abilities">03</a>
+							<a href="#sec-build">04</a>
+						</div>
+
+						<!-- Внутренний верхний HUD-хедер экрана -->
+						<header class="dl-screen-head">
+							<div class="dl-screen-brand-wrap">
+								<a href={withBase('/')} class="dl-screen-brand">
+									<span class="dl-brand-title">WARFRAME<br />CODEX</span>
+									<span class="dl-brand-tag">{d.serialCode}</span>
+								</a>
+								<span class="dl-brand-hatch" aria-hidden="true"></span>
+							</div>
+
+							<nav class="dl-screen-nav" aria-label="Навигация досье">
+								<a href="#sec-origin" class="dl-nav-link">ИСТОЧНИК</a>
+								<a href="#sec-abilities" class="dl-nav-link">СПОСОБНОСТИ</a>
+								<a href="#sec-build" class="dl-nav-link">КРАФТ И БИЛД</a>
+								<a href={withBase('/wiki/')} class="dl-nav-btn-outline">ВИКИ</a>
+								<button type="button" class="dl-nav-btn-outline" data-open-tenno-tasks>
+									ЗАДАЧИ <b class="dl-nav-badge" data-tenno-task-count>0/6</b>
+								</button>
+								<button type="button" class="dl-nav-btn-solid" data-open-hud-settings>
+									НАСТРОЙКИ
+								</button>
+								<button
+									type="button"
+									class="dl-menu-btn"
+									id="dl-menu-open"
+									aria-label="Открыть меню всех разделов"
+								>
+									<span></span><span></span><span></span>
+								</button>
+							</nav>
+						</header>
+
+						<!-- Главная 3-зонная композиция внутри экрана -->
+						<div class="dl-stage-body" id="dl-parallax-stage">
+							<!-- Левая колонка экрана: заголовок + плавающий блок телеметрии MODEL/CPU/WARNING + штрихкод -->
+							<div class="dl-stage-left">
+								<div class="dl-hero-title-group">
+									<span class="dl-hero-kicker">ДОСЬЕ ВАРФРЕЙМА • {wf.elementLabel}</span>
+									<h1 class="dl-hero-h1" data-pagefind-meta="title">
+										{wf.name} <span>// {wf.ruName}</span>
+									</h1>
+									<p class="dl-hero-role">{wf.classTitle} — «{wf.quote}»</p>
+								</div>
+
+								<!-- Плавающий телеметрический блок (референс Image 1: MODEL / 2A / CPU / Шкала / WARNING) -->
+								<div class="dl-model-callout">
+									<div class="dl-callout-pointer" aria-hidden="true">
+										<span class="dl-pointer-dot"></span>
+										<span class="dl-pointer-line"></span>
+									</div>
+
+									<div class="dl-callout-top">
+										<span class="dl-callout-label">MODEL</span>
+										<strong class="dl-callout-serial">{d.serialCode}</strong>
+									</div>
+
+									<div class="dl-callout-spec-row">
+										<div class="dl-cpu-box">
+											<span class="dl-cpu-icon">CPU</span>
+											<small>{d.chassisSpec.core}</small>
+										</div>
+										<div class="dl-grade-box">
+											<strong>{d.chassisSpec.grade}</strong>
+											<span>{d.chassisSpec.material}</span>
+										</div>
+									</div>
+
+									<!-- Метрическая шкала 10 20 30 40 50 -->
+									<div class="dl-ruler-block">
+										<div class="dl-ruler-nums">
+											<span>10</span><span>20</span><span>30</span><span>40</span><span>50</span>
+										</div>
+										<div class="dl-ruler-bar">
+											<span
+												class="dl-ruler-fill"
+												style={`width: ${Math.min(96, Math.round(((wf.stats.health + wf.stats.shields) / 1000) * 100))}%`}
+											></span>
+										</div>
+										<div class="dl-mini-stats-line">
+											<span>HP <b>{wf.stats.health}</b></span>
+											<span>SHD <b>{wf.stats.shields}</b></span>
+											<span>ARM <b>{wf.stats.armor}</b></span>
+											<span>EN <b>{wf.stats.energy}</b></span>
+										</div>
+									</div>
+
+									<div class="dl-callout-warning">
+										<span class="dl-warn-head">PASSIVE // {wf.dossier.passive.name.toUpperCase()}</span>
+										<p>{wf.dossier.passive.tag} — {wf.dossier.passive.summary}</p>
+									</div>
+								</div>
+
+								<!-- Нижний левый блок: штрихкод + ссылки действий -->
+								<div class="dl-barcode-row">
+									<div class="dl-barcode-wrap" aria-hidden="true">
+										<svg viewBox="0 0 180 34" class="dl-barcode-svg">
+											<rect x="0" y="0" width="4" height="34" />
+											<rect x="7" y="0" width="2" height="34" />
+											<rect x="12" y="0" width="6" height="34" />
+											<rect x="21" y="0" width="2" height="34" />
+											<rect x="26" y="0" width="3" height="34" />
+											<rect x="33" y="0" width="7" height="34" />
+											<rect x="43" y="0" width="2" height="34" />
+											<rect x="49" y="0" width="4" height="34" />
+											<rect x="57" y="0" width="2" height="34" />
+											<rect x="62" y="0" width="5" height="34" />
+											<rect x="71" y="0" width="3" height="34" />
+											<rect x="77" y="0" width="2" height="34" />
+											<rect x="83" y="0" width="6" height="34" />
+											<rect x="92" y="0" width="3" height="34" />
+											<rect x="98" y="0" width="2" height="34" />
+											<rect x="104" y="0" width="5" height="34" />
+											<rect x="113" y="0" width="2" height="34" />
+											<rect x="118" y="0" width="4" height="34" />
+											<rect x="126" y="0" width="7" height="34" />
+											<rect x="136" y="0" width="2" height="34" />
+											<rect x="141" y="0" width="4" height="34" />
+											<rect x="149" y="0" width="2" height="34" />
+											<rect x="155" y="0" width="6" height="34" />
+											<rect x="165" y="0" width="3" height="34" />
+											<rect x="171" y="0" width="4" height="34" />
+										</svg>
+										<span class="dl-barcode-meta">
+											OROKIN ARCHIVE<br />ORIGIN SYSTEM // {wf.code}
+										</span>
+									</div>
+
+									<div class="dl-action-pills">
+										<a href={withBase('/')} class="dl-pill-link" title="К выбору варфрейма">
+											← Арсенал
+										</a>
+										<a href={withBase('/arsenal/modding-basics/')} class="dl-pill-link">
+											Моддинг
+										</a>
+										<a href="#sec-origin" class="dl-pill-link is-accent">
+											Где добыть ↓
+										</a>
+									</div>
+								</div>
+							</div>
+
+							<!-- Центральный слой: крупный рендер варфрейма с параллаксом -->
+							<div class="dl-stage-center">
+								<div class="dl-model-glow" aria-hidden="true"></div>
+								<div class="dl-model-parallax">
+									<Image
+										src={wf.image}
+										alt={`${wf.name} (${wf.ruName})`}
+										width={620}
+										loading="eager"
+										class:list={['dl-model-img', { 'is-fullbody': frameId !== 'excalibur' }]}
+									/>
+								</div>
+							</div>
+
+							<!-- Правая колонка экрана: инфоблок происхождения [!] + превью 3D + переключатель фреймов -->
+							<div class="dl-stage-right">
+								<!-- Блок с красным треугольником [!] — откуда фрейм и назначение (референс Image 1) -->
+								<div class="dl-origin-alert">
+									<div class="dl-alert-badge" aria-hidden="true">
+										<span class="dl-alert-tri">!</span>
+										<small>ORIGIN<br />RECORD</small>
+									</div>
+									<p class="dl-alert-copy">{d.originShort}</p>
+								</div>
+
+								<!-- Микро-подпись источника (как NFT ARTIST / JOSH WHY в Image 2) -->
+								<div class="dl-source-stamp">
+									<span>{d.originCaptionLabel}</span>
+									<strong>{d.originCaptionValue}</strong>
+								</div>
+
+								<!-- Нижний правый медиа-кластер: кнопка 3D-ангара Liset + мини-карточки фреймов + QR Blueprint -->
+								<div class="dl-right-bottom">
+									<div class="dl-media-cluster">
+										<button
+											type="button"
+											class="dl-video-card"
+											data-open-liset
+											aria-label="Открыть 3D-ангар Liset Prime"
+										>
+											<span class="dl-play-sq">
+												<svg viewBox="0 0 24 24" fill="currentColor">
+													<path d="M8 5v14l11-7-11-7Z" />
+												</svg>
+											</span>
+											<span class="dl-video-thumb">
+												<Image src={lisetPosterImg} alt="Liset Prime 3D" width={280} loading="eager" />
+												<span class="dl-video-cap">3D АНГАР // LISET</span>
+											</span>
+										</button>
+
+										<a href="#sec-origin" class="dl-qr-card" title="Перейти к чертежу и ресурсам">
+											<svg class="dl-qr-svg" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+												<path d="M2 2h12v12H2V2zm3 3v6h6V5H5zm2 2h2v2H7V7zM22 2h12v12H22V2zm3 3v6h6V5h-6zm2 2h2v2h-2V7zM2 22h12v12H2V22zm3 3v6h6v-6H5zm2 2h2v2H7v-2zM16 4h4v4h-4V4zm0 8h4v4h-4v-4zm-6 4h4v4h-4v-4zm12 0h4v4h-4v-4zm-6 4h4v4h-4v-4zm6 4h4v4h-4v-4zm4-4h4v4h-4v-4zm0 8h4v4h-4v-4zm-8 0h4v4h-4v-4zm-4 4h4v4h-4v-4z" />
+											</svg>
+											<span class="dl-qr-label">BLUEPRINT</span>
+										</a>
+									</div>
+
+									<!-- Переключатель на соседние фреймы (две мини-карточки как в Image 2) -->
+									<div class="dl-switcher-pair" aria-label="Другие стартовые варфреймы">
+										{
+											otherFrames.map((other, idx) => (
+												<a
+													href={withBase(other.slug)}
+													class:list={['dl-switch-thumb', { 'is-dark': idx === 1 }]}
+													style={`--sw-accent: ${other.dossier.palette.accent};`}
+												>
+													<span class="dl-sw-code">{other.code}</span>
+													<Image src={other.image} alt={other.name} width={160} loading="eager" />
+													<span class="dl-sw-name">{other.name} →</span>
+												</a>
+											))
+										}
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<div class="dl-caliper dl-caliper-right" aria-hidden="true">
+						<div class="dl-caliper-badge"><i>▷</i><span>360</span></div>
+						<div class="dl-caliper-ticks"></div>
+					</div>
+				</div>
+
+				<!-- Нижняя панель корпуса (линейка 30 20 10 00 10 20 30 + подписи) -->
+				<div class="dl-bezel-bot">
+					<span class="dl-bezel-raw">RAW PROC &nbsp; M &nbsp; SR &nbsp; E &nbsp; <b>64</b></span>
+					<div class="dl-bot-scale" aria-hidden="true">
+						<div class="dl-scale-nums">
+							<span>30</span><span>20</span><span>10</span><span class="is-zero">00</span><span>10</span><span>20</span><span>30</span>
+						</div>
+						<div class="dl-scale-ticks"></div>
+						<span class="dl-scale-tri">▲</span>
+					</div>
+					<div class="dl-dot-grille dl-dot-grille--sm" aria-hidden="true"></div>
+				</div>
+			</div>
+		</section>
+
+		<!-- =======================================================================
+		     СЕКЦИЯ 02: ПРОИСХОЖДЕНИЕ, ЛОР И ГДЕ ДОБЫТЬ + ЧЕРТЕЖИ В КУЗНИЦЕ
+		     ======================================================================= -->
+		<section class="dl-lab-section" id="sec-origin" data-rail-section="sec-origin">
+			<div class="dl-container">
+				<div class="dl-sec-header">
+					<div class="dl-sec-title-block">
+						<span class="dl-sec-index">SEC.02 // ACQUISITION &amp; LORE</span>
+						<h2>Откуда {wf.name} и как получить</h2>
+					</div>
+					<div class="dl-sec-hatch" aria-hidden="true"></div>
+					<span class="dl-sec-watermark" aria-hidden="true">ORIGIN</span>
+				</div>
+
+				<div class="dl-origin-grid">
+					<!-- Левая карточка: где добыть + чертежи Кузницы -->
+					<div class="dl-card dl-card--acquire">
+						<div class="dl-card-head">
+							<span class="dl-tag-solid">ИСТОЧНИКИ ПОЛУЧЕНИЯ</span>
+							<span class="dl-mono-code">LOC // {d.acquisition.planetNode}</span>
+						</div>
+
+						<div class="dl-acquire-hero">
+							<div class="dl-acquire-row">
+								<span>Основной способ</span>
+								<strong>{d.acquisition.primaryMethod}</strong>
+							</div>
+							<div class="dl-acquire-row">
+								<span>Локация / Узел</span>
+								<strong>{d.acquisition.planetNode}</strong>
+							</div>
+							<div class="dl-acquire-row">
+								<span>Босс / Терминал</span>
+								<strong>{d.acquisition.bossOrLab}</strong>
+							</div>
+							<div class="dl-acquire-row">
+								<span>Основной чертёж</span>
+								<strong>{d.acquisition.blueprintSource}</strong>
+							</div>
+						</div>
+
+						<div class="dl-alt-sources">
+							<h3>Все доступные пути получения</h3>
+							<ul>
+								{d.acquisition.alternativeSources.map((src) => <li>{src}</li>)}
+							</ul>
+						</div>
+
+						<div class="dl-foundry-box">
+							<div class="dl-foundry-head">
+								<div>
+									<span class="dl-tag-outline">FOUNDRY // КУЗНИЦА</span>
+									<h3>Сборка компонентов и ресурсы</h3>
+								</div>
+								<div class="dl-foundry-actions">
+									<span class="dl-craft-progress" id="dl-craft-progress">Собрано: 0 / 3</span>
+									<button type="button" class="dl-action-copy" id="dl-copy-farm-btn">
+										Копировать фарм-лист
+									</button>
+									<div class="dl-foundry-totals">
+										<span>{d.acquisition.crafting.totalCredits}</span>
+										<small>{d.acquisition.crafting.buildTime}</small>
+									</div>
+								</div>
+							</div>
+
+							<div class="dl-parts-grid">
+								{
+									d.acquisition.crafting.parts.map((part, idx) => (
+										<article class="dl-part-card" data-part-card={String(idx)}>
+											<div class="dl-part-top">
+												<strong>{part.name}</strong>
+												<span>{part.time} • {part.credits}</span>
+											</div>
+											<p class="dl-part-drop">{part.dropSource}</p>
+											<div class="dl-part-res">
+												{part.resources.map((res) => <span>{res}</span>)}
+											</div>
+											<label class="dl-part-check">
+												<input type="checkbox" data-part-check={String(idx)} />
+												<span>Отметить собранным</span>
+											</label>
+										</article>
+									))
+								}
+							</div>
+
+							<div class="dl-main-res-bar">
+								<span>Для финальной сборки:</span>
+								<div>
+									{d.acquisition.crafting.mainResources.map((r) => <b>{r}</b>)}
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<!-- Правая карточка: Лор происхождения + Пассивная способность + Совет по фарму -->
+					<div class="dl-origin-side">
+						<article class="dl-card dl-card--lore">
+							<div class="dl-card-head">
+								<span class="dl-tag-outline">OROKIN ARCHIVE // ЛОР</span>
+								<span class="dl-mono-code">FILE #{wf.code}</span>
+							</div>
+							<h3>Происхождение во вселенной Warframe</h3>
+							<p class="dl-lore-body">{d.acquisition.loreOrigin}</p>
+
+							<div class="dl-tip-callout">
+								<span class="dl-tip-badge">! СОВЕТ ПО ФАРМУ</span>
+								<p>{d.acquisition.farmTip}</p>
+							</div>
+						</article>
+
+						<article class="dl-card dl-card--passive">
+							<div class="dl-card-head">
+								<span class="dl-tag-solid">ПАССИВНАЯ СИСТЕМА</span>
+								<span class="dl-mono-code">{d.passive.tag}</span>
+							</div>
+							<h3>{d.passive.name}</h3>
+							<p>{d.passive.summary}</p>
+						</article>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- =======================================================================
+		     СЕКЦИЯ 03: ТЕЛЕМЕТРИЯ ХАРАКТЕРИСТИК И МАТРИЦА СПОСОБНОСТЕЙ
+		     ======================================================================= -->
+		<section class="dl-lab-section dl-lab-section--alt" id="sec-abilities" data-rail-section="sec-abilities">
+			<div class="dl-container">
+				<div class="dl-sec-header">
+					<div class="dl-sec-title-block">
+						<span class="dl-sec-index">SEC.03 // TELEMETRY &amp; ABILITIES</span>
+						<h2>Характеристики и способности</h2>
+					</div>
+					<div class="dl-sec-hatch" aria-hidden="true"></div>
+					<span class="dl-sec-watermark" aria-hidden="true">SYSTEMS</span>
+				</div>
+
+				<!-- Полоса характеристик с диаграммами -->
+				<div class="dl-telemetry-grid">
+					{
+						statMeters.map((m) => (
+							<div class="dl-meter-card">
+								<div class="dl-meter-top">
+									<span class="dl-meter-label">{m.label}</span>
+									<span class="dl-meter-unit">{m.unit}</span>
+								</div>
+								<strong class="dl-meter-val">{m.value}</strong>
+								<div class="dl-meter-track">
+									<span style={`width: ${m.percent}%`}></span>
+								</div>
+								<small class="dl-meter-note">{m.note}</small>
+							</div>
+						))
+					}
+				</div>
+
+				<!-- Интерактивная 2x2 матрица способностей с аугментами -->
+				<div class="dl-abilities-grid">
+					{
+						d.abilitiesDetailed.map((ab) => (
+							<article class="dl-ability-card">
+								<div class="dl-ab-top">
+									<span class="dl-ab-num">0{ab.key}</span>
+									<div class="dl-ab-titles">
+										<span class="dl-ab-tag">{ab.tag}</span>
+										<h3>{ab.name}</h3>
+									</div>
+									<div class="dl-ab-meta">
+										<span class="dl-ab-cost">{ab.cost}</span>
+										<small>{ab.scaling}</small>
+									</div>
+								</div>
+
+								<p class="dl-ab-desc">{ab.summary}</p>
+
+								<div class="dl-ab-augment">
+									<span class="dl-aug-pill">АУГМЕНТ: {ab.augmentName}</span>
+									<p>{ab.augmentEffect}</p>
+								</div>
+							</article>
+						))
+					}
+				</div>
+			</div>
+		</section>
+
+		<!-- =======================================================================
+		     СЕКЦИЯ 04: БИЛД, СИНЕРГИИ И ВАРИАЦИИ (BASE / PRIME / UMBRA)
+		     ======================================================================= -->
+		<section class="dl-lab-section" id="sec-build" data-rail-section="sec-build">
+			<div class="dl-container">
+				<div class="dl-sec-header">
+					<div class="dl-sec-title-block">
+						<span class="dl-sec-index">SEC.04 // LOADOUT &amp; VARIANTS</span>
+						<h2>Сборка, синергии и вариации модели</h2>
+					</div>
+					<div class="dl-sec-hatch" aria-hidden="true"></div>
+					<span class="dl-sec-watermark" aria-hidden="true">MODDING</span>
+				</div>
+
+				<div class="dl-build-grid">
+					<!-- Левая колонка: приоритеты модов и синергии -->
+					<div class="dl-card dl-card--build">
+						<div class="dl-card-head">
+							<span class="dl-tag-solid">ПРИОРИТЕТЫ СБОРКИ</span>
+							<div class="dl-build-head-actions">
+								<button type="button" class="dl-action-copy" id="dl-copy-build-btn">
+									Копировать билд
+								</button>
+								<a href={withBase('/arsenal/modding-basics/')} class="dl-inline-link">
+									Гайд по моддингу →
+								</a>
+							</div>
+						</div>
+						<p class="dl-build-intro">{d.build.summary}</p>
+
+						<div class="dl-prio-list">
+							{
+								d.build.statPriorities.map((p, i) => (
+									<div class="dl-prio-row">
+										<span class="dl-prio-idx">0{i + 1}</span>
+										<div>
+											<div class="dl-prio-top">
+												<strong>{p.stat}</strong>
+												<span class="dl-prio-target">{p.target}</span>
+											</div>
+											<p>{p.note}</p>
+										</div>
+									</div>
+								))
+							}
+						</div>
+
+						<div class="dl-core-mods">
+							<h3>Ключевые моды</h3>
+							<div class="dl-mods-chips">
+								{
+									d.build.coreMods.map((mod) => (
+										<div class="dl-mod-chip">
+											<strong>{mod.name}</strong>
+											<span>{mod.role}</span>
+										</div>
+									))
+								}
+							</div>
+						</div>
+
+						<div class="dl-synergies">
+							{
+								d.build.synergies.map((syn) => (
+									<div class="dl-syn-box">
+										<strong>{syn.title}</strong>
+										<p>{syn.detail}</p>
+									</div>
+								))
+							}
+						</div>
+					</div>
+
+					<!-- Правая колонка: вариации модели + переключение на другие досье -->
+					<div class="dl-variants-col">
+						<div class="dl-card dl-card--variants">
+							<div class="dl-card-head">
+								<span class="dl-tag-outline">MODEL LINEAGE // ВАРИАЦИИ</span>
+								<span class="dl-mono-code">{d.variants.length} ВЕРСИИ</span>
+							</div>
+
+							<div class="dl-variants-list">
+								{
+									d.variants.map((v, i) => (
+										<article class:list={['dl-variant-card', { 'is-prime': i > 0 }]}>
+											<div class="dl-var-head">
+												<strong>{v.name}</strong>
+												<span class="dl-var-badge">{v.badge}</span>
+											</div>
+											<div class="dl-var-stats">{v.statsHighlight}</div>
+											<p class="dl-var-obtain"><b>Где получить:</b> {v.obtain}</p>
+											<p class="dl-var-diff">{v.difference}</p>
+										</article>
+									))
+								}
+							</div>
+						</div>
+
+						<!-- Карточка переходов: Liset 3D + другие варфреймы -->
+						<div class="dl-card dl-card--dock">
+							<div class="dl-dock-row">
+								<div>
+									<span class="dl-mono-code">ORBITER // LISET PRIME</span>
+									<h3>Готовы к вылету на миссию?</h3>
+									<p>Откройте 3D-ангар корабля или перейдите к другим стартовым варфреймам.</p>
+								</div>
+								<button type="button" class="dl-liset-launch-btn" data-open-liset>
+									Открыть 3D Liset
+								</button>
+							</div>
+
+							<div class="dl-footer-switch">
+								<a href={withBase('/')} class="dl-foot-btn">← Выбор фрейма</a>
+								{
+									otherFrames.map((other) => (
+										<a href={withBase(other.slug)} class="dl-foot-btn is-frame">
+											<span>{other.code}</span> Досье: {other.name} →
+										</a>
+									))
+								}
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+	</main>
+</div>
+
+<HudWorkspaceModals />
+<LisetViewerModal />
+
+<script>
+	import { FOUNDRY_STORAGE_KEY, playHudTone } from '../utils/uiSettings';
+
+	// 1. Меню-дровер
+	const menuOpenBtn = document.getElementById('dl-menu-open');
+	const menuCloseBtn = document.getElementById('dl-drawer-close');
+	const drawer = document.getElementById('dl-drawer');
+	const backdrop = document.getElementById('dl-drawer-backdrop');
+
+	function toggleDrawer(open: boolean) {
+		if (!drawer || !backdrop) return;
+		drawer.hidden = !open;
+		backdrop.hidden = !open;
+		document.body.style.overflow = open ? 'hidden' : '';
+	}
+
+	menuOpenBtn?.addEventListener('click', () => {
+		playHudTone('click');
+		toggleDrawer(true);
+	});
+	menuCloseBtn?.addEventListener('click', () => {
+		playHudTone('click');
+		toggleDrawer(false);
+	});
+	backdrop?.addEventListener('click', () => toggleDrawer(false));
+	window.addEventListener('keydown', (e) => {
+		if (e.key === 'Escape' && drawer && !drawer.hidden) {
+			toggleDrawer(false);
+		}
+	});
+
+	// 2. Чек-лист деталей в Кузнице (сохраняется по варфрейму)
+	const dlShell = document.querySelector<HTMLElement>('[data-dossier-frame]');
+	const currentFrame = dlShell?.dataset.dossierFrame || 'excalibur';
+	const partBoxes = document.querySelectorAll<HTMLInputElement>('[data-part-check]');
+	const craftProgressEl = document.getElementById('dl-craft-progress');
+
+	function loadFoundryMap(): Record<string, string[]> {
+		try {
+			const raw = localStorage.getItem(FOUNDRY_STORAGE_KEY);
+			return raw ? (JSON.parse(raw) as Record<string, string[]>) : {};
+		} catch {
+			return {};
+		}
+	}
+
+	function syncFoundryParts() {
+		const map = loadFoundryMap();
+		const checkedSet = new Set(map[currentFrame] || []);
+		partBoxes.forEach((cb) => {
+			const key = cb.dataset.partCheck || '';
+			const isDone = checkedSet.has(key);
+			cb.checked = isDone;
+			cb.closest('[data-part-card]')?.classList.toggle('is-crafted', isDone);
+		});
+		if (craftProgressEl) {
+			craftProgressEl.textContent = `Собрано: ${checkedSet.size} / ${partBoxes.length}`;
+		}
+	}
+
+	partBoxes.forEach((cb) => {
+		cb.addEventListener('change', () => {
+			const key = cb.dataset.partCheck || '';
+			const map = loadFoundryMap();
+			const set = new Set(map[currentFrame] || []);
+			if (cb.checked) set.add(key);
+			else set.delete(key);
+			map[currentFrame] = [...set];
+			try {
+				localStorage.setItem(FOUNDRY_STORAGE_KEY, JSON.stringify(map));
+			} catch {}
+			syncFoundryParts();
+			playHudTone(cb.checked ? 'confirm' : 'click');
+		});
+	});
+	syncFoundryParts();
+
+	// 3. Кнопки копирования фарм-листа и билда
+	async function attachCopyBtn(btnId: string, text: string | undefined) {
+		const btn = document.getElementById(btnId);
+		if (!btn || !text) return;
+		const orig = btn.textContent || '';
+		btn.addEventListener('click', async () => {
+			playHudTone('confirm');
+			try {
+				await navigator.clipboard.writeText(text);
+				btn.textContent = 'Скопировано ✓';
+			} catch {
+				btn.textContent = 'Готово ✓';
+			}
+			setTimeout(() => {
+				btn.textContent = orig;
+			}, 1800);
+		});
+	}
+
+	void attachCopyBtn('dl-copy-farm-btn', dlShell?.dataset.copyFarm);
+	void attachCopyBtn('dl-copy-build-btn', dlShell?.dataset.copyBuild);
+
+	// 4. Плавный параллакс рендера на главном экране
+	const parallaxStage = document.getElementById('dl-parallax-stage');
+	if (parallaxStage && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		let raf = 0;
+		let tx = 0;
+		let ty = 0;
+
+		const applyParallax = () => {
+			raf = 0;
+			if (document.documentElement.dataset.wfMotion === 'off') {
+				parallaxStage.style.setProperty('--px', '0');
+				parallaxStage.style.setProperty('--py', '0');
+				return;
+			}
+			parallaxStage.style.setProperty('--px', tx.toFixed(3));
+			parallaxStage.style.setProperty('--py', ty.toFixed(3));
+		};
+
+		parallaxStage.addEventListener('pointermove', (e) => {
+			const rect = parallaxStage.getBoundingClientRect();
+			tx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+			ty = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+			if (!raf) raf = requestAnimationFrame(applyParallax);
+		});
+
+		parallaxStage.addEventListener('pointerleave', () => {
+			tx = 0;
+			ty = 0;
+			if (!raf) raf = requestAnimationFrame(applyParallax);
+		});
+	}
+
+	// 3. Отслеживание активной секции для правой шкалы 01-02-03-04
+	const railLinks = document.querySelectorAll<HTMLElement>('[data-rail-target]');
+	const sections = document.querySelectorAll<HTMLElement>('[data-rail-section]');
+
+	if (railLinks.length && sections.length && 'IntersectionObserver' in window) {
+		const observer = new IntersectionObserver(
+			(entries) => {
+			entries.forEach((entry) => {
+				if (entry.isIntersecting) {
+					const id = (entry.target as HTMLElement).dataset.railSection;
+					railLinks.forEach((link) => {
+						link.classList.toggle('is-active', link.dataset.railTarget === id);
+					});
+					const scrollRail = document.querySelector<HTMLElement>('.dl-scroll-rail');
+					if (scrollRail) {
+						scrollRail.classList.toggle('is-visible', id !== 'sec-overview');
+					}
+				}
+			});
+			},
+			{ rootMargin: '-35% 0px -45% 0px', threshold: 0.05 }
+		);
+
+		sections.forEach((sec) => observer.observe(sec));
+	}
+</script>
+
+<style>
+	:root {
+		--dl-font-body: 'Inter Variable', 'Inter', sans-serif;
+		--dl-font-display: 'Exo 2 Variable', 'Exo 2', sans-serif;
+		--dl-font-hud: 'Orbitron', 'Exo 2 Variable', sans-serif;
+		--dl-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+		--dl-ink: #0c111a;
+		--dl-ink-muted: #526075;
+		--dl-paper: #eef1f5;
+		--dl-paper-alt: #e6ebf2;
+		--dl-white: #ffffff;
+		--dl-soft: #f5f7fa;
+		--dl-border: rgba(12, 17, 26, 0.14);
+	}
+
+	:root[data-wf-mode='obsidian'] {
+		--dl-ink: #eef3ff;
+		--dl-ink-muted: #98a8c4;
+		--dl-paper: #0b101b;
+		--dl-paper-alt: #0f1624;
+		--dl-white: #131b2b;
+		--dl-soft: #0f1624;
+		--dl-border: rgba(255, 255, 255, 0.12);
+	}
+
+	:root[data-wf-mode='obsidian'] .dl-hero-band {
+		background: radial-gradient(circle at 50% 0%, #151c2c 0%, #070b13 100%);
+	}
+
+	:root[data-wf-mode='obsidian'] .dl-bezel {
+		background: linear-gradient(165deg, #1b2232 0%, #111622 100%);
+		border-color: rgba(255, 255, 255, 0.12);
+	}
+
+	:root[data-wf-mode='obsidian'] .dl-screen {
+		background: radial-gradient(circle at 52% 46%, #141c2d 0%, #0b101b 70%);
+		border-color: #253147;
+	}
+
+	:root[data-wf-mode='obsidian'] .dl-model-callout,
+	:root[data-wf-mode='obsidian'] .dl-origin-alert,
+	:root[data-wf-mode='obsidian'] .dl-nav-btn-outline,
+	:root[data-wf-mode='obsidian'] .dl-pill-link {
+		background: rgba(19, 27, 43, 0.88);
+		color: #eef3ff;
+		border-color: rgba(255, 255, 255, 0.15);
+	}
+
+	:root[data-wf-mode='obsidian'] .dl-bg-lab {
+		color: rgba(255, 255, 255, 0.04);
+	}
+
+	:root[data-wf-mode='obsidian'] .dl-bg-num {
+		color: rgba(255, 255, 255, 0.05);
+	}
+
+	:root[data-wf-mode='obsidian'] .dl-lore-body,
+	:root[data-wf-mode='obsidian'] .dl-ab-desc,
+	:root[data-wf-mode='obsidian'] .dl-build-intro,
+	:root[data-wf-mode='obsidian'] .dl-var-obtain,
+	:root[data-wf-mode='obsidian'] .dl-var-diff,
+	:root[data-wf-mode='obsidian'] .dl-alt-sources ul,
+	:root[data-wf-mode='obsidian'] .dl-hero-role {
+		color: #c2cfe4;
+	}
+
+	:root[data-wf-bezel='off'] .dl-hero-band {
+		padding: 0;
+		background: var(--dl-paper);
+	}
+
+	:root[data-wf-bezel='off'] .dl-bezel {
+		max-width: none;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+
+	:root[data-wf-bezel='off'] .dl-bezel-top,
+	:root[data-wf-bezel='off'] .dl-bezel-bot,
+	:root[data-wf-bezel='off'] .dl-caliper,
+	:root[data-wf-bezel='off'] .dl-bezel-corner,
+	:root[data-wf-bezel='off'] .dl-bolts {
+		display: none;
+	}
+
+	:root[data-wf-bezel='off'] .dl-bezel-mid {
+		grid-template-columns: 1fr;
+	}
+
+	:root[data-wf-bezel='off'] .dl-screen {
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	:root[data-wf-grid='off'] .dl-screen-hatch,
+	:root[data-wf-grid='off'] .dl-glitch-strip,
+	:root[data-wf-grid='off'] .dl-wireframe-bg,
+	:root[data-wf-grid='off'] .dl-sec-hatch {
+		display: none;
+	}
+
+	:root[data-wf-density='compact'] .dl-lab-section {
+		padding-block: 2rem;
+	}
+
+	:root[data-wf-density='compact'] .dl-card {
+		padding: 1rem 1.1rem;
+	}
+
+	.dl-nav-badge {
+		display: inline-block;
+		margin-left: 0.25rem;
+		padding: 0.05rem 0.3rem;
+		background: var(--dl-accent);
+		color: #ffffff;
+		font-family: var(--dl-font-mono);
+		font-size: 0.58rem;
+	}
+
+	.dl-foundry-actions,
+	.dl-build-head-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		flex-wrap: wrap;
+	}
+
+	.dl-craft-progress {
+		font-family: var(--dl-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		padding: 0.22rem 0.55rem;
+		background: var(--dl-soft);
+		border: 1px solid var(--dl-border);
+	}
+
+	.dl-action-copy {
+		border: 1px solid var(--dl-ink);
+		background: var(--dl-ink);
+		color: var(--dl-white);
+		padding: 0.3rem 0.65rem;
+		font-family: var(--dl-font-display);
+		font-size: 0.72rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.dl-action-copy:hover {
+		background: var(--dl-accent);
+		border-color: var(--dl-accent);
+		color: #ffffff;
+	}
+
+	.dl-part-card {
+		background: var(--dl-soft);
+		border: 1px solid var(--dl-border);
+		padding: 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		transition: border-color 0.16s ease, opacity 0.16s ease;
+	}
+
+	.dl-part-card.is-crafted {
+		border-color: var(--dl-accent);
+		box-shadow: inset 0 0 0 1px var(--dl-accent);
+	}
+
+	.dl-part-check {
+		margin-top: 0.35rem;
+		padding-top: 0.4rem;
+		border-top: 1px dashed var(--dl-border);
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.74rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.dl-part-check input {
+		accent-color: var(--dl-accent);
+		cursor: pointer;
+	}
+
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	html {
+		scroll-behavior: smooth;
+	}
+
+	body {
+		margin: 0;
+		background: #848a92;
+		color: var(--dl-ink);
+		font-family: var(--dl-font-body);
+		-webkit-font-smoothing: antialiased;
+	}
+
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.dl-shell {
+		position: relative;
+		min-height: 100vh;
+		background: var(--dl-paper);
+	}
+
+	/* =========================================================================
+	   ПРАВАЯ ПЛАВАЮЩАЯ ШКАЛА 01 - 02 - 03 - 04
+	   ========================================================================= */
+	.dl-scroll-rail {
+		position: fixed;
+		right: 0.75rem;
+		top: 50%;
+		transform: translateY(-50%) translateX(12px);
+		z-index: 60;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.22s ease, transform 0.22s ease;
+	}
+
+	.dl-scroll-rail.is-visible {
+		opacity: 1;
+		transform: translateY(-50%) translateX(0);
+		pointer-events: auto;
+	}
+
+	.dl-screen-rail {
+		position: absolute;
+		right: 1.05rem;
+		top: 4.5rem;
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.38rem;
+		font-family: var(--dl-font-hud);
+		font-size: 0.62rem;
+		font-weight: 700;
+		color: #8895a8;
+	}
+
+	.dl-screen-rail a {
+		transition: color 0.16s ease;
+	}
+
+	.dl-screen-rail a:hover,
+	.dl-screen-rail a.is-on {
+		color: var(--dl-ink);
+	}
+
+	.dl-sr-line {
+		width: 1.5px;
+		height: 34px;
+		background: linear-gradient(to bottom, var(--dl-accent), rgba(12, 17, 26, 0.16));
+	}
+
+	.dl-rail-track {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.65rem;
+		padding: 0.65rem 0.5rem;
+		border-radius: 14px;
+		background: var(--dl-white);
+		border: 1px solid var(--dl-border);
+		backdrop-filter: blur(10px);
+		box-shadow: 0 12px 28px rgba(12, 17, 26, 0.14);
+	}
+
+	.dl-rail-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-family: var(--dl-font-hud);
+		font-size: 0.68rem;
+		font-weight: 700;
+		color: #6b7688;
+		transition: color 0.18s ease, transform 0.18s ease;
+	}
+
+	.dl-rail-line {
+		width: 12px;
+		height: 2px;
+		background: rgba(12, 17, 26, 0.22);
+		transition: width 0.2s ease, background-color 0.2s ease;
+	}
+
+	.dl-rail-label {
+		display: none;
+		font-family: var(--dl-font-display);
+		font-size: 0.7rem;
+		white-space: nowrap;
+	}
+
+	.dl-rail-item:hover .dl-rail-label {
+		display: inline;
+	}
+
+	.dl-rail-item.is-active {
+		color: var(--dl-ink);
+	}
+
+	.dl-rail-item.is-active .dl-rail-line {
+		width: 24px;
+		background: var(--dl-accent);
+	}
+
+	/* =========================================================================
+	   МОБИЛЬНОЕ / ИНДЕКСНОЕ МЕНЮ
+	   ========================================================================= */
+	.dl-drawer-backdrop[hidden],
+	.dl-drawer[hidden] {
+		display: none;
+	}
+
+	.dl-drawer-backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 95;
+		background: rgba(9, 13, 22, 0.55);
+		backdrop-filter: blur(6px);
+	}
+
+	.dl-drawer {
+		position: fixed;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: min(360px, 92vw);
+		z-index: 100;
+		background: #0d121d;
+		color: #eef3fb;
+		padding: 1.4rem;
+		display: flex;
+		flex-direction: column;
+		gap: 1.4rem;
+		border-left: 1px solid rgba(255, 255, 255, 0.12);
+		box-shadow: -24px 0 60px rgba(0, 0, 0, 0.45);
+		overflow-y: auto;
+	}
+
+	.dl-drawer-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 1rem;
+		padding-bottom: 1rem;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+	}
+
+	.dl-drawer-kicker {
+		display: block;
+		font-family: var(--dl-font-hud);
+		font-size: 0.62rem;
+		letter-spacing: 0.14em;
+		color: var(--dl-accent);
+		margin-bottom: 0.25rem;
+	}
+
+	.dl-drawer-head strong {
+		font-family: var(--dl-font-display);
+		font-size: 1.15rem;
+	}
+
+	.dl-drawer-close {
+		width: 34px;
+		height: 34px;
+		border: 1px solid rgba(255, 255, 255, 0.18);
+		background: rgba(255, 255, 255, 0.06);
+		color: #ffffff;
+		border-radius: 8px;
+		cursor: pointer;
+	}
+
+	.dl-drawer-label {
+		display: block;
+		font-family: var(--dl-font-display);
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: #8c9bb5;
+		margin-bottom: 0.65rem;
+	}
+
+	.dl-drawer-frames {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.dl-drawer-frame-link {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.65rem 0.8rem;
+		border-radius: 10px;
+		background: rgba(255, 255, 255, 0.05);
+		border: 1px solid rgba(255, 255, 255, 0.08);
+		transition: border-color 0.16s ease, background-color 0.16s ease;
+	}
+
+	.dl-drawer-frame-link.is-current,
+	.dl-drawer-frame-link:hover {
+		border-color: var(--dl-accent);
+		background: rgba(255, 255, 255, 0.1);
+	}
+
+	.dl-drawer-code {
+		font-family: var(--dl-font-hud);
+		font-size: 0.85rem;
+		font-weight: 700;
+		color: var(--dl-accent);
+	}
+
+	.dl-drawer-frame-link strong {
+		display: block;
+		font-family: var(--dl-font-display);
+		font-size: 0.96rem;
+	}
+
+	.dl-drawer-frame-link small {
+		color: #9baac4;
+		font-size: 0.74rem;
+	}
+
+	.dl-drawer-list {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+
+	.dl-drawer-list a {
+		display: block;
+		padding: 0.55rem 0.75rem;
+		border-radius: 8px;
+		font-size: 0.88rem;
+		color: #dbe4f4;
+		transition: background-color 0.16s ease;
+	}
+
+	.dl-drawer-list a:hover {
+		background: rgba(255, 255, 255, 0.08);
+	}
+
+	/* =========================================================================
+	   СЕКЦИЯ 01: МЕТАЛЛИЧЕСКИЙ ВИЗОР-КОРПУС + БЕЛЫЙ КИБЕР-ЭКРАН
+	   ========================================================================= */
+	.dl-hero-band {
+		background:
+			radial-gradient(circle at 50% 0%, #9fa5ad 0%, #7d838c 100%);
+		padding: clamp(0.75rem, 2vw, 1.85rem);
+		border-bottom: 4px solid #0c111a;
+	}
+
+	.dl-bezel {
+		position: relative;
+		max-width: 1460px;
+		margin: 0 auto;
+		padding: 1.15rem 1.4rem 1.1rem;
+		border-radius: 26px;
+		background: linear-gradient(165deg, #989ea6 0%, #868c94 52%, #767c84 100%);
+		border: 2px solid #595f67;
+		box-shadow:
+			0 28px 70px rgba(8, 12, 20, 0.42),
+			inset 0 2px 0 rgba(255, 255, 255, 0.35),
+			inset 0 -3px 8px rgba(0, 0, 0, 0.28);
+	}
+
+	/* Угловые насечки CAD */
+	.dl-bezel-corner {
+		position: absolute;
+		width: 22px;
+		height: 22px;
+		border-color: rgba(12, 17, 26, 0.55);
+		border-style: solid;
+		pointer-events: none;
+	}
+	.dl-bc-tl { top: 14px; left: 14px; border-width: 1.5px 0 0 1.5px; }
+	.dl-bc-tr { top: 14px; right: 14px; border-width: 1.5px 1.5px 0 0; }
+	.dl-bc-bl { bottom: 14px; left: 14px; border-width: 0 0 1.5px 1.5px; }
+	.dl-bc-br { bottom: 14px; right: 14px; border-width: 0 1.5px 1.5px 0; }
+
+	/* Квадратные 4-точечные кластеры болтов */
+	.dl-bolts {
+		position: absolute;
+		width: 10px;
+		height: 10px;
+		background-image: radial-gradient(circle, #141922 1.8px, transparent 2px);
+		background-size: 5px 5px;
+		opacity: 0.72;
+		pointer-events: none;
+	}
+	.dl-bolts-tl { top: 44px; left: 52px; }
+	.dl-bolts-tr { top: 44px; right: 52px; }
+	.dl-bolts-bl { bottom: 42px; left: 52px; }
+	.dl-bolts-br { bottom: 42px; right: 52px; }
+
+	.dl-bezel-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0 2.5rem 0.75rem;
+	}
+
+	.dl-bezel-top-left {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+	}
+
+	.dl-proto-pill {
+		background: var(--dl-badge-bg);
+		color: var(--dl-badge-text);
+		font-family: var(--dl-font-hud);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		padding: 0.24rem 0.72rem;
+		clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+	}
+
+	.dl-proto-hatch {
+		width: 58px;
+		height: 18px;
+		background: repeating-linear-gradient(
+			-55deg,
+			rgba(12, 17, 26, 0.28) 0 4px,
+			transparent 4px 8px
+		);
+	}
+
+	.dl-counter-box {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.18rem 0.65rem;
+		background: #3b4048;
+		border: 1px solid #24282e;
+		border-radius: 3px;
+		font-family: var(--dl-font-hud);
+		font-size: 0.85rem;
+		font-weight: 700;
+	}
+
+	.dl-counter-box .is-dim { color: #7e8590; }
+	.dl-counter-box .dl-counter-sep { color: #565d68; }
+	.dl-counter-box .is-lit { color: var(--dl-badge-bg); }
+
+	.dl-dot-grille {
+		width: 68px;
+		height: 18px;
+		background-image: radial-gradient(circle, #181d25 1.7px, transparent 2px);
+		background-size: 6px 6px;
+		opacity: 0.85;
+	}
+
+	.dl-dot-grille--sm {
+		width: 52px;
+		height: 12px;
+	}
+
+	.dl-bezel-top-right {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.65rem;
+	}
+
+	.dl-sys-bars {
+		display: inline-flex;
+		align-items: flex-end;
+		gap: 3px;
+		height: 12px;
+	}
+
+	.dl-sys-bars i {
+		display: block;
+		width: 4px;
+		background: #171c24;
+	}
+	.dl-sys-bars i:nth-child(1) { height: 5px; }
+	.dl-sys-bars i:nth-child(2) { height: 8px; }
+	.dl-sys-bars i:nth-child(3) { height: 12px; }
+
+	.dl-bezel-telemetry {
+		font-family: var(--dl-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		color: #1d232d;
+		letter-spacing: 0.06em;
+	}
+
+	/* Средняя строка визора: калиперы + внутренний экран */
+	.dl-bezel-mid {
+		display: grid;
+		grid-template-columns: 36px minmax(0, 1fr) 36px;
+		align-items: center;
+		gap: 0.65rem;
+	}
+
+	.dl-caliper {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		height: 220px;
+		color: #161b24;
+		font-family: var(--dl-font-mono);
+		font-size: 0.6rem;
+		font-weight: 700;
+	}
+
+	.dl-caliper-ticks {
+		width: 10px;
+		height: 130px;
+		background-image: repeating-linear-gradient(
+			to bottom,
+			rgba(12, 17, 26, 0.65) 0 1px,
+			transparent 1px 6px
+		);
+		border-left: 1px solid rgba(12, 17, 26, 0.5);
+	}
+
+	.dl-caliper-right .dl-caliper-ticks {
+		border-left: 0;
+		border-right: 1px solid rgba(12, 17, 26, 0.5);
+	}
+
+	.dl-caliper-badge {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		writing-mode: horizontal-tb;
+	}
+
+	.dl-caliper-badge i {
+		font-style: normal;
+		font-size: 0.55rem;
+	}
+
+	/* =========================================================================
+	   ВНУТРЕННИЙ КИБЕР-ЭКРАН (FUSION OF BOTH REFERENCES)
+	   ========================================================================= */
+	.dl-screen {
+		position: relative;
+		min-height: 680px;
+		border-radius: 24px;
+		border: 6px solid #090b10;
+		background:
+			radial-gradient(circle at 52% 46%, #ffffff 0%, #f1f4f8 58%, #e4e9f0 100%);
+		box-shadow:
+			inset 0 0 0 1px rgba(12, 17, 26, 0.08),
+			0 18px 46px rgba(8, 12, 20, 0.35);
+		overflow: hidden;
+		display: flex;
+		flex-direction: column;
+		padding: 1.2rem 2.4rem 1.25rem 5.4rem;
+	}
+
+	.dl-screen-hatch {
+		position: absolute;
+		inset: 14% 0;
+		background: repeating-linear-gradient(
+			-45deg,
+			rgba(15, 23, 42, 0.032) 0 12px,
+			transparent 12px 26px
+		);
+		pointer-events: none;
+		z-index: 0;
+	}
+
+	/* Пиксельные глитч-битовые ленты (Image 2) */
+	.dl-glitch-strip {
+		position: absolute;
+		height: 28px;
+		width: 220px;
+		pointer-events: none;
+		z-index: 1;
+		opacity: 0.24;
+		background-image:
+			linear-gradient(90deg, #0c111a 60%, transparent 60%),
+			linear-gradient(90deg, transparent 30%, #0c111a 30% 45%, transparent 45%),
+			linear-gradient(90deg, #0c111a 25%, transparent 25% 55%, #0c111a 55% 75%, transparent 75%);
+		background-size: 28px 3px, 44px 3px, 36px 3px;
+		background-position: 0 3px, 12px 11px, 4px 19px;
+		background-repeat: repeat-x;
+	}
+	.dl-glitch-top { top: 64px; left: 96px; width: 170px; opacity: 0.14; }
+	.dl-glitch-bot { bottom: 6px; left: 320px; width: 170px; opacity: 0.16; }
+
+	.dl-wireframe-bg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		pointer-events: none;
+		z-index: 1;
+	}
+
+	.dl-bg-word {
+		position: absolute;
+		font-family: var(--dl-font-hud);
+		font-weight: 800;
+		line-height: 0.85;
+		user-select: none;
+		pointer-events: none;
+		z-index: 1;
+	}
+
+	.dl-bg-lab {
+		top: 13%;
+		left: 8%;
+		font-size: clamp(5.5rem, 11vw, 9.5rem);
+		color: rgba(12, 17, 26, 0.045);
+		letter-spacing: 0.04em;
+	}
+
+	.dl-bg-num {
+		bottom: 14%;
+		right: 12%;
+		font-size: clamp(6rem, 12vw, 10rem);
+		color: rgba(255, 255, 255, 0.85);
+		text-shadow: 0 2px 18px rgba(15, 23, 42, 0.07);
+		letter-spacing: -0.02em;
+	}
+
+	/* Вертикальная типографика слева (как ALEPH X в Image 2) */
+	.dl-vertical-col {
+		position: absolute;
+		left: 0.85rem;
+		top: 1.2rem;
+		bottom: 1.2rem;
+		width: 62px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: space-between;
+		z-index: 3;
+		pointer-events: none;
+		border-right: 1px solid rgba(12, 17, 26, 0.08);
+		padding-right: 0.45rem;
+	}
+
+	.dl-vertical-season {
+		writing-mode: vertical-rl;
+		transform: rotate(180deg);
+		font-family: var(--dl-font-mono);
+		font-size: 0.56rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-vertical-letters {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.08rem;
+		font-family: var(--dl-font-hud);
+		font-size: clamp(1.3rem, 2.2vw, 1.85rem);
+		font-weight: 700;
+		line-height: 1;
+		color: var(--dl-ink);
+	}
+
+	.dl-vertical-emblem {
+		filter: drop-shadow(0 0 8px var(--dl-glow));
+	}
+
+	.dl-vertical-foot {
+		font-family: var(--dl-font-mono);
+		font-size: 0.5rem;
+		font-weight: 700;
+		letter-spacing: 0.09em;
+		white-space: nowrap;
+		color: var(--dl-ink);
+	}
+
+	/* Верхняя навигация внутри экрана */
+	.dl-screen-head {
+		position: relative;
+		z-index: 5;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		flex-wrap: nowrap;
+	}
+
+	.dl-screen-brand-wrap {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-width: 0;
+	}
+
+	.dl-screen-brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.55rem;
+	}
+
+	.dl-brand-title {
+		font-family: var(--dl-font-hud);
+		font-size: 0.74rem;
+		font-weight: 700;
+		line-height: 1.24;
+		letter-spacing: 0.06em;
+		color: var(--dl-ink);
+	}
+
+	.dl-brand-tag {
+		padding: 0.22rem 0.5rem;
+		border: 1px solid rgba(12, 17, 26, 0.2);
+		background: rgba(255, 255, 255, 0.85);
+		font-family: var(--dl-font-mono);
+		font-size: 0.6rem;
+		font-weight: 700;
+		color: var(--dl-ink);
+		white-space: nowrap;
+	}
+
+	.dl-brand-hatch {
+		width: 36px;
+		height: 20px;
+		background: repeating-linear-gradient(
+			-55deg,
+			rgba(12, 17, 26, 0.78) 0 2px,
+			transparent 2px 6px
+		);
+		flex-shrink: 0;
+	}
+
+	.dl-screen-nav {
+		display: flex;
+		align-items: center;
+		gap: 0.42rem;
+		flex-wrap: nowrap;
+	}
+
+	.dl-nav-link {
+		font-family: var(--dl-font-display);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		color: #465367;
+		padding: 0.3rem 0.42rem;
+		white-space: nowrap;
+		transition: color 0.16s ease;
+	}
+
+	.dl-nav-link:hover {
+		color: var(--dl-accent);
+	}
+
+	.dl-nav-btn-outline {
+		font-family: var(--dl-font-display);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		padding: 0.36rem 0.72rem;
+		border: 1px solid rgba(12, 17, 26, 0.24);
+		background: rgba(255, 255, 255, 0.82);
+		color: var(--dl-ink);
+		white-space: nowrap;
+		transition: border-color 0.16s ease, background-color 0.16s ease;
+	}
+
+	.dl-nav-btn-outline:hover {
+		border-color: var(--dl-ink);
+		background: #ffffff;
+	}
+
+	.dl-nav-btn-solid {
+		font-family: var(--dl-font-display);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		padding: 0.38rem 0.82rem;
+		background: var(--dl-ink);
+		color: var(--dl-white);
+		border: 1px solid var(--dl-ink);
+		cursor: pointer;
+		white-space: nowrap;
+		transition: background-color 0.16s ease, border-color 0.16s ease;
+	}
+
+	.dl-nav-btn-solid:hover {
+		background: var(--dl-accent);
+		border-color: var(--dl-accent);
+		color: #ffffff;
+	}
+
+	.dl-menu-btn {
+		width: 34px;
+		height: 32px;
+		border: 0;
+		background: var(--dl-ink);
+		cursor: pointer;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.dl-menu-btn span {
+		display: block;
+		width: 15px;
+		height: 1.5px;
+		background: var(--dl-white);
+	}
+
+	.dl-menu-btn:hover {
+		background: var(--dl-accent);
+	}
+
+	/* Основная 3-колоночная сцена внутри экрана */
+	.dl-stage-body {
+		position: relative;
+		z-index: 4;
+		flex: 1;
+		display: grid;
+		grid-template-columns: minmax(250px, 285px) minmax(0, 1fr) minmax(240px, 275px);
+		gap: 0.75rem;
+		align-items: stretch;
+		padding-top: 1.15rem;
+	}
+
+	.dl-stage-left {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 0.85rem;
+		z-index: 4;
+	}
+
+	.dl-hero-kicker {
+		display: inline-block;
+		font-family: var(--dl-font-display);
+		font-size: 0.68rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--dl-accent);
+		margin-bottom: 0.25rem;
+	}
+
+	.dl-hero-h1 {
+		margin: 0;
+		font-family: var(--dl-font-display);
+		font-size: clamp(1.65rem, 2.5vw, 2.35rem);
+		font-weight: 800;
+		line-height: 1.05;
+		color: var(--dl-ink);
+	}
+
+	.dl-hero-h1 span {
+		display: block;
+		font-size: 0.56em;
+		font-weight: 700;
+		color: var(--dl-ink-muted);
+		margin-top: 0.18rem;
+	}
+
+	.dl-hero-role {
+		margin: 0.35rem 0 0;
+		font-size: 0.78rem;
+		line-height: 1.42;
+		color: #3d4b60;
+	}
+
+	/* Плавающий блок телеметрии MODEL (Image 1) */
+	.dl-model-callout {
+		position: relative;
+		padding: 0.85rem 0.95rem;
+		background: rgba(255, 255, 255, 0.84);
+		border: 1px solid rgba(12, 17, 26, 0.14);
+		backdrop-filter: blur(8px);
+		box-shadow: 0 12px 26px rgba(12, 17, 26, 0.08);
+	}
+
+	.dl-callout-pointer {
+		position: absolute;
+		top: 22px;
+		right: -42px;
+		display: flex;
+		align-items: center;
+		pointer-events: none;
+	}
+
+	.dl-pointer-line {
+		width: 36px;
+		height: 1px;
+		background: rgba(12, 17, 26, 0.45);
+	}
+
+	.dl-pointer-dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 999px;
+		background: var(--dl-accent);
+	}
+
+	.dl-callout-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.4rem;
+		margin-bottom: 0.55rem;
+	}
+
+	.dl-callout-label {
+		font-family: var(--dl-font-hud);
+		font-size: 0.62rem;
+		font-weight: 700;
+		color: var(--dl-accent);
+		letter-spacing: 0.1em;
+	}
+
+	.dl-callout-serial {
+		font-family: var(--dl-font-mono);
+		font-size: 0.72rem;
+		color: var(--dl-ink);
+	}
+
+	.dl-callout-spec-row {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0.55rem;
+		margin-bottom: 0.65rem;
+	}
+
+	.dl-cpu-box {
+		padding: 0.35rem 0.5rem;
+		border: 1px solid rgba(12, 17, 26, 0.22);
+		background: #f5f7fa;
+		text-align: center;
+	}
+
+	.dl-cpu-icon {
+		display: block;
+		font-family: var(--dl-font-hud);
+		font-size: 0.64rem;
+		font-weight: 700;
+		color: var(--dl-ink);
+	}
+
+	.dl-cpu-box small {
+		display: block;
+		font-family: var(--dl-font-mono);
+		font-size: 0.52rem;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-grade-box {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding-left: 0.45rem;
+		border-left: 2px solid var(--dl-ink);
+	}
+
+	.dl-grade-box strong {
+		font-family: var(--dl-font-hud);
+		font-size: 0.96rem;
+		line-height: 1;
+	}
+
+	.dl-grade-box span {
+		font-family: var(--dl-font-mono);
+		font-size: 0.6rem;
+		color: var(--dl-ink-muted);
+		margin-top: 0.16rem;
+	}
+
+	.dl-ruler-block {
+		border-top: 1px solid rgba(12, 17, 26, 0.14);
+		padding-top: 0.42rem;
+		margin-bottom: 0.55rem;
+	}
+
+	.dl-ruler-nums {
+		display: flex;
+		justify-content: space-between;
+		font-family: var(--dl-font-mono);
+		font-size: 0.56rem;
+		color: var(--dl-ink-muted);
+		margin-bottom: 0.2rem;
+	}
+
+	.dl-ruler-bar {
+		height: 5px;
+		background: rgba(12, 17, 26, 0.1);
+		margin-bottom: 0.4rem;
+		overflow: hidden;
+	}
+
+	.dl-ruler-fill {
+		display: block;
+		height: 100%;
+		background: linear-gradient(90deg, var(--dl-ink), var(--dl-accent));
+	}
+
+	.dl-mini-stats-line {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.3rem;
+		font-family: var(--dl-font-mono);
+		font-size: 0.64rem;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-mini-stats-line b {
+		color: var(--dl-ink);
+	}
+
+	.dl-callout-warning {
+		border-top: 1px solid rgba(12, 17, 26, 0.1);
+		padding-top: 0.45rem;
+	}
+
+	.dl-warn-head {
+		display: block;
+		font-family: var(--dl-font-display);
+		font-size: 0.62rem;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		color: var(--dl-ink);
+		margin-bottom: 0.16rem;
+	}
+
+	.dl-callout-warning p {
+		margin: 0;
+		font-size: 0.68rem;
+		line-height: 1.38;
+		color: var(--dl-ink-muted);
+	}
+
+	/* Штрихкод и нижние пилюли слева */
+	.dl-barcode-row {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+	}
+
+	.dl-barcode-wrap {
+		display: flex;
+		align-items: center;
+		gap: 0.65rem;
+	}
+
+	.dl-barcode-svg {
+		width: 112px;
+		height: 22px;
+		fill: var(--dl-ink);
+	}
+
+	.dl-barcode-meta {
+		font-family: var(--dl-font-mono);
+		font-size: 0.56rem;
+		line-height: 1.25;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-action-pills {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		flex-wrap: nowrap;
+	}
+
+	.dl-pill-link {
+		font-family: var(--dl-font-display);
+		font-size: 0.7rem;
+		font-weight: 700;
+		padding: 0.34rem 0.62rem;
+		border-radius: 6px;
+		background: #ffffff;
+		border: 1px solid rgba(12, 17, 26, 0.16);
+		color: var(--dl-ink);
+		white-space: nowrap;
+		transition: border-color 0.16s ease, transform 0.16s ease;
+	}
+
+	.dl-pill-link:hover {
+		transform: translateY(-1px);
+		border-color: var(--dl-ink);
+	}
+
+	.dl-pill-link.is-accent {
+		background: var(--dl-ink);
+		border-color: var(--dl-ink);
+		color: var(--dl-white);
+	}
+
+	.dl-pill-link.is-accent:hover {
+		background: var(--dl-accent);
+		border-color: var(--dl-accent);
+		color: #ffffff;
+	}
+
+	/* Центральный рендер персонажа */
+	.dl-stage-center {
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		min-height: 550px;
+		overflow: visible;
+	}
+
+	.dl-model-glow {
+		position: absolute;
+		width: 420px;
+		height: 420px;
+		top: 48%;
+		left: 50%;
+		transform: translate(-50%, -50%);
+		border-radius: 999px;
+		background: radial-gradient(circle, var(--dl-glow) 0%, transparent 66%);
+		pointer-events: none;
+	}
+
+	.dl-model-parallax {
+		position: absolute;
+		inset: -30px -50px -20px;
+		z-index: 3;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		pointer-events: none;
+		transform: translate3d(calc(var(--px, 0) * 14px), calc(var(--py, 0) * 9px), 0);
+		transition: transform 0.16s ease-out;
+	}
+
+	.dl-model-img {
+		height: 100%;
+		max-height: 590px;
+		width: auto;
+		max-width: none;
+		object-fit: contain;
+		object-position: bottom center;
+		filter: drop-shadow(0 26px 38px rgba(10, 18, 32, 0.3));
+	}
+
+	.dl-model-img.is-fullbody {
+		max-height: 645px;
+		transform: translateY(16px);
+		object-position: center bottom;
+	}
+
+	/* Правая колонка экрана */
+	.dl-stage-right {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 0.9rem;
+		padding-top: 1.5rem;
+		z-index: 4;
+	}
+
+	.dl-origin-alert {
+		display: grid;
+		grid-template-columns: 44px 1fr;
+		gap: 0.65rem;
+		align-items: start;
+		padding: 0.78rem 0.85rem;
+		background: rgba(255, 255, 255, 0.85);
+		border: 1px solid rgba(12, 17, 26, 0.14);
+		backdrop-filter: blur(8px);
+	}
+
+	.dl-alert-badge {
+		background: var(--dl-ink);
+		color: #ffffff;
+		padding: 0.35rem 0.25rem;
+		text-align: center;
+	}
+
+	.dl-alert-tri {
+		display: grid;
+		place-items: center;
+		width: 24px;
+		height: 22px;
+		margin: 0 auto 0.2rem;
+		background: var(--dl-accent);
+		color: #ffffff;
+		font-weight: 800;
+		font-size: 0.82rem;
+		clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+	}
+
+	.dl-alert-badge small {
+		display: block;
+		font-family: var(--dl-font-mono);
+		font-size: 0.45rem;
+		line-height: 1.15;
+		color: #cbd5e1;
+	}
+
+	.dl-alert-copy {
+		margin: 0;
+		font-family: var(--dl-font-display);
+		font-size: 0.67rem;
+		font-weight: 700;
+		line-height: 1.38;
+		letter-spacing: 0.02em;
+		color: var(--dl-ink);
+	}
+
+	.dl-source-stamp {
+		align-self: flex-end;
+		text-align: right;
+		padding-right: 0.65rem;
+		border-right: 3px solid var(--dl-accent);
+	}
+
+	.dl-source-stamp span {
+		display: block;
+		font-family: var(--dl-font-mono);
+		font-size: 0.58rem;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-source-stamp strong {
+		font-family: var(--dl-font-display);
+		font-size: 0.82rem;
+		font-weight: 800;
+		color: var(--dl-ink);
+	}
+
+	.dl-right-bottom {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+	}
+
+	.dl-media-cluster {
+		display: grid;
+		grid-template-columns: 1fr 62px;
+		gap: 0.45rem;
+		align-items: stretch;
+	}
+
+	.dl-video-card {
+		border: 1px solid rgba(12, 17, 26, 0.2);
+		padding: 0;
+		background: #0c111a;
+		display: grid;
+		grid-template-columns: 44px 1fr;
+		cursor: pointer;
+		overflow: hidden;
+		transition: border-color 0.16s ease, transform 0.16s ease;
+	}
+
+	.dl-video-card:hover {
+		border-color: var(--dl-accent);
+		transform: translateY(-2px);
+	}
+
+	.dl-play-sq {
+		display: grid;
+		place-items: center;
+		background: #0c111a;
+		color: #ffffff;
+	}
+
+	.dl-play-sq svg {
+		width: 18px;
+		height: 18px;
+	}
+
+	.dl-video-thumb {
+		position: relative;
+		height: 58px;
+		overflow: hidden;
+	}
+
+	.dl-video-thumb img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		opacity: 0.85;
+	}
+
+	.dl-video-cap {
+		position: absolute;
+		left: 6px;
+		bottom: 4px;
+		font-family: var(--dl-font-mono);
+		font-size: 0.55rem;
+		font-weight: 700;
+		color: #ffffff;
+		background: rgba(12, 17, 26, 0.78);
+		padding: 0.1rem 0.35rem;
+	}
+
+	.dl-qr-card {
+		border: 1px solid var(--dl-border);
+		background: var(--dl-white);
+		padding: 0.3rem;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.15rem;
+		transition: border-color 0.16s ease;
+	}
+
+	.dl-qr-card:hover {
+		border-color: var(--dl-accent);
+	}
+
+	.dl-qr-svg {
+		width: 34px;
+		height: 34px;
+		color: var(--dl-ink);
+	}
+
+	.dl-qr-label {
+		font-family: var(--dl-font-mono);
+		font-size: 0.45rem;
+		font-weight: 700;
+		color: var(--dl-badge-text);
+		background: var(--dl-badge-bg);
+		padding: 0.08rem 0.22rem;
+	}
+
+	/* Две мини-карточки переключения фреймов (как в Image 2) */
+	.dl-switcher-pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.45rem;
+	}
+
+	.dl-switch-thumb {
+		position: relative;
+		height: 68px;
+		background: #dfe4ec;
+		border: 1px solid rgba(12, 17, 26, 0.18);
+		overflow: hidden;
+		display: flex;
+		align-items: flex-end;
+		padding: 0.32rem 0.42rem;
+		transition: border-color 0.18s ease, transform 0.18s ease;
+	}
+
+	.dl-switch-thumb.is-dark {
+		background: #0d121c;
+		color: #ffffff;
+	}
+
+	.dl-switch-thumb:hover {
+		border-color: var(--sw-accent);
+		transform: translateY(-2px);
+	}
+
+	.dl-switch-thumb img {
+		position: absolute;
+		right: 4px;
+		top: 4px;
+		height: 92px;
+		width: auto;
+		object-fit: contain;
+		object-position: top center;
+		opacity: 0.92;
+		pointer-events: none;
+	}
+
+	.dl-sw-code {
+		position: absolute;
+		top: 4px;
+		left: 6px;
+		font-family: var(--dl-font-hud);
+		font-size: 0.56rem;
+		opacity: 0.6;
+	}
+
+	.dl-sw-name {
+		position: relative;
+		z-index: 2;
+		font-family: var(--dl-font-display);
+		font-size: 0.72rem;
+		font-weight: 800;
+		background: rgba(255, 255, 255, 0.82);
+		color: var(--dl-ink);
+		padding: 0.1rem 0.35rem;
+	}
+
+	.dl-switch-thumb.is-dark .dl-sw-name {
+		background: rgba(12, 17, 26, 0.85);
+		color: #ffffff;
+	}
+
+	/* Нижняя панель корпуса визора */
+	.dl-bezel-bot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.75rem 2.5rem 0;
+	}
+
+	.dl-bezel-raw {
+		font-family: var(--dl-font-mono);
+		font-size: 0.62rem;
+		color: #202630;
+	}
+
+	.dl-bezel-raw b {
+		color: var(--dl-badge-bg);
+		background: #232830;
+		padding: 0.06rem 0.25rem;
+	}
+
+	.dl-bot-scale {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		width: min(300px, 50%);
+	}
+
+	.dl-scale-nums {
+		width: 100%;
+		display: flex;
+		justify-content: space-between;
+		font-family: var(--dl-font-mono);
+		font-size: 0.54rem;
+		font-weight: 700;
+		color: #1f242c;
+	}
+
+	.dl-scale-nums .is-zero {
+		background: var(--dl-badge-bg);
+		color: var(--dl-badge-text);
+		padding: 0 0.25rem;
+	}
+
+	.dl-scale-ticks {
+		width: 100%;
+		height: 7px;
+		border-bottom: 1.5px solid #1f242c;
+		background-image: repeating-linear-gradient(
+			to right,
+			#1f242c 0 1px,
+			transparent 1px 12px
+		);
+	}
+
+	.dl-scale-tri {
+		font-size: 0.55rem;
+		color: var(--dl-badge-bg);
+		line-height: 1;
+		margin-top: 2px;
+	}
+
+	/* =========================================================================
+	   НИЖНИЕ ЛАБОРАТОРНЫЕ СЕКЦИИ 02, 03, 04
+	   ========================================================================= */
+	.dl-lab-section {
+		position: relative;
+		padding: clamp(2.8rem, 5vw, 4.5rem) clamp(1.25rem, 4vw, 3.5rem);
+		background: var(--dl-paper);
+		border-bottom: 1px solid rgba(12, 17, 26, 0.1);
+		overflow: hidden;
+	}
+
+	.dl-lab-section--alt {
+		background: var(--dl-paper-alt);
+	}
+
+	.dl-container {
+		position: relative;
+		max-width: 1320px;
+		margin: 0 auto;
+		z-index: 2;
+	}
+
+	.dl-sec-header {
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		gap: 1.25rem;
+		margin-bottom: 2rem;
+		padding-bottom: 1rem;
+		border-bottom: 2px solid var(--dl-ink);
+	}
+
+	.dl-sec-index {
+		display: block;
+		font-family: var(--dl-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		color: var(--dl-accent);
+		margin-bottom: 0.25rem;
+	}
+
+	.dl-sec-header h2 {
+		margin: 0;
+		font-family: var(--dl-font-display);
+		font-size: clamp(1.55rem, 3vw, 2.3rem);
+		font-weight: 800;
+		line-height: 1.08;
+		color: var(--dl-ink);
+	}
+
+	.dl-sec-hatch {
+		flex: 1;
+		height: 18px;
+		background: repeating-linear-gradient(
+			-55deg,
+			rgba(12, 17, 26, 0.14) 0 4px,
+			transparent 4px 10px
+		);
+	}
+
+	.dl-sec-watermark {
+		font-family: var(--dl-font-hud);
+		font-size: clamp(2.4rem, 5vw, 4.2rem);
+		font-weight: 700;
+		line-height: 0.85;
+		color: rgba(12, 17, 26, 0.06);
+		user-select: none;
+	}
+
+	/* Карточки */
+	.dl-card {
+		background: var(--dl-white);
+		border: 1px solid rgba(12, 17, 26, 0.14);
+		padding: 1.35rem 1.45rem;
+		box-shadow: 0 12px 30px rgba(12, 17, 26, 0.05);
+	}
+
+	.dl-card-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		margin-bottom: 1rem;
+	}
+
+	.dl-tag-solid {
+		font-family: var(--dl-font-display);
+		font-size: 0.7rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		padding: 0.26rem 0.62rem;
+		background: var(--dl-ink);
+		color: var(--dl-white);
+	}
+
+	.dl-tag-outline {
+		font-family: var(--dl-font-display);
+		font-size: 0.7rem;
+		font-weight: 800;
+		letter-spacing: 0.08em;
+		padding: 0.24rem 0.6rem;
+		border: 1px solid var(--dl-ink);
+		color: var(--dl-ink);
+	}
+
+	.dl-mono-code {
+		font-family: var(--dl-font-mono);
+		font-size: 0.7rem;
+		font-weight: 700;
+		color: var(--dl-ink-muted);
+	}
+
+	/* Секция 02: Откуда фрейм и Кузница */
+	.dl-origin-grid {
+		display: grid;
+		grid-template-columns: 1.35fr 0.95fr;
+		gap: 1.25rem;
+		align-items: start;
+	}
+
+	.dl-acquire-hero {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.65rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.dl-acquire-row {
+		padding: 0.75rem 0.85rem;
+		background: var(--dl-soft);
+		border-left: 3px solid var(--dl-accent);
+	}
+
+	.dl-acquire-row span {
+		display: block;
+		font-size: 0.72rem;
+		color: var(--dl-ink-muted);
+		margin-bottom: 0.2rem;
+	}
+
+	.dl-acquire-row strong {
+		font-family: var(--dl-font-display);
+		font-size: 0.92rem;
+		color: var(--dl-ink);
+	}
+
+	.dl-alt-sources h3,
+	.dl-foundry-head h3,
+	.dl-card--lore h3,
+	.dl-card--passive h3,
+	.dl-core-mods h3 {
+		margin: 0 0 0.6rem;
+		font-family: var(--dl-font-display);
+		font-size: 1.05rem;
+		font-weight: 800;
+		color: var(--dl-ink);
+	}
+
+	.dl-alt-sources ul {
+		margin: 0 0 1.25rem;
+		padding-left: 1.15rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		font-size: 0.88rem;
+		line-height: 1.48;
+		color: #293446;
+	}
+
+	.dl-foundry-box {
+		border-top: 1px solid rgba(12, 17, 26, 0.14);
+		padding-top: 1.1rem;
+	}
+
+	.dl-foundry-head {
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 0.8rem;
+		flex-wrap: wrap;
+		margin-bottom: 0.85rem;
+	}
+
+	.dl-foundry-head h3 {
+		margin: 0.35rem 0 0;
+	}
+
+	.dl-foundry-totals {
+		text-align: right;
+	}
+
+	.dl-foundry-totals span {
+		display: block;
+		font-family: var(--dl-font-display);
+		font-weight: 800;
+		font-size: 0.92rem;
+		color: var(--dl-accent);
+	}
+
+	.dl-foundry-totals small {
+		font-size: 0.74rem;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-parts-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.7rem;
+	}
+
+	.dl-part-card {
+		background: #f5f7fa;
+		border: 1px solid rgba(12, 17, 26, 0.12);
+		padding: 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+
+	.dl-part-top strong {
+		display: block;
+		font-family: var(--dl-font-display);
+		font-size: 0.92rem;
+	}
+
+	.dl-part-top span {
+		font-family: var(--dl-font-mono);
+		font-size: 0.66rem;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-part-drop {
+		margin: 0;
+		font-size: 0.74rem;
+		font-weight: 600;
+		color: var(--dl-accent);
+	}
+
+	.dl-part-res {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
+		margin-top: auto;
+	}
+
+	.dl-part-res span {
+		font-size: 0.68rem;
+		padding: 0.14rem 0.4rem;
+		background: var(--dl-white);
+		border: 1px solid var(--dl-border);
+	}
+
+	.dl-main-res-bar {
+		margin-top: 0.85rem;
+		padding: 0.65rem 0.85rem;
+		background: #0c111a;
+		color: #ffffff;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		font-size: 0.78rem;
+	}
+
+	.dl-main-res-bar div {
+		display: flex;
+		gap: 0.45rem;
+		flex-wrap: wrap;
+	}
+
+	.dl-main-res-bar b {
+		padding: 0.15rem 0.5rem;
+		background: rgba(255, 255, 255, 0.12);
+		font-weight: 600;
+	}
+
+	.dl-origin-side {
+		display: flex;
+		flex-direction: column;
+		gap: 1.15rem;
+	}
+
+	.dl-lore-body {
+		margin: 0 0 1rem;
+		font-size: 0.92rem;
+		line-height: 1.62;
+		color: #273244;
+	}
+
+	.dl-tip-callout {
+		padding: 0.85rem 0.95rem;
+		background: var(--dl-soft);
+		border-left: 4px solid var(--dl-badge-bg);
+	}
+
+	.dl-tip-badge {
+		display: inline-block;
+		font-family: var(--dl-font-display);
+		font-size: 0.68rem;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		color: var(--dl-ink);
+		margin-bottom: 0.25rem;
+	}
+
+	.dl-tip-callout p {
+		margin: 0;
+		font-size: 0.84rem;
+		line-height: 1.5;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-card--passive {
+		background: #0c111a;
+		color: #f1f5f9;
+		border-color: var(--dl-accent);
+	}
+
+	.dl-card--passive .dl-tag-solid {
+		background: var(--dl-accent);
+		color: #ffffff;
+	}
+
+	.dl-card--passive .dl-mono-code {
+		color: var(--dl-badge-bg);
+	}
+
+	.dl-card--passive h3 {
+		color: #ffffff;
+	}
+
+	.dl-card--passive p {
+		margin: 0;
+		font-size: 0.88rem;
+		line-height: 1.55;
+		color: #cbd5e1;
+	}
+
+	/* Секция 03: Характеристики и Способности */
+	.dl-telemetry-grid {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 0.85rem;
+		margin-bottom: 1.6rem;
+	}
+
+	.dl-meter-card {
+		background: var(--dl-white);
+		border: 1px solid var(--dl-border);
+		padding: 0.95rem 1rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+
+	.dl-meter-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 0.72rem;
+	}
+
+	.dl-meter-label {
+		color: var(--dl-ink-muted);
+		font-weight: 600;
+	}
+
+	.dl-meter-unit {
+		font-family: var(--dl-font-mono);
+		font-size: 0.62rem;
+		color: var(--dl-accent);
+		font-weight: 700;
+	}
+
+	.dl-meter-val {
+		font-family: var(--dl-font-display);
+		font-size: 1.32rem;
+		font-weight: 800;
+		color: var(--dl-ink);
+	}
+
+	.dl-meter-track {
+		height: 5px;
+		background: rgba(12, 17, 26, 0.1);
+		overflow: hidden;
+	}
+
+	.dl-meter-track span {
+		display: block;
+		height: 100%;
+		background: linear-gradient(90deg, var(--dl-ink), var(--dl-accent));
+	}
+
+	.dl-meter-note {
+		font-size: 0.7rem;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-abilities-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem;
+	}
+
+	.dl-ability-card {
+		background: var(--dl-white);
+		border: 1px solid var(--dl-border);
+		padding: 1.2rem 1.3rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.85rem;
+		transition: border-color 0.18s ease, transform 0.18s ease;
+	}
+
+	.dl-ability-card:hover {
+		border-color: var(--dl-accent);
+		transform: translateY(-2px);
+	}
+
+	.dl-ab-top {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+	}
+
+	.dl-ab-num {
+		width: 40px;
+		height: 40px;
+		display: grid;
+		place-items: center;
+		background: var(--dl-ink);
+		color: var(--dl-white);
+		font-family: var(--dl-font-hud);
+		font-size: 0.92rem;
+		font-weight: 700;
+		flex-shrink: 0;
+	}
+
+	.dl-ab-titles {
+		min-width: 0;
+	}
+
+	.dl-ab-tag {
+		display: block;
+		font-family: var(--dl-font-mono);
+		font-size: 0.65rem;
+		font-weight: 700;
+		color: var(--dl-accent);
+	}
+
+	.dl-ab-titles h3 {
+		margin: 0.1rem 0 0;
+		font-family: var(--dl-font-display);
+		font-size: 1.12rem;
+		font-weight: 800;
+		color: var(--dl-ink);
+	}
+
+	.dl-ab-meta {
+		margin-left: auto;
+		text-align: right;
+	}
+
+	.dl-ab-cost {
+		display: inline-block;
+		font-family: var(--dl-font-display);
+		font-size: 0.74rem;
+		font-weight: 800;
+		padding: 0.18rem 0.52rem;
+		background: var(--dl-soft);
+		border: 1px solid var(--dl-border);
+		white-space: nowrap;
+	}
+
+	.dl-ab-meta small {
+		display: block;
+		font-size: 0.68rem;
+		color: var(--dl-ink-muted);
+		margin-top: 0.2rem;
+	}
+
+	.dl-ab-desc {
+		margin: 0;
+		font-size: 0.9rem;
+		line-height: 1.52;
+		color: #2c384b;
+	}
+
+	.dl-ab-augment {
+		margin-top: auto;
+		padding: 0.72rem 0.85rem;
+		background: var(--dl-soft);
+		border-left: 3px solid var(--dl-secondary);
+	}
+
+	.dl-aug-pill {
+		display: inline-block;
+		font-family: var(--dl-font-display);
+		font-size: 0.7rem;
+		font-weight: 800;
+		color: var(--dl-ink);
+		margin-bottom: 0.2rem;
+	}
+
+	.dl-ab-augment p {
+		margin: 0;
+		font-size: 0.8rem;
+		line-height: 1.44;
+		color: var(--dl-ink-muted);
+	}
+
+	/* Секция 04: Сборка и Вариации */
+	.dl-build-grid {
+		display: grid;
+		grid-template-columns: 1.15fr 1fr;
+		gap: 1.25rem;
+		align-items: start;
+	}
+
+	.dl-inline-link {
+		font-family: var(--dl-font-display);
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--dl-accent);
+	}
+
+	.dl-build-intro {
+		margin: 0 0 1rem;
+		font-size: 0.92rem;
+		line-height: 1.52;
+		color: #2b3749;
+	}
+
+	.dl-prio-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.dl-prio-row {
+		display: grid;
+		grid-template-columns: 36px 1fr;
+		gap: 0.75rem;
+		padding: 0.7rem 0.8rem;
+		background: var(--dl-soft);
+		border: 1px solid var(--dl-border);
+	}
+
+	.dl-prio-idx {
+		width: 36px;
+		height: 36px;
+		display: grid;
+		place-items: center;
+		background: var(--dl-ink);
+		color: var(--dl-white);
+		font-family: var(--dl-font-hud);
+		font-size: 0.76rem;
+		font-weight: 700;
+	}
+
+	.dl-prio-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+		margin-bottom: 0.2rem;
+	}
+
+	.dl-prio-top strong {
+		font-family: var(--dl-font-display);
+		font-size: 0.92rem;
+	}
+
+	.dl-prio-target {
+		font-family: var(--dl-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: var(--dl-accent);
+	}
+
+	.dl-prio-row p {
+		margin: 0;
+		font-size: 0.8rem;
+		line-height: 1.44;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-mods-chips {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.55rem;
+		margin-bottom: 1rem;
+	}
+
+	.dl-mod-chip {
+		padding: 0.6rem 0.75rem;
+		border: 1px solid var(--dl-border);
+		background: var(--dl-white);
+	}
+
+	.dl-mod-chip strong {
+		display: block;
+		font-family: var(--dl-font-display);
+		font-size: 0.84rem;
+		color: var(--dl-ink);
+	}
+
+	.dl-mod-chip span {
+		font-size: 0.74rem;
+		color: var(--dl-ink-muted);
+	}
+
+	.dl-synergies {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+	}
+
+	.dl-syn-box {
+		padding: 0.75rem 0.9rem;
+		background: #0c111a;
+		color: #e2e8f0;
+	}
+
+	.dl-syn-box strong {
+		display: block;
+		font-family: var(--dl-font-display);
+		font-size: 0.86rem;
+		color: var(--dl-badge-bg);
+		margin-bottom: 0.2rem;
+	}
+
+	.dl-syn-box p {
+		margin: 0;
+		font-size: 0.8rem;
+		line-height: 1.46;
+		color: #cbd5e1;
+	}
+
+	.dl-variants-col {
+		display: flex;
+		flex-direction: column;
+		gap: 1.15rem;
+	}
+
+	.dl-variants-list {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.dl-variant-card {
+		padding: 0.9rem 1rem;
+		background: var(--dl-soft);
+		border: 1px solid var(--dl-border);
+	}
+
+	.dl-variant-card.is-prime {
+		border-left: 4px solid var(--dl-accent);
+		background: var(--dl-white);
+	}
+
+	.dl-var-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.35rem;
+	}
+
+	.dl-var-head strong {
+		font-family: var(--dl-font-display);
+		font-size: 1.02rem;
+		font-weight: 800;
+	}
+
+	.dl-var-badge {
+		font-family: var(--dl-font-display);
+		font-size: 0.64rem;
+		font-weight: 800;
+		padding: 0.16rem 0.5rem;
+		background: var(--dl-ink);
+		color: var(--dl-white);
+	}
+
+	.dl-variant-card.is-prime .dl-var-badge {
+		background: var(--dl-accent);
+		color: #ffffff;
+	}
+
+	.dl-var-stats {
+		font-family: var(--dl-font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: var(--dl-ink);
+		margin-bottom: 0.4rem;
+	}
+
+	.dl-var-obtain,
+	.dl-var-diff {
+		margin: 0.2rem 0 0;
+		font-size: 0.82rem;
+		line-height: 1.45;
+		color: #3a4659;
+	}
+
+	/* Нижняя карточка Liset и перехода между фреймами */
+	.dl-card--dock {
+		background: #0c111a;
+		color: #f8fafc;
+		border-color: #0c111a;
+	}
+
+	.dl-dock-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		flex-wrap: wrap;
+		padding-bottom: 1rem;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+		margin-bottom: 1rem;
+	}
+
+	.dl-card--dock .dl-mono-code {
+		color: var(--dl-badge-bg);
+	}
+
+	.dl-dock-row h3 {
+		margin: 0.2rem 0 0.25rem;
+		font-family: var(--dl-font-display);
+		font-size: 1.1rem;
+		color: #ffffff;
+	}
+
+	.dl-dock-row p {
+		margin: 0;
+		font-size: 0.8rem;
+		color: #94a3b8;
+	}
+
+	.dl-liset-launch-btn {
+		border: 0;
+		cursor: pointer;
+		padding: 0.62rem 1.1rem;
+		background: var(--dl-badge-bg);
+		color: var(--dl-badge-text);
+		font-family: var(--dl-font-display);
+		font-size: 0.82rem;
+		font-weight: 800;
+		transition: transform 0.16s ease;
+	}
+
+	.dl-liset-launch-btn:hover {
+		transform: translateY(-1px);
+	}
+
+	.dl-footer-switch {
+		display: flex;
+		gap: 0.55rem;
+		flex-wrap: wrap;
+	}
+
+	.dl-foot-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.48rem 0.85rem;
+		background: rgba(255, 255, 255, 0.08);
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		color: #ffffff;
+		font-family: var(--dl-font-display);
+		font-size: 0.78rem;
+		font-weight: 700;
+		transition: border-color 0.16s ease, background-color 0.16s ease;
+	}
+
+	.dl-foot-btn:hover {
+		border-color: var(--dl-accent);
+		background: rgba(255, 255, 255, 0.14);
+	}
+
+	.dl-foot-btn.is-frame span {
+		font-family: var(--dl-font-hud);
+		font-size: 0.68rem;
+		color: var(--dl-badge-bg);
+	}
+
+	/* =========================================================================
+	   АДАПТИВНОСТЬ
+	   ========================================================================= */
+	@media (max-width: 1240px) {
+		.dl-brand-hatch {
+			display: none;
+		}
+	}
+
+	@media (max-width: 1180px) {
+		.dl-scroll-rail {
+			display: none;
+		}
+
+		.dl-screen-head {
+			flex-wrap: wrap;
+			gap: 0.55rem 0.9rem;
+		}
+
+		.dl-stage-body {
+			grid-template-columns: 255px minmax(0, 1fr) 245px;
+		}
+
+		.dl-telemetry-grid {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		.dl-origin-grid,
+		.dl-build-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (max-width: 960px) {
+		.dl-bezel-mid {
+			grid-template-columns: 1fr;
+		}
+
+		.dl-caliper,
+		.dl-screen-rail {
+			display: none;
+		}
+
+		.dl-screen {
+			padding: 1.1rem 1.15rem 1.2rem 4.3rem;
+		}
+
+		.dl-screen-head {
+			flex-wrap: wrap;
+		}
+
+		.dl-screen-nav {
+			flex-wrap: wrap;
+			gap: 0.38rem;
+		}
+
+		.dl-stage-body {
+			grid-template-columns: 1fr;
+		}
+
+		.dl-stage-center {
+			order: -1;
+			min-height: 390px;
+		}
+
+		.dl-model-parallax {
+			inset: 0;
+		}
+
+		.dl-model-img {
+			max-height: 390px;
+			max-width: 100%;
+		}
+
+		.dl-model-img.is-fullbody {
+			max-height: 410px;
+			transform: none;
+		}
+
+		.dl-callout-pointer {
+			display: none;
+		}
+
+		.dl-stage-right {
+			padding-top: 0;
+		}
+
+		.dl-parts-grid {
+			grid-template-columns: 1fr;
+		}
+
+		.dl-abilities-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.dl-hero-band {
+			padding: 0.45rem;
+		}
+
+		.dl-bezel {
+			padding: 0.7rem 0.65rem;
+			border-radius: 18px;
+		}
+
+		.dl-bezel-top,
+		.dl-bezel-bot {
+			padding-inline: 0.4rem;
+		}
+
+		.dl-proto-hatch,
+		.dl-dot-grille,
+		.dl-bolts,
+		.dl-bezel-corner,
+		.dl-vertical-col,
+		.dl-glitch-strip {
+			display: none;
+		}
+
+		.dl-screen {
+			padding: 0.9rem;
+			border-radius: 16px;
+			border-width: 4px;
+		}
+
+		.dl-screen-nav {
+			width: 100%;
+			justify-content: flex-start;
+		}
+
+		.dl-telemetry-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.dl-acquire-hero,
+		.dl-mods-chips {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

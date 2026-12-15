@@ -1,0 +1,10 @@
+---
+import DefaultFooter from '@astrojs/starlight/components/Footer.astro';
+import HudWorkspaceModals from './HudWorkspaceModals.astro';
+---
+
+<DefaultFooter {...Astro.props}>
+	<slot />
+</DefaultFooter>
+
+<HudWorkspaceModals />

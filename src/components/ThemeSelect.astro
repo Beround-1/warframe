@@ -1,0 +1,88 @@
+---
+import { withBase } from '../utils/url';
+---
+
+<div class="wf-sl-toolbar" role="toolbar" aria-label="Панель управления Tenno OS">
+	<a href={withBase('/')} class="wf-sl-tool-btn" title="Вернуться на главную витрину">
+		Витрина
+	</a>
+
+	<button
+		type="button"
+		class="wf-sl-tool-btn"
+		data-open-tenno-tasks
+		title="Чек-лист задач Тэнно и таймер сброса"
+	>
+		<span>Задачи</span>
+		<span class="wf-sl-tool-badge" data-tenno-task-count>0/6</span>
+	</button>
+
+	<button
+		type="button"
+		class="wf-sl-tool-btn"
+		data-toggle-surface-mode
+		title="Переключить Platinum Lab / Obsidian Void"
+	>
+		<span data-quick-mode-label>Platinum</span>
+	</button>
+
+	<button
+		type="button"
+		class="wf-sl-tool-btn wf-sl-tool-btn--primary"
+		data-open-hud-settings
+		title="Настройки интерфейса Tenno OS"
+	>
+		Настройки HUD
+	</button>
+</div>
+
+<style>
+	.wf-sl-toolbar {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.38rem;
+		flex-wrap: wrap;
+	}
+
+	.wf-sl-tool-btn {
+		border: 1px solid var(--wf-border, rgba(12, 17, 26, 0.16));
+		background: var(--wf-surface, #ffffff);
+		color: var(--wf-ink, #0c111a);
+		padding: 0.34rem 0.62rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-family: var(--wf-font-display, 'Exo 2 Variable', sans-serif);
+		font-size: 0.74rem;
+		font-weight: 700;
+		text-decoration: none;
+		cursor: pointer;
+		white-space: nowrap;
+		transition: border-color 0.14s ease;
+	}
+
+	.wf-sl-tool-btn:hover {
+		border-color: var(--wf-accent, #e11d48);
+		color: var(--wf-accent, #e11d48);
+	}
+
+	.wf-sl-tool-btn--primary {
+		background: var(--wf-ink, #0c111a);
+		border-color: var(--wf-ink, #0c111a);
+		color: var(--wf-surface, #ffffff);
+	}
+
+	.wf-sl-tool-btn--primary:hover {
+		background: var(--wf-accent, #e11d48);
+		border-color: var(--wf-accent, #e11d48);
+		color: #ffffff;
+	}
+
+	.wf-sl-tool-badge {
+		font-family: var(--sl-font-mono, monospace);
+		font-size: 0.64rem;
+		padding: 0.05rem 0.3rem;
+		background: var(--wf-accent, #e11d48);
+		color: #ffffff;
+	}
+</style>

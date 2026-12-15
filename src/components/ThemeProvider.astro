@@ -1,0 +1,40 @@
+---
+---
+
+{/* Единая система тем Tenno OS (Platinum Lab / Obsidian Void) и акцентов до первого рендера */}
+<script is:inline>
+	(() => {
+		const presets = {
+			auto: ['#e11d48', '#0284c7', '#facc15', '#111827'],
+			crimson: ['#e11d48', '#0284c7', '#facc15', '#111827'],
+			magenta: ['#ec4899', '#06b6d4', '#ec4899', '#ffffff'],
+			cyan: ['#0891b2', '#65a30d', '#22d3ee', '#07141b'],
+			gold: ['#b45309', '#0891b2', '#f2d37c', '#111827'],
+			emerald: ['#059669', '#65a30d', '#3ee89e', '#062015'],
+		};
+		try {
+			const raw = localStorage.getItem('wf-ui-settings');
+			const parsed = raw ? JSON.parse(raw) : {};
+			const mode = parsed.mode === 'obsidian' ? 'obsidian' : 'platinum';
+			const accent = parsed.accent && parsed.accent in presets ? parsed.accent : 'auto';
+			const root = document.documentElement;
+			root.dataset.wfMode = mode;
+			root.dataset.theme = mode === 'obsidian' ? 'dark' : 'light';
+			root.dataset.wfAccent = accent;
+			root.dataset.wfBezel = parsed.bezel === false ? 'off' : 'on';
+			root.dataset.wfGrid = parsed.grid === false ? 'off' : 'on';
+			root.dataset.wfMotion = parsed.motion === false ? 'off' : 'on';
+			root.dataset.wfDensity = parsed.density === 'compact' ? 'compact' : 'normal';
+			root.dataset.wfSound = parsed.sound === false ? 'off' : 'on';
+
+			const p = presets[accent];
+			root.style.setProperty('--wf-accent', p[0]);
+			root.style.setProperty('--wf-accent-2', p[1]);
+			root.style.setProperty('--wf-badge-bg', p[2]);
+			root.style.setProperty('--wf-badge-text', p[3]);
+		} catch {
+			document.documentElement.dataset.wfMode = 'platinum';
+			document.documentElement.dataset.theme = 'light';
+		}
+	})();
+</script>

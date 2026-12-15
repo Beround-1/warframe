@@ -1,0 +1,493 @@
+---
+import { Image } from 'astro:assets';
+import ElementalFxLayer from './ElementalFxLayer.astro';
+import { ELEMENT_THEMES, WARFRAMES, type WarframeId } from '../data/warframes';
+import { withBase } from '../utils/url';
+
+interface Props {
+	frameId: WarframeId;
+}
+
+const { frameId } = Astro.props;
+const wf = WARFRAMES[frameId];
+const theme = ELEMENT_THEMES[wf.elementId];
+---
+
+<section
+	class="wf-hero-dossier not-content"
+	data-dossier-parallax
+	data-frame-element={wf.elementId}
+	style={`--el-primary: ${theme.primary}; --el-secondary: ${theme.secondary}; --el-glow: ${theme.glow}; --el-tint: ${theme.surfaceTint}; --el-badge-text: ${theme.badgeText};`}
+	aria-label={wf.name}
+>
+	<div class="wf-dossier-stage">
+		<ElementalFxLayer elementId={wf.elementId} code={wf.code} />
+
+		<div class="wf-dossier-render-layer">
+			<Image
+				src={wf.image}
+				alt={`${wf.name} — ${wf.ruName}`}
+				width={480}
+				loading="eager"
+				class:list={['wf-dossier-img', { 'wf-dossier-img--full': frameId !== 'excalibur' }]}
+			/>
+		</div>
+
+		<div class="wf-dossier-quote-card">
+			<span class="wf-dossier-pill">{wf.name} • {wf.elementLabel}</span>
+			<p class="wf-dossier-quote">«{wf.quote}»</p>
+			<p class="wf-dossier-lore">{wf.lore}</p>
+		</div>
+	</div>
+
+	<div class="wf-dossier-panel">
+		<div class="wf-dossier-panel-head">
+			<div class="wf-dossier-head-row">
+				<div>
+					<span class="wf-dossier-class">{wf.classTitle}</span>
+					<strong class="wf-dossier-title">{wf.name}</strong>
+				</div>
+				<span class="wf-dossier-code">#{wf.code}</span>
+			</div>
+
+			<div class="wf-dossier-rank-row">
+				<span>Ранг {wf.rank} / {wf.maxRank}</span>
+				<span class="wf-dossier-el-tag">{theme.shortLabel}</span>
+			</div>
+			<div class="wf-dossier-bar"><span></span></div>
+
+			<div class="wf-dossier-tabs" role="tablist">
+				<button
+					type="button"
+					class="wf-dossier-tab is-active"
+					role="tab"
+					aria-selected="true"
+					data-dossier-tab="stats"
+				>
+					Характеристики
+				</button>
+				<button
+					type="button"
+					class="wf-dossier-tab"
+					role="tab"
+					aria-selected="false"
+					data-dossier-tab="abilities"
+				>
+					Способности
+				</button>
+			</div>
+		</div>
+
+		<div class="wf-dossier-panel-body">
+			<div class="wf-dossier-tab-pane" data-dossier-pane="stats">
+				<div class="wf-dossier-stats">
+					<div class="wf-dossier-row">
+						<span>Здоровье</span>
+						<strong>{wf.stats.health}</strong>
+					</div>
+					<div class="wf-dossier-row">
+						<span>Щиты</span>
+						<strong>{wf.stats.shields}</strong>
+					</div>
+					<div class="wf-dossier-row">
+						<span>Броня</span>
+						<strong>{wf.stats.armor}</strong>
+					</div>
+					<div class="wf-dossier-row">
+						<span>Энергия</span>
+						<strong>{wf.stats.energy}</strong>
+					</div>
+					<div class="wf-dossier-row">
+						<span>Скорость</span>
+						<strong>{wf.stats.sprint}</strong>
+					</div>
+					<div class="wf-dossier-row">
+						<span>Аура</span>
+						<strong>{wf.stats.auraPolarity}</strong>
+					</div>
+				</div>
+				<a href={withBase('/')} class="wf-dossier-back-btn">
+					← К выбору фрейма и Liset 3D
+				</a>
+			</div>
+
+			<div class="wf-dossier-tab-pane" data-dossier-pane="abilities" hidden>
+				<div class="wf-dossier-abilities">
+					{
+						wf.abilities.map((ab) => (
+							<div class="wf-dossier-ab-item">
+								<div class="wf-dossier-ab-head">
+									<span class="wf-dossier-ab-key">{ab.key}</span>
+									<strong>{ab.name}</strong>
+									<span>{ab.cost}</span>
+								</div>
+								<p>{ab.summary}</p>
+							</div>
+						))
+					}
+				</div>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script>
+	document.querySelectorAll<HTMLElement>('[data-dossier-parallax]').forEach((card) => {
+		const tabBtns = card.querySelectorAll<HTMLElement>('[data-dossier-tab]');
+		const panes = card.querySelectorAll<HTMLElement>('[data-dossier-pane]');
+
+		tabBtns.forEach((btn) => {
+			btn.addEventListener('click', () => {
+				const target = btn.dataset.dossierTab;
+				tabBtns.forEach((b) => {
+					const active = b.dataset.dossierTab === target;
+					b.classList.toggle('is-active', active);
+					b.setAttribute('aria-selected', String(active));
+				});
+				panes.forEach((pane) => {
+					pane.hidden = pane.dataset.dossierPane !== target;
+				});
+			});
+		});
+
+		if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			let raf = 0;
+			let x = 0;
+			let y = 0;
+			const update = () => {
+				raf = 0;
+				card.style.setProperty('--px', x.toFixed(3));
+				card.style.setProperty('--py', y.toFixed(3));
+			};
+			card.addEventListener('pointermove', (e) => {
+				const r = card.getBoundingClientRect();
+				x = ((e.clientX - r.left) / r.width - 0.5) * 2;
+				y = ((e.clientY - r.top) / r.height - 0.5) * 2;
+				if (!raf) raf = requestAnimationFrame(update);
+			});
+			card.addEventListener('pointerleave', () => {
+				x = 0;
+				y = 0;
+				if (!raf) raf = requestAnimationFrame(update);
+			});
+		}
+	});
+</script>
+
+<style>
+	.wf-hero-dossier {
+		display: grid;
+		grid-template-columns: 1.25fr 0.95fr;
+		gap: 1rem;
+		border-radius: 1.2rem;
+		padding: 0.9rem;
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		background:
+			radial-gradient(circle at 28% 42%, var(--el-tint), transparent 60%),
+			linear-gradient(155deg, rgba(16, 22, 38, 0.95), rgba(8, 12, 22, 0.98));
+		box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48);
+		margin-bottom: 1.75rem;
+		animation: wf-dossier-enter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+
+	.wf-dossier-stage {
+		position: relative;
+		min-height: 360px;
+		border-radius: 0.95rem;
+		background: radial-gradient(circle at 50% 45%, var(--el-tint), rgba(7, 10, 18, 0.94) 72%);
+		border: 1px solid rgba(255, 255, 255, 0.08);
+		overflow: hidden;
+		display: flex;
+		align-items: flex-end;
+		padding: 0.95rem;
+	}
+
+	.wf-dossier-render-layer {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		pointer-events: none;
+		transform: translate3d(calc(var(--px, 0) * 14px), calc(var(--py, 0) * 10px), 0);
+		transition: transform 0.18s ease-out;
+	}
+
+	.wf-dossier-img {
+		max-height: 345px;
+		width: auto;
+		object-fit: contain;
+		object-position: bottom center;
+		filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 24px var(--el-glow));
+	}
+
+	.wf-dossier-img--full {
+		object-position: top center;
+		max-height: 335px;
+	}
+
+	.wf-dossier-quote-card {
+		position: relative;
+		z-index: 3;
+		max-width: 270px;
+		padding: 0.75rem 0.9rem;
+		border-radius: 0.9rem;
+		background: rgba(8, 12, 22, 0.84);
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		backdrop-filter: blur(10px);
+		transform: translate3d(calc(var(--px, 0) * 7px), calc(var(--py, 0) * 5px), 0);
+		transition: transform 0.18s ease-out;
+	}
+
+	.wf-dossier-pill {
+		display: inline-block;
+		padding: 0.2rem 0.6rem;
+		border-radius: 999px;
+		background: var(--el-primary);
+		color: var(--el-badge-text);
+		font-family: var(--wf-font-display, 'Exo 2 Variable', sans-serif);
+		font-size: 0.72rem;
+		font-weight: 800;
+		margin-bottom: 0.4rem;
+	}
+
+	.wf-dossier-quote {
+		margin: 0 0 0.25rem;
+		font-size: 0.76rem;
+		font-weight: 700;
+		color: #ffffff;
+	}
+
+	.wf-dossier-lore {
+		margin: 0;
+		font-size: 0.72rem;
+		line-height: 1.42;
+		color: #a9b8d4;
+	}
+
+	.wf-dossier-panel {
+		border-radius: 0.95rem;
+		overflow: hidden;
+		background: rgba(11, 16, 28, 0.94);
+		border: 1px solid rgba(255, 255, 255, 0.1);
+		display: flex;
+		flex-direction: column;
+	}
+
+	.wf-dossier-panel-head {
+		padding: 0.9rem 0.95rem 0;
+		background: linear-gradient(145deg, var(--el-primary), var(--el-secondary));
+		color: var(--el-badge-text);
+	}
+
+	.wf-dossier-head-row {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+
+	.wf-dossier-class {
+		display: block;
+		font-size: 0.72rem;
+		font-weight: 700;
+		opacity: 0.85;
+	}
+
+	.wf-dossier-title {
+		display: block;
+		font-family: var(--wf-font-display, 'Exo 2 Variable', sans-serif);
+		font-size: 1.25rem;
+		font-weight: 800;
+		line-height: 1.08;
+	}
+
+	.wf-dossier-code {
+		font-family: var(--wf-font-hud, 'Orbitron', sans-serif);
+		font-size: 0.74rem;
+		font-weight: 700;
+		padding: 0.2rem 0.5rem;
+		border-radius: 999px;
+		background: rgba(8, 12, 22, 0.18);
+	}
+
+	.wf-dossier-rank-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 0.72rem;
+		font-weight: 700;
+		margin-top: 0.55rem;
+	}
+
+	.wf-dossier-el-tag {
+		font-family: var(--wf-font-hud, 'Orbitron', sans-serif);
+		font-size: 0.62rem;
+		text-transform: uppercase;
+	}
+
+	.wf-dossier-bar {
+		height: 5px;
+		border-radius: 999px;
+		background: rgba(8, 12, 22, 0.2);
+		margin: 0.3rem 0 0.7rem;
+		overflow: hidden;
+	}
+
+	.wf-dossier-bar span {
+		display: block;
+		width: 100%;
+		height: 100%;
+		background: rgba(8, 12, 22, 0.82);
+	}
+
+	.wf-dossier-tabs {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.25rem;
+		padding: 0.24rem;
+		border-top-left-radius: 0.7rem;
+		border-top-right-radius: 0.7rem;
+		background: rgba(8, 12, 22, 0.88);
+	}
+
+	.wf-dossier-tab {
+		border: 0;
+		cursor: pointer;
+		padding: 0.42rem 0.5rem;
+		border-radius: 0.5rem;
+		background: transparent;
+		color: #93a3c0;
+		font-family: var(--wf-font-display, 'Exo 2 Variable', sans-serif);
+		font-size: 0.78rem;
+		font-weight: 700;
+	}
+
+	.wf-dossier-tab.is-active {
+		background: var(--el-primary);
+		color: var(--el-badge-text);
+	}
+
+	.wf-dossier-panel-body {
+		padding: 0.85rem 0.95rem;
+		flex: 1;
+	}
+
+	.wf-dossier-stats {
+		display: flex;
+		flex-direction: column;
+		gap: 0.42rem;
+	}
+
+	.wf-dossier-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-size: 0.82rem;
+		padding-bottom: 0.35rem;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+	}
+
+	.wf-dossier-row span {
+		color: #95a7c5;
+	}
+
+	.wf-dossier-row strong {
+		font-family: var(--wf-font-hud, 'Orbitron', sans-serif);
+		color: #ffffff;
+	}
+
+	.wf-dossier-back-btn {
+		margin-top: 0.75rem;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		padding: 0.48rem 0.7rem;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.06);
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		color: #e6efff;
+		text-decoration: none;
+		font-size: 0.76rem;
+		font-weight: 700;
+	}
+
+	.wf-dossier-back-btn:hover {
+		border-color: var(--el-primary);
+		background: var(--el-tint);
+	}
+
+	.wf-dossier-abilities {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+
+	.wf-dossier-ab-item {
+		padding: 0.45rem 0.58rem;
+		border-radius: 0.6rem;
+		background: rgba(255, 255, 255, 0.04);
+		border: 1px solid rgba(255, 255, 255, 0.06);
+	}
+
+	.wf-dossier-ab-head {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.76rem;
+		margin-bottom: 0.16rem;
+	}
+
+	.wf-dossier-ab-key {
+		width: 17px;
+		height: 17px;
+		border-radius: 5px;
+		display: grid;
+		place-items: center;
+		background: var(--el-primary);
+		color: var(--el-badge-text);
+		font-family: var(--wf-font-hud, 'Orbitron', sans-serif);
+		font-size: 0.62rem;
+		font-weight: 700;
+	}
+
+	.wf-dossier-ab-head strong {
+		color: #ffffff;
+	}
+
+	.wf-dossier-ab-head > span:last-child {
+		margin-inline-start: auto;
+		font-size: 0.66rem;
+		color: var(--el-primary);
+	}
+
+	.wf-dossier-ab-item p {
+		margin: 0;
+		font-size: 0.72rem;
+		line-height: 1.38;
+		color: #9eb0ce;
+	}
+
+	@keyframes wf-dossier-enter {
+		from {
+			opacity: 0;
+			transform: translateY(10px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	@media (max-width: 48rem) {
+		.wf-hero-dossier {
+			grid-template-columns: 1fr;
+		}
+
+		.wf-dossier-stage {
+			min-height: 310px;
+		}
+	}
+</style>

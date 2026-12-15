@@ -1,0 +1,307 @@
+/* ==========================================================================
+   Warframe Wiki — Unified Tenno OS / Cyber-Lab HUD Theme for Starlight
+   Поддерживает глобальные режимы Platinum Lab (светлый) и Obsidian Void (тёмный)
+   ========================================================================== */
+
+:root {
+	--sl-font: 'Inter Variable', 'Inter', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+	--sl-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+	--wf-font-display: 'Exo 2 Variable', 'Exo 2', var(--sl-font);
+	--wf-font-hud: 'Orbitron', 'Exo 2 Variable', sans-serif;
+
+	--wf-accent: #e11d48;
+	--wf-accent-2: #0284c7;
+	--wf-badge-bg: #facc15;
+	--wf-badge-text: #111827;
+
+	--sl-content-width: 52rem;
+}
+
+/* === PLATINUM LAB (По умолчанию, единый стиль с кибер-лаб лендингами) === */
+:root[data-theme='light'],
+:root[data-wf-mode='platinum'] {
+	--sl-color-white: #0c111a;
+	--sl-color-gray-1: #1a2333;
+	--sl-color-gray-2: #364357;
+	--sl-color-gray-3: #57657a;
+	--sl-color-gray-4: #98a4b5;
+	--sl-color-gray-5: #d2d9e4;
+	--sl-color-gray-6: #e6ebf2;
+	--sl-color-gray-7: #f5f7fa;
+	--sl-color-black: #eef1f5;
+
+	--sl-color-accent-low: rgba(225, 29, 72, 0.08);
+	--sl-color-accent: var(--wf-accent);
+	--sl-color-accent-high: var(--wf-accent);
+
+	--wf-ink: #0c111a;
+	--wf-surface: #ffffff;
+	--wf-surface-soft: #f5f7fa;
+	--wf-border: rgba(12, 17, 26, 0.16);
+
+	--sl-color-orange: #b45309;
+	--sl-color-orange-low: rgba(250, 204, 21, 0.16);
+	--sl-color-orange-high: #78350f;
+	--sl-color-blue: #0284c7;
+	--sl-color-blue-low: rgba(2, 132, 199, 0.1);
+	--sl-color-blue-high: #075985;
+	--sl-color-green: #059669;
+	--sl-color-green-low: rgba(5, 150, 105, 0.1);
+	--sl-color-green-high: #065f46;
+	--sl-color-purple: #7c3aed;
+	--sl-color-purple-low: rgba(124, 58, 237, 0.1);
+	--sl-color-purple-high: #5b21b6;
+	--sl-color-red: #dc2626;
+	--sl-color-red-low: rgba(220, 38, 38, 0.1);
+	--sl-color-red-high: #991b1b;
+
+	--sl-color-bg: #eef1f5;
+	--sl-color-bg-nav: rgba(255, 255, 255, 0.94);
+	--sl-color-bg-sidebar: #f6f8fb;
+	--sl-color-bg-inline-code: #e4e9f2;
+	--sl-color-hairline-light: rgba(12, 17, 26, 0.12);
+	--sl-color-hairline: rgba(12, 17, 26, 0.18);
+	--sl-color-hairline-shade: rgba(12, 17, 26, 0.22);
+	--sl-color-text-accent: var(--wf-accent);
+	--sl-color-bg-accent: var(--wf-accent);
+}
+
+/* === OBSIDIAN VOID (Тёмный тактический режим) === */
+:root[data-theme='dark'],
+:root[data-wf-mode='obsidian'] {
+	--sl-color-white: #eef3ff;
+	--sl-color-gray-1: #dbe5f6;
+	--sl-color-gray-2: #b9c8e2;
+	--sl-color-gray-3: #8a9ab8;
+	--sl-color-gray-4: #384966;
+	--sl-color-gray-5: #1a2438;
+	--sl-color-gray-6: #101726;
+	--sl-color-black: #090d16;
+
+	--sl-color-accent-low: rgba(255, 255, 255, 0.08);
+	--sl-color-accent: var(--wf-accent);
+	--sl-color-accent-high: var(--wf-accent);
+
+	--wf-ink: #eef3ff;
+	--wf-surface: #131b2b;
+	--wf-surface-soft: #0f1624;
+	--wf-border: rgba(255, 255, 255, 0.14);
+
+	--sl-color-bg: #0b101b;
+	--sl-color-bg-nav: rgba(14, 19, 32, 0.92);
+	--sl-color-bg-sidebar: #0d1320;
+	--sl-color-bg-inline-code: #1a2438;
+	--sl-color-hairline-light: rgba(255, 255, 255, 0.1);
+	--sl-color-hairline: rgba(255, 255, 255, 0.16);
+	--sl-color-hairline-shade: #05080f;
+	--sl-color-text-accent: var(--wf-accent);
+	--sl-color-bg-accent: var(--wf-accent);
+}
+
+/* Техническая сетка лаборатории (отключается из Настроек HUD) */
+body {
+	background-color: var(--sl-color-bg);
+	background-image:
+		linear-gradient(to right, rgba(12, 17, 26, 0.04) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(12, 17, 26, 0.04) 1px, transparent 1px);
+	background-size: 46px 46px;
+}
+
+:root[data-wf-mode='obsidian'] body {
+	background-image:
+		linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+:root[data-wf-grid='off'] body {
+	background-image: none;
+}
+
+/* Типографика и шапка Tenno OS */
+h1,
+h2,
+h3,
+h4,
+.site-title,
+.hero h1,
+.card .title,
+.sl-link-card .title {
+	font-family: var(--wf-font-display);
+	letter-spacing: 0.015em;
+}
+
+.site-title {
+	font-family: var(--wf-font-hud);
+	font-weight: 700;
+	font-size: 0.92rem;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--wf-ink) !important;
+}
+
+header.header {
+	backdrop-filter: blur(12px);
+	border-bottom: 2px solid var(--wf-ink);
+}
+
+.sidebar-pane {
+	border-inline-end: 1px solid var(--wf-border);
+}
+
+/* Инвертированная плашка активного пункта (в стиле 01 / CONTINUE) */
+nav.sidebar a[aria-current='page'],
+nav.sidebar a[aria-current='page']:hover {
+	background: var(--wf-ink);
+	color: var(--wf-surface);
+	border-inline-start: 4px solid var(--wf-accent);
+	border-radius: 0;
+	font-weight: 700;
+}
+
+nav.sidebar a[aria-current='page'] .sl-badge {
+	background: var(--wf-accent);
+	border-color: var(--wf-accent);
+	color: #ffffff;
+}
+
+/* Поиск Starlight */
+site-search button[data-open-modal] {
+	border-radius: 2px;
+	border: 1px solid var(--wf-border);
+	background: var(--wf-surface-soft);
+}
+
+/* Hero на странице /wiki/ */
+.hero h1 {
+	color: var(--wf-ink);
+	font-weight: 800;
+}
+
+:root .sl-link-button.primary {
+	background: var(--wf-ink);
+	border-color: var(--wf-ink);
+	color: var(--wf-surface);
+	border-radius: 0;
+	font-family: var(--wf-font-display);
+	font-weight: 800;
+	transition: transform 0.16s ease;
+}
+
+:root .sl-link-button.primary:hover {
+	transform: translateY(-1px);
+	background: var(--wf-accent);
+	border-color: var(--wf-accent);
+	color: #ffffff;
+}
+
+.sl-link-button.secondary,
+.sl-link-button.minimal {
+	border-radius: 0;
+	border-color: var(--wf-border);
+	background: var(--wf-surface);
+	color: var(--wf-ink);
+	font-family: var(--wf-font-display);
+	font-weight: 700;
+}
+
+.sl-link-button.secondary:hover,
+.sl-link-button.minimal:hover {
+	border-color: var(--wf-accent);
+	color: var(--wf-accent);
+}
+
+/* Карточки Starlight в стиле кибер-лаб панелей */
+.card,
+.sl-link-card {
+	background: var(--wf-surface);
+	border: 1px solid var(--wf-border);
+	border-radius: 2px;
+	box-shadow: 0 10px 24px rgba(12, 17, 26, 0.06);
+	transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.card:hover,
+.sl-link-card:hover {
+	border-color: var(--wf-accent);
+	transform: translateY(-2px);
+	box-shadow: 0 14px 30px rgba(12, 17, 26, 0.1);
+}
+
+.sl-link-card:hover .title {
+	color: var(--wf-accent);
+}
+
+/* Вкладки и информационные блоки */
+starlight-tabs [role='tablist'] {
+	border-bottom-color: var(--wf-border);
+}
+
+starlight-tabs [role='tab'][aria-selected='true'] {
+	color: var(--wf-accent);
+	--sl-tab-color-border: var(--wf-accent);
+}
+
+.starlight-aside {
+	border-radius: 0;
+	border-inline-start-width: 4px;
+	background: var(--wf-surface);
+}
+
+/* Заголовки и таблицы */
+.sl-markdown-content h2:not(:where(.not-content *)) {
+	padding-bottom: 0.45rem;
+	border-bottom: 2px solid var(--wf-ink);
+	position: relative;
+}
+
+.sl-markdown-content table:not(:where(.not-content *)) {
+	border-collapse: collapse;
+	border: 1px solid var(--wf-border);
+	background: var(--wf-surface);
+}
+
+.sl-markdown-content th:not(:where(.not-content *)) {
+	font-family: var(--wf-font-display);
+	font-weight: 800;
+	font-size: 0.86rem;
+	letter-spacing: 0.03em;
+	background: #0c111a;
+	color: #ffffff;
+	border-bottom: 2px solid var(--wf-accent);
+}
+
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	padding: 0.65rem 0.95rem;
+	border-color: var(--wf-border);
+}
+
+.sl-markdown-content tbody tr:nth-child(even) td:not(:where(.not-content *)) {
+	background: var(--wf-surface-soft);
+}
+
+/* HUD-бейдж для справочных меток */
+.wf-hud-eyebrow {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-family: var(--sl-font-mono);
+	font-size: 0.68rem;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--wf-accent);
+	padding: 0.24rem 0.6rem;
+	border: 1px solid var(--wf-border);
+	background: var(--wf-surface-soft);
+	margin-bottom: 0.65rem;
+}
+
+/* Компактный режим */
+:root[data-wf-density='compact'] .sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+	padding: 0.42rem 0.7rem;
+}
+
+:root[data-wf-density='compact'] .card,
+:root[data-wf-density='compact'] .sl-link-card {
+	padding: 0.85rem;
+}

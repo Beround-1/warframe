@@ -1,0 +1,87 @@
+---
+title: Кодекс Вики — База знаний Тэнно
+description: Полный справочник по вселенной Warframe — варфреймы, моды, торговец Бездны, ивенты и ротация циклов планет.
+hero:
+  title: Кодекс Тэнно
+  tagline: Систематизированные гайды, разбор стартовых варфреймов, расписание торговцев и циклы открытых миров.
+  image:
+    file: ../../../assets/hero-lotus.svg
+    alt: Эмблема Лотоса Warframe Wiki
+  actions:
+    - text: Руководство новичка
+      link: /intro/new-player-guide/
+      icon: right-arrow
+      variant: primary
+    - text: Вернуться на главную
+      link: /
+      icon: rocket
+      variant: secondary
+---
+
+import { Aside, Card, CardGrid, LinkCard, TabItem, Tabs } from '@astrojs/starlight/components';
+import { withBase } from '../../../utils/url';
+
+## Основные разделы Вики
+
+<CardGrid stagger>
+	<LinkCard
+		title="Введение и старт"
+		description="Пошаговый маршрут после пробуждения, ранг мастерства и экономика Платины."
+		href={withBase('/intro/new-player-guide/')}
+	/>
+	<LinkCard
+		title="Варфреймы (Excalibur, Mag, Volt)"
+		description="Подробные досье стартового трио: характеристики, способности и приоритеты модов."
+		href={withBase('/warframes/excalibur/')}
+	/>
+	<LinkCard
+		title="Торговец Бездны"
+		description="Расписание Баро Ки'Тиира, курс дукатов и товары Варзии из Возрождения Прайм."
+		href={withBase('/trader/baro-ki-teer/')}
+	/>
+	<LinkCard
+		title="Ивенты и активности"
+		description="Ночная Волна, Разрывы Термии, Вторжения и регулярные события Системы Источника."
+		href={withBase('/events/active-events/')}
+	/>
+	<LinkCard
+		title="Ротация планет"
+		description="Длительность циклов Цетуса, Долины Сфер, Камбионского Дрейфа и спиралей Дувири."
+		href={withBase('/worlds/planet-rotations/')}
+	/>
+	<LinkCard
+		title="Оружие и моды"
+		description="Вместимость, полярности, Формы и таблица комбинированных стихий."
+		href={withBase('/arsenal/modding-basics/')}
+	/>
+</CardGrid>
+
+## Ключевые направления Кодекса
+
+<CardGrid>
+	<Card title="Стартовое трио" icon="star">
+		Excalibur выступает основным героем ближнего боя, а Mag и Volt раскрывают контроль толпы и скоростную зачистку.
+	</Card>
+	<Card title="Живая экономика" icon="setting">
+		Следите за визитами Баро Ки'Тиира, акциями Варзии и своевременно переводите лишние Прайм-части в дукаты.
+	</Card>
+</CardGrid>
+
+## Быстрая памятка
+
+<Tabs>
+	<TabItem label="Стартовые варфреймы" icon="star">
+		- **Excalibur** — универсальный фехтовальщик с *Величественным клинком*.
+		- **Mag** — специалист по снятию щитов, брони и стяжке врагов.
+		- **Volt** — ускорение отряда, электрический щит и урон по области.
+	</TabItem>
+	<TabItem label="Стихийные пары" icon="puzzle">
+		- **Вирус** (`Холод + Токсин`) — усиливает урон по здоровью до +325%.
+		- **Коррозия** (`Электричество + Токсин`) — снижает броню бронированных целей.
+		- **Магнит** (`Холод + Электричество`) — эффективен против щитов и Сверхзащиты.
+	</TabItem>
+</Tabs>
+
+<Aside type="tip" title="Быстрый поиск по базе">
+	Нажмите `Ctrl+K` в любой статье, чтобы мгновенно перейти к нужному варфрейму, моду или циклу планеты.
+</Aside>

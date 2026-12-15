@@ -1,0 +1,110 @@
+---
+import { Image } from 'astro:assets';
+import LisetViewerModal from './LisetViewerModal.astro';
+import lisetPoster from '../assets/liset-prime.jpg';
+---
+
+<div class="wf-liset-inline not-content">
+	<div class="wf-liset-inline-media">
+		<Image src={lisetPoster} alt="Liset Prime — орбитальный корабль" width={420} loading="eager" />
+	</div>
+	<div class="wf-liset-inline-info">
+		<span class="wf-hud-eyebrow">ORBITER // 3D ПРЕДЗАГРУЗКА</span>
+		<h3>Орбитальный корабль Liset Prime</h3>
+		<p>
+			Модель загружается в фоновом буфере отдельно от рендера страницы, чтобы интерфейс не тормозил.
+			Откройте 3D-ангар и осмотрите корабль со всех сторон перед вылетом на миссии.
+		</p>
+		<div class="wf-liset-inline-actions">
+			<button type="button" class="wf-liset-inline-btn" data-open-liset>
+				Открыть 3D-модель Liset Prime
+			</button>
+			<span class="wf-liset-inline-status" data-liset-preload-label>3D ожидание</span>
+		</div>
+	</div>
+</div>
+
+<LisetViewerModal />
+
+<style>
+	.wf-liset-inline {
+		display: grid;
+		grid-template-columns: 220px minmax(0, 1fr);
+		gap: 1.15rem;
+		align-items: center;
+		padding: 1rem 1.15rem;
+		background: var(--wf-surface, #ffffff);
+		border: 1px solid var(--wf-border, rgba(12, 17, 26, 0.16));
+		border-left: 4px solid var(--wf-accent, #e11d48);
+		margin: 1.25rem 0 1.65rem;
+		box-shadow: 0 12px 26px rgba(12, 17, 26, 0.06);
+	}
+
+	.wf-liset-inline-media {
+		position: relative;
+		overflow: hidden;
+		border: 1px solid var(--wf-border, rgba(12, 17, 26, 0.16));
+		background: #0b101d;
+	}
+
+	.wf-liset-inline-media img {
+		display: block;
+		width: 100%;
+		height: 140px;
+		object-fit: cover;
+		filter: contrast(1.06) brightness(0.9);
+	}
+
+	.wf-liset-inline-info h3 {
+		margin: 0.15rem 0 0.4rem;
+		font-size: 1.15rem;
+		color: var(--wf-ink, #0c111a);
+	}
+
+	.wf-liset-inline-info p {
+		margin: 0 0 0.8rem;
+		font-size: 0.88rem;
+		line-height: 1.5;
+		color: var(--sl-color-gray-2);
+	}
+
+	.wf-liset-inline-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+		flex-wrap: wrap;
+	}
+
+	.wf-liset-inline-btn {
+		border: 0;
+		cursor: pointer;
+		padding: 0.55rem 1rem;
+		background: var(--wf-ink, #0c111a);
+		color: var(--wf-surface, #ffffff);
+		font-family: var(--wf-font-display, 'Exo 2 Variable', sans-serif);
+		font-size: 0.84rem;
+		font-weight: 800;
+		transition: background-color 0.16s ease;
+	}
+
+	.wf-liset-inline-btn:hover {
+		background: var(--wf-accent, #e11d48);
+		color: #ffffff;
+	}
+
+	.wf-liset-inline-status {
+		font-family: var(--sl-font-mono, monospace);
+		font-size: 0.72rem;
+		font-weight: 700;
+		padding: 0.24rem 0.6rem;
+		background: var(--wf-surface-soft, #f5f7fa);
+		border: 1px solid var(--wf-border, rgba(12, 17, 26, 0.16));
+		color: var(--wf-accent, #e11d48);
+	}
+
+	@media (max-width: 44rem) {
+		.wf-liset-inline {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

@@ -1,0 +1,58 @@
+---
+import '@fontsource-variable/exo-2';
+import '@fontsource/orbitron/600.css';
+import '@fontsource/orbitron/700.css';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import WarframeDossierLanding from '../../components/WarframeDossierLanding.astro';
+import { WARFRAMES, WARFRAME_ORDER, type WarframeId } from '../../data/warframes';
+import { withBase } from '../../utils/url';
+
+export function getStaticPaths() {
+	return WARFRAME_ORDER.map((id) => ({
+		params: { id },
+		props: { frameId: id },
+	}));
+}
+
+interface Props {
+	frameId: WarframeId;
+}
+
+const { frameId } = Astro.props;
+const wf = WARFRAMES[frameId];
+---
+
+<!doctype html>
+<html lang="ru" dir="ltr" data-theme="light" data-wf-mode="platinum">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{wf.name} ({wf.ruName}) — Досье Варфрейма | Warframe Wiki</title>
+		<meta
+			name="description"
+			content={`${wf.name} (${wf.ruName}): где добыть чертежи (${wf.dossier.acquisition.planetNode}), лор происхождения, характеристики, способности, аугменты, билд и вариации.`}
+		/>
+		<link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+		<script is:inline>
+			(() => {
+				try {
+					const raw = localStorage.getItem('wf-ui-settings');
+					const parsed = raw ? JSON.parse(raw) : {};
+					const mode = parsed.mode === 'obsidian' ? 'obsidian' : 'platinum';
+					document.documentElement.dataset.wfMode = mode;
+					document.documentElement.dataset.theme = mode === 'obsidian' ? 'dark' : 'light';
+					document.documentElement.dataset.wfBezel = parsed.bezel === false ? 'off' : 'on';
+					document.documentElement.dataset.wfGrid = parsed.grid === false ? 'off' : 'on';
+					document.documentElement.dataset.wfMotion = parsed.motion === false ? 'off' : 'on';
+					document.documentElement.dataset.wfDensity = parsed.density === 'compact' ? 'compact' : 'normal';
+					document.documentElement.dataset.wfSound = parsed.sound === false ? 'off' : 'on';
+					if (parsed.accent) document.documentElement.dataset.wfAccent = parsed.accent;
+				} catch {}
+			})();
+		</script>
+	</head>
+	<body data-wf-frame-accent-json={JSON.stringify(wf.dossier.palette)}>
+		<WarframeDossierLanding frameId={frameId} />
+	</body>
+</html>
