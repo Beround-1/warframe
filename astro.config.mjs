@@ -66,6 +66,10 @@ export default defineConfig({
 							label: 'Главная витрина',
 							link: '/',
 						},
+					{
+						label: 'Сегодня',
+						slug: 'today',
+					},
 						{
 							label: 'Кодекс Вики',
 							slug: 'wiki',
