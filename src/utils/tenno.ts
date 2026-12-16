@@ -90,6 +90,40 @@ export function freshness(feed: Feed, now: number) {
 	return { fresh, total: tracked.length };
 }
 
+export function comparisonSummary(feed: Feed, now: number) {
+	const items = feed.catalog?.data.items ?? {};
+	const tracked = feed.catalog?.data.tracked ?? [];
+	const catalogTotal = Object.values(items).filter((i) => i.slug).length;
+	let fresh24h = 0,
+		fresh7d = 0,
+		stale = 0,
+		latestClosedAt = 0,
+		latestBookAt = 0;
+	for (const [slug, entry] of Object.entries(feed.market.closed)) {
+		if (!items[slug]?.slug) continue;
+		if (entry.at > latestClosedAt) latestClosedAt = entry.at;
+		if (now - entry.at > 4 * HOUR) {
+			stale++;
+			continue;
+		}
+		if (metrics(entry, 1, now)?.usable) fresh24h++;
+		if (metrics(entry, 7, now)?.usable) fresh7d++;
+	}
+	for (const rows of Object.values(feed.market.books)) {
+		const t = rows.at(-1)?.t ?? 0;
+		if (t > latestBookAt) latestBookAt = t;
+	}
+	return {
+		tracked: tracked.length,
+		catalogTotal,
+		fresh24h,
+		fresh7d,
+		stale,
+		latestClosedAt,
+		latestBookAt,
+	};
+}
+
 export function live(fissures: Fissure[], now: number) {
 	return fissures.filter((f) => f.startsAt <= now && now < f.expiresAt);
 }

@@ -20,6 +20,7 @@ import {
 	BriefcaseBusiness,
 } from 'lucide-react';
 import { withBase } from '../../utils/url';
+import { comparisonSummary } from '../../utils/tenno';
 import { Head, Emblem, Plat, Outside, RowLink } from './Atoms';
 import { useTerminal, names, type Model, clock, date, route, num, countdown } from './model';
 import { Farm, Fissures } from './Farm';
@@ -211,6 +212,7 @@ function Status({ m }: { m: Model }) {
 	const [expanded, set] = useState<boolean>();
 	const { feed, stale } = m;
 	const { fresh, total } = m.coverage;
+	const summary = comparisonSummary(feed, m.now);
 	const fallback =
 		m.catalog?.tracked.filter(
 			(s) =>
@@ -285,8 +287,12 @@ function Status({ m }: { m: Model }) {
 						</p>
 					)}
 					<p>
-						История за последние 4 ч · {fresh} из {total} предметов. Только объявления · {fallback}.
-						Снимки объявлений · {Object.keys(m.books).length}. Время местное, ось графика в UTC.
+						История закрытых ордеров за последние 4 ч · {fresh} из {total} предметов (в сравнении: 24 ч —{' '}
+						{summary.fresh24h}, 7 дн. — {summary.fresh7d}). Только объявления · {fallback}. Снимки
+						объявлений · {Object.keys(m.books).length}
+						{summary.latestClosedAt ? ' (закрытые до ' + date(summary.latestClosedAt, true) + ')' : ''}
+						{summary.latestBookAt ? ' (заявки до ' + date(summary.latestBookAt, true) + ')' : ''}.
+						Объём заявок не считается объёмом продаж. Время местное, ось графика в UTC.
 					</p>
 					{m.error && (
 						<p className="warning">Сервер временно недоступен. Повторим попытку автоматически.</p>

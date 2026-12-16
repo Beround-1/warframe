@@ -9,7 +9,8 @@ import {
 	TrendingUp,
 	Star,
 } from 'lucide-react';
-import { HOUR, DAY, impact, type Visit, type Point } from '../../utils/tenno';
+import { HOUR, DAY, comparisonSummary, impact, type Visit, type Point } from '../../utils/tenno';
+import { baroRevisitScenario, itemPatchNotes } from '../../utils/analysis';
 import { Change, Head, Plat, Period, Watch, Outside, RelicIcon, RowLink } from './Atoms';
 import { date, itemUrl, num, route, type Model } from './model';
 import { Forecast, MarketNav, Reports, Scenarios } from './Research';
@@ -89,21 +90,24 @@ function Quotes({ m, slug }: { m: Model; slug: string }) {
 					<strong>
 						{num(book.bid)} <Plat />
 					</strong>
-					<small>{book.buyers} заявок</small>
-					{(book.bidUnits ?? 1) > 1 && <small>По {book.bidUnits} за обмен</small>}
+					<small>
+						{book.buyers} заявок · лот {book.bidUnits ?? 1} шт.
+					</small>
 				</div>
 				<div>
 					<small>Продают от</small>
 					<strong>
 						{num(book.ask)} <Plat />
 					</strong>
-					<small>{book.sellers} предложений</small>
-					{(book.askUnits ?? 1) > 1 && <small>По {book.askUnits} за обмен</small>}
+					<small>
+						{book.sellers} предложений · лот {book.askUnits ?? 1} шт.
+					</small>
 				</div>
 			</div>
 			<p className="help">
 				Объявления онлайн · {date(book.t, true)}
-				{m.now - book.t > 6 * HOUR ? ' · устарели' : ''}. Время округлено до часа.
+				{m.now - book.t > 6 * HOUR ? ' · устарели' : ''}. Время округлено до часа. Число заявок не
+				считается объёмом продаж.
 			</p>
 		</>
 	);
@@ -234,9 +238,15 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 			{paused && !compact && (!stat || stat.stale) && (
 				<p className="warning">
 					Обновление Warframe.market приостановлено до {date(m.feed.marketRetryAt!, true)}.{' '}
-					{prime
-						? 'Доступна отдельная сводка WFInfo.'
-						: 'Актуальные объявления можно открыть по ссылке ниже.'}
+					{prime && referenceAt
+						? 'Осталась сводка WFInfo от ' + date(referenceAt, true) + '.'
+						: book && snapshots?.length
+							? 'Остались снимки объявлений от ' + date(snapshots.at(-1)!.t, true) + ' (не объём продаж).'
+							: quote && m.board
+								? 'Остались дневные заявки Yumeo от ' + date(m.board.dates.at(-1)!, true) + '.'
+								: stat
+									? 'Остались устаревшие закрытые ордера от ' + date(stat.at, true) + '.'
+									: 'Актуальные объявления можно открыть по ссылке ниже.'}
 				</p>
 			)}
 			{records.length > 0 && (
@@ -269,14 +279,22 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 			)}
 			{records.length > 0 && (
 				<div className="legend">
-					<span>{prime ? 'WFInfo' : book ? 'Мин. цена' : 'Средняя цена'}</span>
-					<span>{prime ? 'Объём за день' : book ? 'Объявления' : 'Объём'}</span>
+					<span>{prime ? 'WFInfo' : book ? 'Мин. предложение' : 'Закрытые ордера'}</span>
+					<span>{prime ? 'Объём за день' : book ? 'Объявления (не сделки)' : 'Объём сделок'}</span>
 					<small>
-						{records.length} из {periods} {d === 1 ? 'ч' : 'дн.'} · UTC
+						{records.length} из {periods} {d === 1 ? 'ч' : 'дн.'}
+						{records.length < periods ? ' · пропуски ' + (periods - records.length) : ''} · UTC
 					</small>
 				</div>
 			)}
-			{stat?.stale && !prime && <p className="warning">Старая выборка · {date(stat.at, true)}</p>}
+			{stat?.stale && !prime && (
+				<p className="warning">
+					Устаревшие закрытые ордера · {date(stat.at, true)}
+					{book && snapshots?.length
+						? ' · показаны снимки объявлений от ' + date(snapshots.at(-1)!.t, true)
+						: ''}
+				</p>
+			)}
 			{prime && reference && referenceAt && (
 				<p className="help">
 					WFInfo · {date(referenceAt, true)}. Объём с начала дня на момент снимка ·{' '}
@@ -372,8 +390,9 @@ export function MarketPreview({ m }: { m: Model }) {
 		);
 	}
 	const keys = ranked(m, 0)
-		.filter((k) => m.prices[k] && !m.prices[k]?.stale)
+		.filter((k) => m.prices[k]?.usable && !m.prices[k]?.stale)
 		.slice(0, 4);
+	const summary = comparisonSummary(m.feed, m.now);
 	const slug = chosen || keys[0];
 	return (
 		<section className="panel marketPreview">
@@ -382,7 +401,9 @@ export function MarketPreview({ m }: { m: Model }) {
 			</Head>
 			<Price compact m={m} slug={slug} />
 			<div className="between subHead">
-				<h3>Лидеры по объёму</h3>
+				<h3>
+					Лидеры по объёму · {m.options.days === 1 ? summary.fresh24h : summary.fresh7d} в сравнении
+				</h3>
 				<a href="#market" className="textLink">
 					Все предметы <ChevronRight size={15} />
 				</a>
@@ -432,16 +453,36 @@ function AroundVisit({ m, v, slug }: { m: Model; v: Visit; slug: string }) {
 	);
 }
 function Related({ m, slug }: { m: Model; slug: string }) {
+	const item = m.catalog?.items[slug];
 	const visits = history(m, slug);
 	const points = m.feed.market.closed[slug]?.data.daily ?? [];
-	const effects = visits
-		.map((v) => impact(points, v.start)?.price)
-		.filter((x): x is number => x !== undefined);
+	const currentStat = m.prices[slug];
+	const scenario = baroRevisitScenario(
+		points,
+		visits,
+		currentStat && !currentStat.stale ? currentStat.price : undefined
+	);
+	const patches = itemPatchNotes(item, m.feed.notes?.data, visits.length > 0);
 	const relics = m.all.filter((x) => x.r.rewards.some((w) => w.key === slug));
 	const used = loadouts.filter((b) => b.mods.some((name) => m.lookup(name) === slug));
 	const methods = m.catalog?.methods?.filter((method) => method.drops.some((w) => w.key === slug)) ?? [];
 	return (
 		<>
+			{patches.length > 0 && (
+				<section className="panel">
+					<Head icon={<Activity />} label="Упоминания в патчах" count={patches.length} />
+					<p className="help">
+						Эти обновления PC затрагивают связанную тему ({patches[0].topics.join(', ')}). Проверь
+						изменения перед оценкой цены.
+					</p>
+					{patches.map((n) => (
+						<RowLink key={n.version} href={n.url}>
+							<b>Патч {n.version}</b>
+							<span>{date(n.at)}</span>
+						</RowLink>
+					))}
+				</section>
+			)}
 			{visits.length > 0 && (
 				<section className="panel">
 					<Head icon={<Store />} label="Визиты Баро" count={visits.length} />
@@ -449,16 +490,31 @@ function Related({ m, slug }: { m: Model; slug: string }) {
 						Сравниваем 3 полных дня до прибытия с 3 днями после отъезда по UTC. На цену могли повлиять и
 						другие события.
 					</p>
-					{effects.length >= 2 && (
-						<div className="headline">
-							<h3>Если мод вернётся</h3>
+					<div className="headline">
+						<h3>Сценарий повторной поставки</h3>
+						{scenario.priceDelta ? (
+							<>
+								<p>
+									Сопоставимых визитов: {scenario.comparable} из {scenario.totalVisits}. Цена менялась
+									от {num(scenario.priceDelta.min)}% до {num(scenario.priceDelta.max)}% (медиана{' '}
+									{num(scenario.priceDelta.mid)}%).
+									{scenario.volumeDelta &&
+										` Объём: от ${num(scenario.volumeDelta.min)}% до ${num(scenario.volumeDelta.max)}% (медиана ${num(scenario.volumeDelta.mid)}%).`}
+								</p>
+								{scenario.projected && (
+									<p>
+										Ориентир после возврата от текущей цены: {num(scenario.projected.low)} –{' '}
+										{num(scenario.projected.high)} пл. (медиана {num(scenario.projected.mid)} пл.).
+									</p>
+								)}
+							</>
+						) : (
 							<p>
-								В прошлые разы цена менялась от {num(Math.min(...effects))}% до{' '}
-								{num(Math.max(...effects))}%. Полных сравнений · {effects.length}. Для уверенного
-								прогноза данных мало.
+								Прогноз по повторному визиту не строится: {scenario.refusalReason} Ниже приведены все
+								доступные прошлые визиты ({scenario.totalVisits}).
 							</p>
-						</div>
-					)}
+						)}
+					</div>
 					{visits.map((v) => (
 						<AroundVisit m={m} slug={slug} v={v} key={v.start} />
 					))}
@@ -578,8 +634,10 @@ export function Market({ m }: { m: Model }) {
 					</div>
 					{category === 0 && (
 						<p className="help">
-							Автосбор по {m.coverage.total} позициям. Остальные цены загружаются при открытии. Рейтинги
-							учитывают только загруженные данные.{' '}
+							{(() => {
+								const s = comparisonSummary(m.feed, m.now);
+								return `В каталоге ${num(s.catalogTotal, 0)} поз., автосбор ${num(s.tracked, 0)}. В сравнении за 24 ч — ${num(s.fresh24h, 0)}, за 7 дн. — ${num(s.fresh7d, 0)}${s.stale ? `, устарело ${num(s.stale, 0)}` : ''}. Позиции с устаревшей ценой исключены из рекомендаций. `;
+							})()}
 							<a href="#market/daily" className="textLink">
 								Ежедневные заявки по всему рынку
 							</a>
@@ -597,27 +655,40 @@ export function Market({ m }: { m: Model }) {
 						<span>Δ %</span>
 					</div>
 					<div className="scrollList">
-						{keys.slice(0, limit).map((k) => (
-							<a
-								key={k}
-								href={itemUrl(k)}
-								className="marketRow"
-								aria-current={k === slug ? 'true' : undefined}
-							>
-								<Name m={m} slug={k} />
-								<span>{m.prices[k]?.stale ? 'Архив' : num(m.prices[k]?.volume)}</span>
-								<b>
-									{m.prices[k] ? (
-										<>
-											{num(m.prices[k]?.price)} <Plat />
-										</>
-									) : (
-										<ChevronRight size={16} />
-									)}
-								</b>
-								<Change n={m.prices[k]?.stale ? undefined : m.prices[k]?.change} />
-							</a>
-						))}
+						{keys.slice(0, limit).map((k) => {
+							const p = m.prices[k];
+							const lot = m.books[k]?.at(-1)?.askUnits ?? 1;
+							return (
+								<a
+									key={k}
+									href={itemUrl(k)}
+									className="marketRow"
+									aria-current={k === slug ? 'true' : undefined}
+								>
+									<span className="vertical">
+										<Name m={m} slug={k} />
+										{p && (
+											<small className="muted">
+												{p.stale ? 'Устарела · ' : ''}
+												{date(p.at, true)}
+												{lot > 1 ? ' · лот ' + lot : ''}
+											</small>
+										)}
+									</span>
+									<span>{p?.stale ? 'Архив' : num(p?.volume)}</span>
+									<b>
+										{p ? (
+											<>
+												{num(p?.price)} <Plat />
+											</>
+										) : (
+											<ChevronRight size={16} />
+										)}
+									</b>
+									<Change n={p?.stale ? undefined : p?.change} />
+								</a>
+							);
+						})}
 						{keys.length > limit && (
 							<button className="textLink" onClick={() => show(limit + 60)}>
 								Показать ещё · {keys.length - limit}

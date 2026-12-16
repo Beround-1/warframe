@@ -425,14 +425,15 @@ function Loot({ m, f, r, expired }: { m: Model; f?: Fissure; r: Relic; expired: 
 				{[...r.rewards]
 					.sort((a, b) => a.chances[rank] - b.chances[rank])
 					.map((w) => {
-						const item = m.catalog!.items[w.key];
+						const item = m.catalog?.items[w.key];
 						const p = m.farmPrices[w.key];
-						const link = item.slug && !w.bound;
+						const link = !!item?.slug && !w.bound;
+						const label = item?.ru ?? w.key;
 						const cells = (
 							<>
-								<span>{rewardNames[item.ru] ?? item.ru}</span>
+								<span>{rewardNames[label] ?? label}</span>
 								<span>{num(w.chances[rank], 2)}%</span>
-								<span>{item.ducats ?? '—'}</span>
+								<span>{item?.ducats ?? '—'}</span>
 								<b>
 									{w.bound ? 'Личное' : p?.stale ? '—' : num(p?.price)}
 									{link && <Plat />}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChartSpline, BookOpen, ArrowUpRight, Search } from 'lucide-react';
-import { outlook, offerOutlook, quoteDiscount } from '../../utils/analysis';
+import { outlook, outlookDiagnosis, offerOutlook, quoteDiscount, itemPatchNotes } from '../../utils/analysis';
 import { boardRow } from '../../utils/daily';
 import { DAY, HOUR, delta } from '../../utils/tenno';
 import { Head, Plat, Outside, Change } from './Atoms';
@@ -8,14 +8,24 @@ import { type Model, date, itemUrl, num } from './model';
 
 export function Forecast({ m, slug }: { m: Model; slug: string }) {
 	const entry = m.feed.market.closed[slug];
+	const item = m.catalog?.items[slug];
 	const t = Math.floor(m.now / DAY) * DAY;
-	const o = useMemo(() => entry && outlook(entry.data, t), [entry, t]);
+	const diag = useMemo(() => entry && outlookDiagnosis(entry.data, t), [entry, t]);
+	const o = diag?.range;
+	const isBaro = m.visits.some((v) => v.offers.some((x) => m.lookup(x.name) === slug));
+	const patches = itemPatchNotes(item, m.feed.notes?.data, isBaro);
 	if (!entry || m.now - entry.at > 4 * HOUR) return null;
 	const book = m.books[slug]?.at(-1);
 	const deal = quoteDiscount(entry.data.daily, book, m.now);
 	return (
 		<section className="panel outlook">
 			<Head icon={<ChartSpline />} label="Оценка на сутки" />
+			{patches.length > 0 && (
+				<p className="warning">
+					Затронуто патчем {patches[0].version} ({patches[0].topics.join(', ')}). Модель прошлых
+					колебаний не учитывает изменения механик.
+				</p>
+			)}
 			{o ? (
 				<>
 					<div className="between">
@@ -38,23 +48,26 @@ export function Forecast({ m, slug }: { m: Model; slug: string }) {
 						<Change n={delta(o.mid, o.price)} />
 					</div>
 					<p>
-						Цена снижалась в {o.down} из {o.n} наблюдений. При проверке на прошлых данных в диапазон
-						попали {o.hits} из {o.tests} цен.
+						Цена снижалась в {o.down} из {o.n} наблюдений. В диапазон попали {o.hits} из {o.tests} цен.
+						Средняя ошибка медианы: {num(o.modelMae, 2)} пл. ({num(o.modelMape)}%) против{' '}
+						{num(o.naiveMae, 2)} пл. ({num(o.naiveMape)}%) у прогноза «цена останется прежней».
 					</p>
 					<details>
 						<summary>Как считаем диапазон</summary>
 						<p>
-							К средней цене последних полных суток ({num(o.price, 2)} пл.) применяем изменения между
+							К последней полной суточной цене ({num(o.price, 2)} пл.) применяем изменения между
 							соседними днями. Берём от 21 до 30 последних пар за 60 дней, минимум три единицы объёма в
-							день. Границы — 10-й и 90-й процентили. Проверяем каждую пару после первых 14 только по
-							более ранним данным. События и будущий спрос модель не знает.
+							день. Границы — 10-й и 90-й процентили. На каждой прошлой дате используем только данные,
+							доступные до неё, и сравниваем ошибку с базовым прогнозом «цена не изменится». События и
+							будущий спрос модель не знает.
 						</p>
 					</details>
 				</>
 			) : (
 				<p className="help">
-					Недостаточно данных для оценки. Нужна вчерашняя цена и хотя бы 21 пара соседних дней с объёмом
-					от трёх единиц.
+					Прогноз отклонён: {diag?.reason} Доступно полных дней с объёмом от 3 ед. за 60 суток:{' '}
+					{diag?.historyDays ?? 0}
+					{diag?.lastPoint ? `, последняя цена ${num(diag.lastPoint.price, 2)} пл.` : ''}.
 				</p>
 			)}
 			{deal && (
@@ -392,33 +405,41 @@ export function Scenarios({ m }: { m: Model }) {
 						<span>Проверка</span>
 					</div>
 				)}
-				{shown.slice(0, size).map(({ slug, item, range: r }) => (
-					<a className="reportRow scenarioRow" key={slug} href={itemUrl(slug)}>
-						<span>
-							<b>
-								{item.ru}
-								{item.rank != null ? ' · R' + item.rank : ''}
-							</b>
-							<small>{item.name}</small>
-						</span>
-						<span>
-							{num(r.price)}
-							<small>
-								<Change n={delta(r.mid, r.price)} />
-							</small>
-						</span>
-						<span>
-							<b>{num(r.mid, 2)}</b>
-							<small>
-								{num(r.low)} – {num(r.high)}
-							</small>
-						</span>
-						<span>
-							{r.hits} / {r.tests}
-							<small>{r.n} пар</small>
-						</span>
-					</a>
-				))}
+				{shown.slice(0, size).map(({ slug, item, range: r }) => {
+					const patches = itemPatchNotes(item, m.feed.notes?.data, baro.has(slug));
+					return (
+						<a className="reportRow scenarioRow" key={slug} href={itemUrl(slug)}>
+							<span>
+								<b>
+									{item.ru}
+									{item.rank != null ? ' · R' + item.rank : ''}
+								</b>
+								<small>
+									{item.name}
+									{patches.length > 0 ? ' · Патч ' + patches[0].version : ''}
+								</small>
+							</span>
+							<span>
+								{num(r.price)}
+								<small>
+									<Change n={delta(r.mid, r.price)} />
+								</small>
+							</span>
+							<span>
+								<b>{num(r.mid, 2)}</b>
+								<small>
+									{num(r.low)} – {num(r.high)}
+								</small>
+							</span>
+							<span>
+								{r.hits} / {r.tests}
+								<small>
+									{num(r.modelMape)}% vs {num(r.naiveMape)}%
+								</small>
+							</span>
+						</a>
+					);
+				})}
 				{!shown.length && (
 					<p className="empty">
 						{m.loading

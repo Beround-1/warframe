@@ -11,7 +11,15 @@ import {
 import { marketPause } from '../server/limits.ts';
 import { readClosed, readBook } from '../server/sources.ts';
 import { DAY, HOUR, metrics, usable, type Point, type Method } from '../src/utils/tenno.ts';
-import { outlook, quoteDiscount, methodReturn, farmBaseline } from '../src/utils/analysis.ts';
+import {
+	outlook,
+	outlookDiagnosis,
+	baroRevisitScenario,
+	itemPatchNotes,
+	quoteDiscount,
+	methodReturn,
+	farmBaseline,
+} from '../src/utils/analysis.ts';
 import type { Feed } from '../src/utils/tenno.ts';
 import { readFile } from 'node:fs/promises';
 const now = Date.UTC(2026, 11, 16);
@@ -188,4 +196,47 @@ test('Baro basket maximizes total value, without greedy sorting, repeated mods o
 	assert.equal(basket(offers, 700).value, 36);
 	assert.equal(basket(offers, 199).mods.length, 0);
 	assert.equal(basket([item('a', 10, 200), item('b', 10, 200, 500)], 200).credits, 500);
+});
+test('outlook compares against naive persistence, explains refusals, and models Baro revisits & patch tags', () => {
+	const daily = Array.from({ length: 30 }, (_, i) => ({
+		t: now - (30 - i) * DAY,
+		price: 100 + i * 2,
+		volume: 5,
+	}));
+	const diag = outlookDiagnosis({ daily, hourly: [] }, now);
+	assert.ok(diag.range);
+	assert.ok(diag.range.modelMae < diag.range.naiveMae);
+	assert.ok(diag.range.modelMape < diag.range.naiveMape);
+
+	const shortDiag = outlookDiagnosis({ daily: daily.slice(-5), hourly: [] }, now);
+	assert.equal(shortDiag.range, undefined);
+	assert.ok(shortDiag.reason?.includes('4 из 21'));
+	assert.equal(shortDiag.historyDays, 5);
+
+	const visitStart = now - 20 * DAY;
+	const visitStart2 = now - 10 * DAY;
+	const baroPoints: Point[] = [];
+	for (let d = -25; d <= -1; d++) {
+		const isAfter =
+			(d >= -17 && d <= -15) || (d >= -7 && d <= -5);
+		baroPoints.push({ t: now + d * DAY, price: isAfter ? 40 : 50, volume: isAfter ? 20 : 10 });
+	}
+	const visits = [
+		{ start: visitStart, end: visitStart + 2 * DAY, offers: [{ name: 'Mod', credits: 100, ducats: 100 }] },
+		{ start: visitStart2, end: visitStart2 + 2 * DAY, offers: [{ name: 'Mod', credits: 100, ducats: 100 }] },
+	];
+	const scenario = baroRevisitScenario(baroPoints, visits, 50);
+	assert.equal(scenario.comparable, 2);
+	assert.ok(Math.abs(scenario.priceDelta!.mid - -20) < 1e-9);
+	assert.ok(Math.abs(scenario.projected!.mid - 40) < 1e-9);
+
+	const singleVisit = baroRevisitScenario(baroPoints, visits.slice(0, 1), 50);
+	assert.equal(singleVisit.projected, undefined);
+	assert.ok(singleVisit.refusalReason?.includes('1 из мин. 2'));
+
+	const patches = itemPatchNotes(
+		{ name: 'Mag Prime Set', ru: 'Мэг Прайм: Набор', group: 'set' },
+		[{ version: '45.0.3', at: now, topics: ['Мэг'], url: 'https://www.warframe.com/en/patch-notes/pc/45-0-3' }]
+	);
+	assert.equal(patches.length, 1);
 });

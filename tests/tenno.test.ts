@@ -7,6 +7,7 @@ import {
 	DAY,
 	metrics,
 	freshness,
+	comparisonSummary,
 	impact,
 	live,
 	fits,
@@ -243,6 +244,65 @@ test('Postgres upserts, independent series and restore of the last valid result'
 	} finally {
 		await store.db.close();
 	}
+});
+test('comparisonSummary counts 24h and 7d usable items separately and readCatalog expands by demand', () => {
+	const feed = {
+		catalog: {
+			at: t,
+			data: {
+				tracked: ['a', 'b', 'c'],
+				items: {
+					a: { slug: 'a', name: 'A', ru: 'А' },
+					b: { slug: 'b', name: 'B', ru: 'Б' },
+					c: { slug: 'c', name: 'C', ru: 'В' },
+					extra: { slug: 'extra', name: 'Extra', ru: 'Экстра' },
+				},
+				relics: [],
+			},
+		},
+		market: {
+			closed: {
+				a: {
+					at: t,
+					data: {
+						hourly: [row(t - 2 * HOUR, 10, 3), row(t - HOUR, 12, 3)],
+						daily: [row(t - 2 * DAY, 10, 3), row(t - DAY, 12, 3)],
+					},
+				},
+				b: {
+					at: t,
+					data: {
+						hourly: [],
+						daily: [row(t - 2 * DAY, 15, 3), row(t - DAY, 16, 3)],
+					},
+				},
+				c: {
+					at: t - 5 * HOUR,
+					data: { hourly: [row(t - 6 * HOUR, 20, 6)], daily: [row(t - DAY, 20, 6)] },
+				},
+			},
+			books: { a: [{ t: t - HOUR, sellers: 2, buyers: 1, ask: 12 }] },
+		},
+		issues: [],
+	};
+	const summary = comparisonSummary(feed, t);
+	assert.deepEqual([summary.tracked, summary.catalogTotal, summary.fresh24h, summary.fresh7d, summary.stale], [3, 4, 1, 2, 1]);
+	const drops = Array.from({ length: 100 }, (_, i) =>
+		['Intact', 'Exceptional', 'Flawless', 'Radiant'].map((state) => ({
+			tier: 'Lith',
+			relicName: 'D' + i,
+			state,
+			rewards: [2, 11, 11, 25.33, 25.33, 25.33].map((chance, k) => ({ itemName: 'r' + k, chance })),
+		}))
+	).flat();
+	const expanded = readCatalog(
+		drops,
+		{ Void: { Hepit: { isEvent: false, gameMode: 'Capture', rewards: { A: [{ itemName: 'Lith D1 Relic', chance: 10 }] } } } },
+		[{ slug: 'extra_set', tags: ['set'], i18n: { en: { name: 'Extra Set' } } }],
+		[],
+		['extra_set']
+	);
+	assert.ok(expanded.tracked.includes('extra_set'));
 });
 test('the GLB contains the animated seven-joint rig and a seamless six-second clip', async () => {
 	const bytes = await readFile('public/models/aster.glb');

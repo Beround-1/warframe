@@ -111,7 +111,8 @@ export function readCatalog(
 	drops: Drops[],
 	missions: Record<string, Record<string, Mission>>,
 	market: MarketItem[],
-	offers: Offer[]
+	offers: Offer[],
+	demand: string[] = []
 ): Catalog {
 	const items: Record<string, Item> = {};
 	const lookup = new Map(market.map((i) => [normalize(i.i18n.en.name), i]));
@@ -244,6 +245,10 @@ export function readCatalog(
 	}
 	if (relics.length < 100 || !relics.some((r) => r.sources.length)) throw Error('Incomplete drops');
 	for (const method of methods) for (const w of method.drops) tracked.add(w.key);
+	for (const slug of demand) {
+		if (tracked.size >= 750) break;
+		if (items[slug]?.slug) tracked.add(slug);
+	}
 	return { relics, items, tracked: [...tracked], methods };
 }
 

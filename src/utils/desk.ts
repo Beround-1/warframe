@@ -21,6 +21,28 @@ export type Deal = {
 	side: 'buy' | 'sell';
 	slug?: string;
 };
+export type RunSession = {
+	id: string;
+	at: number;
+	relicId: string;
+	mission: string;
+	runs: number;
+	expectedPlat: number;
+	acquireMin: number;
+	openMin: number;
+	tradeMin: number;
+	drops: string[];
+	actualPlat: number;
+	dealIds?: string[];
+};
+export type FarmPreferences = {
+	days: WindowSize;
+	rank: number;
+	party: number;
+	run: number;
+	acquire: number;
+	daily: boolean;
+};
 export type Limit = { slug: string; direction: 'buy' | 'sell'; price: number };
 export type Personal = {
 	goal: number;
@@ -30,6 +52,7 @@ export type Personal = {
 	onlyMine: boolean;
 	limits: Limit[];
 	deals: Deal[];
+	runs?: RunSession[];
 };
 export const blank = (): Personal => ({
 	goal: 100,
@@ -39,11 +62,13 @@ export const blank = (): Personal => ({
 	onlyMine: false,
 	limits: [],
 	deals: [],
+	runs: [],
 });
 export const integer = (n: unknown, min = 1, max = 1_000_000): n is number =>
 	typeof n === 'number' && Number.isSafeInteger(n) && n >= min && n <= max;
 const validSlug = (v: unknown): v is string =>
 	typeof v === 'string' && /^[a-z0-9][a-z0-9_]{0,149}$/.test(v) && !(v in Object.prototype);
+const validId = (v: unknown): v is string => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(v);
 export function validPersonal(x: Personal) {
 	if (
 		!x ||
@@ -60,6 +85,8 @@ export function validPersonal(x: Personal) {
 		x.deals.length > 10000
 	)
 		return false;
+	const runs = x.runs ?? [];
+	if (!Array.isArray(runs) || runs.length > 5000) return false;
 	const stock = Object.entries(x.stock);
 	return (
 		stock.length <= 3000 &&
@@ -76,16 +103,204 @@ export function validPersonal(x: Personal) {
 				typeof d.name === 'string' &&
 				!!d.name.trim() &&
 				d.name.length <= 200 &&
-				typeof d.id === 'string' &&
-				/^[a-zA-Z0-9_-]{1,64}$/.test(d.id) &&
+				validId(d.id) &&
 				integer(d.at, 1, 8e12) &&
 				integer(d.price) &&
 				integer(d.units, 1, 9999) &&
 				['sell', 'buy'].includes(d.side) &&
 				(d.slug === undefined || validSlug(d.slug))
 		) &&
-		new Set(x.deals.map((d) => d.id)).size === x.deals.length
+		new Set(x.deals.map((d) => d.id)).size === x.deals.length &&
+		runs.every(
+			(r) =>
+				r &&
+				validId(r.id) &&
+				integer(r.at, 1, 8e12) &&
+				typeof r.relicId === 'string' &&
+				!!r.relicId.trim() &&
+				r.relicId.length <= 50 &&
+				typeof r.mission === 'string' &&
+				!!r.mission.trim() &&
+				r.mission.length <= 160 &&
+				integer(r.runs, 1, 999) &&
+				typeof r.expectedPlat === 'number' &&
+				Number.isFinite(r.expectedPlat) &&
+				r.expectedPlat >= 0 &&
+				r.expectedPlat <= 1_000_000 &&
+				integer(r.acquireMin, 0, 1440) &&
+				integer(r.openMin, 0, 1440) &&
+				integer(r.tradeMin, 0, 1440) &&
+				integer(r.actualPlat, 0, 1_000_000) &&
+				Array.isArray(r.drops) &&
+				r.drops.length <= 100 &&
+				r.drops.every((drop) => typeof drop === 'string' && drop.length <= 120) &&
+				(r.dealIds === undefined ||
+					(Array.isArray(r.dealIds) && r.dealIds.length <= 200 && r.dealIds.every(validId)))
+		) &&
+		new Set(runs.map((r) => r.id)).size === runs.length
 	);
+}
+export function validFarmPreferences(x: unknown): x is FarmPreferences {
+	const f = x as FarmPreferences;
+	return (
+		!!f &&
+		typeof f === 'object' &&
+		[1, 7, 30].includes(f.days) &&
+		integer(f.rank, 0, 3) &&
+		integer(f.party, 1, 4) &&
+		integer(f.run, 0, 600) &&
+		integer(f.acquire, 0, 600) &&
+		typeof f.daily === 'boolean'
+	);
+}
+export function sessionActualPlat(s: RunSession, deals: Deal[]) {
+	const linked = new Set(s.dealIds ?? []);
+	const fromDeals = linked.size
+		? deals.reduce((sum, d) => sum + (linked.has(d.id) && d.side === 'sell' ? d.price * d.units : 0), 0)
+		: 0;
+	return s.actualPlat + fromDeals;
+}
+export function routePerformance(runs: RunSession[], deals: Deal[], days: WindowSize, now: number) {
+	const start = now - days * DAY;
+	const recent = runs.filter((r) => r.at > start && r.at <= now).sort((a, b) => b.at - a.at);
+	const byRoute = new Map<
+		string,
+		{
+			key: string;
+			relicId: string;
+			mission: string;
+			sessions: number;
+			runs: number;
+			expectedPlat: number;
+			actualPlat: number;
+			acquireMin: number;
+			openMin: number;
+			tradeMin: number;
+			totalMin: number;
+		}
+	>();
+	for (const s of recent) {
+		const key = s.relicId + ' · ' + s.mission;
+		const actual = sessionActualPlat(s, deals);
+		const row = byRoute.get(key) ?? {
+			key,
+			relicId: s.relicId,
+			mission: s.mission,
+			sessions: 0,
+			runs: 0,
+			expectedPlat: 0,
+			actualPlat: 0,
+			acquireMin: 0,
+			openMin: 0,
+			tradeMin: 0,
+			totalMin: 0,
+		};
+		row.sessions++;
+		row.runs += s.runs;
+		row.expectedPlat += s.expectedPlat;
+		row.actualPlat += actual;
+		row.acquireMin += s.acquireMin;
+		row.openMin += s.openMin;
+		row.tradeMin += s.tradeMin;
+		row.totalMin += s.acquireMin + s.openMin + s.tradeMin;
+		byRoute.set(key, row);
+	}
+	const routes = [...byRoute.values()]
+		.map((r) => ({
+			...r,
+			diffPlat: r.actualPlat - r.expectedPlat,
+			expectedRate:
+				r.acquireMin + r.openMin > 0 ? (r.expectedPlat * 60) / (r.acquireMin + r.openMin) : 0,
+			actualRate: r.totalMin > 0 ? (r.actualPlat * 60) / r.totalMin : 0,
+		}))
+		.sort((a, b) => b.actualPlat - a.actualPlat || b.runs - a.runs);
+	const totals = routes.reduce(
+		(acc, r) => ({
+			sessions: acc.sessions + r.sessions,
+			runs: acc.runs + r.runs,
+			expectedPlat: acc.expectedPlat + r.expectedPlat,
+			actualPlat: acc.actualPlat + r.actualPlat,
+			acquireMin: acc.acquireMin + r.acquireMin,
+			openMin: acc.openMin + r.openMin,
+			tradeMin: acc.tradeMin + r.tradeMin,
+			totalMin: acc.totalMin + r.totalMin,
+		}),
+		{
+			sessions: 0,
+			runs: 0,
+			expectedPlat: 0,
+			actualPlat: 0,
+			acquireMin: 0,
+			openMin: 0,
+			tradeMin: 0,
+			totalMin: 0,
+		}
+	);
+	return {
+		recent,
+		routes,
+		totals: {
+			...totals,
+			actualRate: totals.totalMin > 0 ? (totals.actualPlat * 60) / totals.totalMin : 0,
+		},
+	};
+}
+export type PersonalBackup = {
+	format: 'tenno-personal-1' | 'tenno-personal-2';
+	data: Personal;
+	favorites?: string[];
+	farm?: FarmPreferences;
+	kits?: Record<string, unknown>;
+};
+export function exportBackup(
+	data: Personal,
+	favorites: string[],
+	farm: FarmPreferences,
+	kits: Record<string, unknown>
+): PersonalBackup {
+	return {
+		format: 'tenno-personal-2',
+		data,
+		favorites,
+		farm,
+		kits,
+	};
+}
+export function parseBackup(
+	raw: unknown,
+	isKitValid: (frameId: string, kit: unknown) => boolean
+): PersonalBackup | undefined {
+	if (!raw || typeof raw !== 'object') return;
+	const x = raw as Record<string, unknown>;
+	if (x.format !== 'tenno-personal-1' && x.format !== 'tenno-personal-2') return;
+	if (!validPersonal(x.data as Personal)) return;
+	const result: PersonalBackup = {
+		format: x.format,
+		data: x.data as Personal,
+	};
+	if (x.format === 'tenno-personal-2') {
+		if (x.favorites !== undefined) {
+			if (!Array.isArray(x.favorites) || x.favorites.length > 2000 || !x.favorites.every(validSlug))
+				return;
+			result.favorites = [...new Set(x.favorites)];
+		}
+		if (x.farm !== undefined) {
+			if (!validFarmPreferences(x.farm)) return;
+			result.farm = x.farm;
+		}
+		if (x.kits !== undefined) {
+			if (!x.kits || typeof x.kits !== 'object' || Array.isArray(x.kits)) return;
+			const clean: Record<string, unknown> = {};
+			const entries = Object.entries(x.kits as Record<string, unknown>);
+			if (entries.length > 300) return;
+			for (const [frameId, kit] of entries) {
+				if (!validSlug(frameId) || !isKitValid(frameId, kit)) return;
+				clean[frameId] = kit;
+			}
+			result.kits = clean;
+		}
+	}
+	return result;
 }
 export function journal(deals: Deal[], days: WindowSize, now: number) {
 	const step = days === 1 ? HOUR : DAY;

@@ -16,7 +16,19 @@ import {
 } from 'lucide-react';
 import { type Model, date, num, route, modes, itemUrl, countdown, available } from './model';
 import { Plat, Head, RelicIcon, RowLink, Period } from './Atoms';
-import { validPersonal, journal, integer, bonusChance, type Deal } from '../../utils/desk';
+import {
+	journal,
+	integer,
+	bonusChance,
+	routePerformance,
+	sessionActualPlat,
+	exportBackup,
+	parseBackup,
+	type Deal,
+	type RunSession,
+	type PersonalBackup,
+} from '../../utils/desk';
+import { frames, validKit, type Kit } from '../../utils/workbench';
 import { refinements, type WindowSize } from '../../utils/tenno';
 import { recentBoard } from '../../utils/daily';
 import { TradeForm, LimitForm } from './Trade';
@@ -24,6 +36,7 @@ const modeNames = { all: 'Все режимы', ...modes };
 const pages = [
 	['', 'Маршрут'],
 	['stock', 'Запас'],
+	['runs', 'Серии'],
 	['journal', 'Журнал'],
 	['limits', 'Цены'],
 ];
@@ -243,9 +256,14 @@ function Plan({ m }: { m: Model }) {
 								за серию — <b>{num(chance.probability * 100, 1)}%</b>.
 							</p>
 						)}
-						<a href={route(best.f, best.r)} className="primary">
-							Награды и маршрут <ArrowUpRight size={17} />
-						</a>
+						<div className="chips">
+							<a href={route(best.f, best.r)} className="primary">
+								Награды и маршрут <ArrowUpRight size={17} />
+							</a>
+							<a href="#desk/runs" className="textLink">
+								Записать серию забегов <ChevronRight size={16} />
+							</a>
+						</div>
 						<p className="conditions">
 							{source(m)} · {refinements[rank]}. У каждого в группе одинаковая реликвия. На добычу
 							добавлено {options.acquire} мин за цикл. Время на торговлю не включено.
@@ -451,6 +469,296 @@ function Stock({ m }: { m: Model }) {
 	);
 }
 
+function Runs({ m }: { m: Model }) {
+	const best = m.plan[0];
+	const [relicId, setRelicId] = useState(best?.r.id ?? '');
+	const [mission, setMission] = useState(
+		best ? `${best.f.mission} · ${best.f.node}` : ''
+	);
+	const [runsCount, setRunsCount] = useState(String(best?.runs ?? 1));
+	const [expectedPlat, setExpectedPlat] = useState(
+		best ? String(Math.round(best.expected)) : ''
+	);
+	const [acquireMin, setAcquireMin] = useState(
+		String(best ? best.runs * m.options.acquire : 0)
+	);
+	const [openMin, setOpenMin] = useState(
+		String(best ? best.runs * best.duration : 10)
+	);
+	const [tradeMin, setTradeMin] = useState('5');
+	const [dropsText, setDropsText] = useState('');
+	const [actualPlat, setActualPlat] = useState('');
+	const [linkedIds, setLinkedIds] = useState<string[]>([]);
+	const [msg, say] = useState('');
+	const perf = useMemo(
+		() => routePerformance(m.person.runs ?? [], m.person.deals, 7, m.now),
+		[m.person.runs, m.person.deals, m.now]
+	);
+	const recentSales = useMemo(
+		() =>
+			m.person.deals
+				.filter((d) => d.side === 'sell' && d.at > m.now - 7 * 86400_000)
+				.sort((a, b) => b.at - a.at)
+				.slice(0, 12),
+		[m.person.deals, m.now]
+	);
+	return (
+		<div className="columns">
+			<div className="stack">
+				<section className="panel">
+					<Head icon={<Timer />} label="Итоги недели по маршрутам" count={perf.routes.length} />
+					<div className="cashLegend">
+						<span>Ожидалось · {num(perf.totals.expectedPlat)} пл.</span>
+						<span>Получено · {num(perf.totals.actualPlat)} пл.</span>
+						<span>Факт · {num(perf.totals.actualRate)} пл./ч</span>
+					</div>
+					<p className="help">
+						За 7 дней: {perf.totals.sessions} серий ({perf.totals.runs} открытий), время{' '}
+						{perf.totals.totalMin} мин (добыча {perf.totals.acquireMin} · открытие{' '}
+						{perf.totals.openMin} · торговля {perf.totals.tradeMin} мин).
+					</p>
+					{perf.routes.map((row) => (
+						<div className="ledgerRow" key={row.key}>
+							<span className="vertical">
+								<b>{row.key}</b>
+								<small>
+									{row.runs} откр. · {row.acquireMin}+{row.openMin}+{row.tradeMin} мин · Ожид.{' '}
+									{num(row.expectedPlat)} пл. ({num(row.expectedRate)}/ч)
+								</small>
+							</span>
+							<span className="vertical">
+								<strong>
+									{num(row.actualPlat)} <Plat />
+								</strong>
+								<small className={row.diffPlat >= 0 ? 'good' : 'spent'}>
+									Факт {num(row.actualRate)}/ч ({signed(row.diffPlat)} пл.)
+								</small>
+							</span>
+						</div>
+					))}
+					{!perf.routes.length && (
+						<p className="empty">
+							Запиши серию забегов, чтобы сравнить ожидание маршрута с фактической платиной и
+							временем на добычу, открытие и торговлю.
+						</p>
+					)}
+				</section>
+				<section className="panel">
+					<Head icon={<ReceiptText />} label="Журнал серий" count={perf.recent.length} />
+					{perf.recent.map((s) => (
+						<div className="ledgerRow" key={s.id}>
+							<span className="vertical">
+								<b>
+									{s.relicId} × {s.runs} · {s.mission}
+								</b>
+								<small>
+									{date(s.at, true)} · {s.acquireMin}+{s.openMin}+{s.tradeMin} мин
+									{s.drops.length ? ' · ' + s.drops.join(', ') : ''}
+								</small>
+							</span>
+							<span className="vertical">
+								<strong>
+									{num(sessionActualPlat(s, m.person.deals))} <Plat />
+								</strong>
+								<small>Ожид. {num(s.expectedPlat)} пл.</small>
+							</span>
+							<button
+								className="iconBtn"
+								aria-label={'Удалить серию ' + s.relicId}
+								onClick={() =>
+									m.save({ runs: (m.person.runs ?? []).filter((r) => r.id !== s.id) })
+								}
+							>
+								<Trash2 size={16} />
+							</button>
+						</div>
+					))}
+				</section>
+			</div>
+			<section className="panel">
+				<Head icon={<Plus />} label="Записать серию забегов" />
+				{best && (
+					<button
+						type="button"
+						className="textLink"
+						onClick={() => {
+							setRelicId(best.r.id);
+							setMission(`${best.f.mission} · ${best.f.node}`);
+							setRunsCount(String(best.runs));
+							setExpectedPlat(String(Math.round(best.expected)));
+							setAcquireMin(String(best.runs * m.options.acquire));
+							setOpenMin(String(best.runs * best.duration));
+						}}
+					>
+						Подставить из текущего плана ({best.r.id} × {best.runs})
+					</button>
+				)}
+				<form
+					className="deskForm"
+					onSubmit={(e) => {
+						e.preventDefault();
+						const session: RunSession = {
+							id: crypto.randomUUID(),
+							at: Date.now(),
+							relicId: relicId.trim(),
+							mission: mission.trim(),
+							runs: Number(runsCount),
+							expectedPlat: Number(expectedPlat || 0),
+							acquireMin: Number(acquireMin || 0),
+							openMin: Number(openMin || 0),
+							tradeMin: Number(tradeMin || 0),
+							drops: dropsText
+								.split(',')
+								.map((s) => s.trim())
+								.filter(Boolean)
+								.slice(0, 50),
+							actualPlat: Number(actualPlat || 0),
+							...(linkedIds.length ? { dealIds: linkedIds } : {}),
+						};
+						const nextRuns = [session, ...(m.person.runs ?? [])];
+						if (m.save({ runs: nextRuns })) {
+							say('Серия сохранена.');
+							setDropsText('');
+							setActualPlat('');
+							setLinkedIds([]);
+						} else {
+							say('Проверь корректность чисел и заполнение маршрута.');
+						}
+					}}
+				>
+					<div className="deskFields">
+						<label className="field">
+							<span>Реликвия</span>
+							<input
+								required
+								maxLength={50}
+								placeholder="Например, Axi A1"
+								value={relicId}
+								onChange={(e) => setRelicId(e.target.value)}
+							/>
+						</label>
+						<label className="field">
+							<span>Миссия / маршрут</span>
+							<input
+								required
+								maxLength={160}
+								placeholder="Захват · Hepit"
+								value={mission}
+								onChange={(e) => setMission(e.target.value)}
+							/>
+						</label>
+						<label className="field">
+							<span>Открытий</span>
+							<input
+								type="number"
+								required
+								min="1"
+								max="999"
+								value={runsCount}
+								onChange={(e) => setRunsCount(e.target.value)}
+							/>
+						</label>
+						<label className="field">
+							<span>Ожидалось, пл.</span>
+							<input
+								type="number"
+								min="0"
+								max="1000000"
+								value={expectedPlat}
+								onChange={(e) => setExpectedPlat(e.target.value)}
+							/>
+						</label>
+					</div>
+					<div className="deskFields">
+						<label className="field">
+							<span>Добыча, мин</span>
+							<input
+								type="number"
+								min="0"
+								max="1440"
+								value={acquireMin}
+								onChange={(e) => setAcquireMin(e.target.value)}
+							/>
+						</label>
+						<label className="field">
+							<span>Открытие, мин</span>
+							<input
+								type="number"
+								min="0"
+								max="1440"
+								value={openMin}
+								onChange={(e) => setOpenMin(e.target.value)}
+							/>
+						</label>
+						<label className="field">
+							<span>Торговля, мин</span>
+							<input
+								type="number"
+								min="0"
+								max="1440"
+								value={tradeMin}
+								onChange={(e) => setTradeMin(e.target.value)}
+							/>
+						</label>
+						<label className="field">
+							<span>Прямая платина, пл.</span>
+							<input
+								type="number"
+								min="0"
+								max="1000000"
+								placeholder="0"
+								value={actualPlat}
+								onChange={(e) => setActualPlat(e.target.value)}
+							/>
+						</label>
+					</div>
+					<label className="field">
+						<span>Выпавшие награды (через запятую)</span>
+						<input
+							maxLength={400}
+							placeholder="Gauss Prime Systems, Forma Blueprint"
+							value={dropsText}
+							onChange={(e) => setDropsText(e.target.value)}
+						/>
+					</label>
+					{recentSales.length > 0 && (
+						<div className="stack">
+							<small>Привязать продажи из журнала:</small>
+							<div className="chips">
+								{recentSales.map((d) => {
+									const active = linkedIds.includes(d.id);
+									return (
+										<button
+											type="button"
+											key={d.id}
+											aria-pressed={active}
+											onClick={() =>
+												setLinkedIds(
+													active ? linkedIds.filter((x) => x !== d.id) : [...linkedIds, d.id]
+												)
+											}
+										>
+											{d.name} (+{d.price * d.units})
+										</button>
+									);
+								})}
+							</div>
+						</div>
+					)}
+					<button type="submit" className="primary">
+						<Plus size={17} />
+						Сохранить серию
+					</button>
+					{msg && (
+						<p role="status" className="help">
+							{msg}
+						</p>
+					)}
+				</form>
+			</section>
+		</div>
+	);
+}
 function Journal({ m }: { m: Model }) {
 	const [days, windowSize] = useState<WindowSize>(7);
 	const [chosen, select] = useState<number>();
@@ -628,24 +936,42 @@ function Limits({ m }: { m: Model }) {
 function amountLabel(n: number, units: number) {
 	return num(n) + ' пл.' + (units > 1 ? ' × ' + units : '');
 }
+function readSavedKits(): Record<string, Kit> {
+	const out: Record<string, Kit> = {};
+	for (const frame of frames) {
+		try {
+			const raw = localStorage.getItem('tenno-kit-v1-' + frame.id);
+			if (!raw) continue;
+			const parsed = JSON.parse(raw);
+			if (validKit(frame, parsed)) out[frame.id] = parsed;
+		} catch {}
+	}
+	return out;
+}
+function isFrameKitValid(frameId: string, kit: unknown) {
+	const frame = frames.find((f) => f.id === frameId);
+	return !!frame && validKit(frame, kit as Kit);
+}
 function Backup({ m }: { m: Model }) {
 	const ref = useRef<HTMLInputElement>(null);
 	const [message, say] = useState('');
-	const [pending, ask] = useState<typeof m.person>();
+	const [pending, ask] = useState<PersonalBackup>();
 	return (
 		<details className="panel localData">
 			<summary>Данные на этом устройстве · перенос и резервная копия</summary>
 			<p className="help">
-				Запас, цели и журнал сохраняются в этом браузере. Файл можно перенести на другое устройство или в
-				закрытое превью. Импорт заменяет эти данные только после подтверждения.
+				Запас, цели, серии, журнал, сохранённые сборки, избранное и настройки фарма сохраняются в этом
+				браузере. Файл переносится между ПК и приватным превью (поддерживается и старый формат). Импорт
+				заменяет данные только после подтверждения.
 			</p>
 			<div className="stockInline">
 				<button
 					className="textLink"
 					onClick={() => {
+						const payload = exportBackup(m.person, m.favorites, m.options, readSavedKits());
 						const a = document.createElement('a');
 						a.href = URL.createObjectURL(
-							new Blob([JSON.stringify({ format: 'tenno-personal-1', data: m.person })], {
+							new Blob([JSON.stringify(payload)], {
 								type: 'application/json',
 							})
 						);
@@ -671,9 +997,9 @@ function Backup({ m }: { m: Model }) {
 						say('');
 						try {
 							if (f.size > 5_000_000) throw Error();
-							const x = JSON.parse(await f.text());
-							if (x.format !== 'tenno-personal-1' || !validPersonal(x.data)) throw Error();
-							ask(x.data);
+							const parsed = parseBackup(JSON.parse(await f.text()), isFrameKitValid);
+							if (!parsed) throw Error();
+							ask(parsed);
 						} catch {
 							say('Файл повреждён или не подходит. Данные не изменены.');
 						}
@@ -687,13 +1013,30 @@ function Backup({ m }: { m: Model }) {
 			{pending && (
 				<>
 					<p>
-						В файле {pending.deals.length} операций, {pending.limits.length} целей по цене и{' '}
-						{Object.keys(pending.stock).length} видов реликвий. Текущие записи будут заменены.
+						В файле {pending.data.deals.length} операций, {pending.data.runs?.length ?? 0} серий,{' '}
+						{pending.data.limits.length} целей по цене и {Object.keys(pending.data.stock).length}{' '}
+						видов реликвий
+						{pending.format === 'tenno-personal-2'
+							? `, ${pending.favorites?.length ?? 0} в избранном, ${Object.keys(pending.kits ?? {}).length} сборок`
+							: ' (предыдущий формат)'}
+						. Текущие записи будут заменены.
 					</p>
 					<div className="chips">
 						<button
 							onClick={() => {
-								if (m.save(pending)) {
+								if (m.save(pending.data)) {
+									if (pending.favorites) m.replaceFavorites(pending.favorites);
+									if (pending.farm) m.update(pending.farm);
+									if (pending.kits) {
+										for (const frame of frames) {
+											const key = 'tenno-kit-v1-' + frame.id;
+											try {
+												if (pending.kits[frame.id])
+													localStorage.setItem(key, JSON.stringify(pending.kits[frame.id]));
+												else localStorage.removeItem(key);
+											} catch {}
+										}
+									}
 									say('Копия загружена.');
 									ask(undefined);
 								}
@@ -701,7 +1044,14 @@ function Backup({ m }: { m: Model }) {
 						>
 							Заменить записи
 						</button>
-						<button onClick={() => ask(undefined)}>Отмена</button>
+						<button
+							onClick={() => {
+								ask(undefined);
+								say('Импорт отменён. Исходные записи не изменены.');
+							}}
+						>
+							Отмена
+						</button>
 					</div>
 				</>
 			)}
@@ -736,6 +1086,8 @@ export function Desk({ m }: { m: Model }) {
 			</nav>
 			{id === 'stock' ? (
 				<Stock m={m} />
+			) : id === 'runs' ? (
+				<Runs m={m} />
 			) : id === 'journal' ? (
 				<Journal m={m} />
 			) : id === 'limits' ? (

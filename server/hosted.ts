@@ -98,7 +98,9 @@ async function detail(item: Item, prior: Detail, now: number) {
 	if (!books.length || now - books.at(-1)!.t > 4 * HOUR) {
 		try {
 			const snap = readBook(await json(api + '/v2/orders/item/' + slug), now, item.rank, item);
-			books = [...books.filter((b) => b.t > now - 31 * DAY && b.t !== snap.t), snap];
+			books = [...books.filter((b) => b.t > now - 31 * DAY && b.t !== snap.t), snap].sort(
+				(a, b) => a.t - b.t
+			);
 		} catch (error) {
 			reason = reason ?? 'quotes ' + problemCode(error);
 			problem = true;
@@ -165,11 +167,15 @@ async function refresh(f: State, b: Bucket, record: BlobRecord | null) {
 				json(drops + 'missionRewards.json'),
 				json(api + '/v2/items'),
 			]);
+			const demand = Object.entries(f.primes?.data ?? {})
+				.sort((a, b) => b[1].today + b[1].previous - (a[1].today + a[1].previous))
+				.map(([slug]) => slug);
 			const data = readCatalog(
 				r.relics,
 				m.missionRewards,
 				i.data,
-				f.visits?.data.flatMap((v) => v.offers) ?? []
+				f.visits?.data.flatMap((v) => v.offers) ?? [],
+				demand
 			);
 			if (!data.tracked.length) throw Error('No tracked items');
 			for (const slug of new Set([...Object.keys(f.market.books), ...Object.keys(f.market.closed)])) {

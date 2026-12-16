@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import {
 	blank,
 	bonusChance,
+	exportBackup,
 	journal,
+	parseBackup,
 	pickPlan,
 	readLimit,
+	routePerformance,
 	validPersonal,
 	type Deal,
+	type RunSession,
 } from '../src/utils/desk.ts';
 import { DAY, HOUR, type Relic, type Quote } from '../src/utils/tenno.ts';
 const t = Date.UTC(2026, 11, 16, 15);
@@ -90,4 +94,53 @@ test('limits switch sides, observe minimum lots and reject crossed or expired qu
 	);
 	assert.equal(check({ ...q, bid: 30 }).met, false);
 	assert.equal(check({ ...q, t: t - 6 * HOUR }).met, false);
+});
+test('run sessions aggregate actual plat/hour across acquire, open, and trade time, and backup preserves all state', () => {
+	const sellDeal: Deal = {
+		id: 'sale1',
+		at: t - 3600_000,
+		name: 'Volt Prime Blueprint',
+		units: 1,
+		price: 45,
+		side: 'sell',
+		slug: 'volt_prime_blueprint',
+	};
+	const run: RunSession = {
+		id: 'run1',
+		at: t - 2 * 3600_000,
+		relicId: 'Axi A1',
+		mission: 'Захват · Hepit',
+		runs: 4,
+		expectedPlat: 40,
+		acquireMin: 10,
+		openMin: 15,
+		tradeMin: 5,
+		drops: ['Volt Prime Blueprint'],
+		actualPlat: 15,
+		dealIds: ['sale1'],
+	};
+	const perf = routePerformance([run], [sellDeal], 7, t);
+	assert.equal(perf.routes.length, 1);
+	assert.equal(perf.routes[0].actualPlat, 60);
+	assert.equal(perf.routes[0].totalMin, 30);
+	assert.equal(perf.routes[0].actualRate, 120);
+	assert.equal(perf.totals.expectedPlat, 40);
+
+	const personal = { ...blank(), deals: [sellDeal], runs: [run] };
+	const farm = { days: 7 as const, rank: 3, party: 4, run: 4, acquire: 2, daily: true };
+	const kits = { volt: { parts: [{ name: 'Intensify', rank: 5, slot: 'match' }], reactor: true, aura: 0 } };
+	const exported = exportBackup(personal, ['volt_prime_blueprint'], farm, kits);
+	const imported = parseBackup(JSON.parse(JSON.stringify(exported)), () => true);
+	assert.ok(imported);
+	assert.equal(imported.format, 'tenno-personal-2');
+	assert.deepEqual(imported.favorites, ['volt_prime_blueprint']);
+	assert.deepEqual(imported.farm, farm);
+	assert.deepEqual(imported.kits, kits);
+	assert.equal(imported.data.runs?.length, 1);
+
+	const legacy = parseBackup({ format: 'tenno-personal-1', data: personal }, () => true);
+	assert.ok(legacy);
+	assert.equal(legacy.format, 'tenno-personal-1');
+	assert.equal(parseBackup({ format: 'tenno-personal-2', data: { ...personal, goal: -5 } }, () => true), undefined);
+	assert.equal(parseBackup({ format: 'tenno-personal-2', data: personal, kits: { volt: 'bad' } }, () => false), undefined);
 });

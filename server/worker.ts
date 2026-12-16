@@ -184,7 +184,7 @@ export async function worker(dir: string) {
 				books[slug] = [
 					...(books[slug] ?? []).filter((b) => b.t !== data.t && b.t > data.t - 31 * DAY),
 					data,
-				];
+				].sort((a, b) => a.t - b.t);
 			});
 	}
 	function ensure(slug: string) {
@@ -236,7 +236,10 @@ export async function worker(dir: string) {
 					...(feed.world?.data.trader.offers ?? []),
 					...(feed.visits?.data.flatMap((v) => v.offers) ?? []),
 				];
-				const data = readCatalog(r.relics, m.missionRewards, items?.data ?? [], offers);
+				const demand = Object.entries(feed.primes?.data ?? {})
+					.sort((a, b) => b[1].today + b[1].previous - (a[1].today + a[1].previous))
+					.map(([slug]) => slug);
+				const data = readCatalog(r.relics, m.missionRewards, items?.data ?? [], offers, demand);
 				if (!data.tracked.length && feed.catalog?.data.tracked.length) throw Error('Missing market IDs');
 				const at = Date.now();
 				await store.save('catalog-v3', data, at);
@@ -248,7 +251,18 @@ export async function worker(dir: string) {
 		const c = feed.catalog?.data;
 		await community();
 		if (c) {
-			for (const slug of c.tracked) {
+			const queue = [...c.tracked].sort((a, b) => {
+				const la = Math.min(
+					feed.market.closed[a]?.at ?? 0,
+					feed.market.books[a]?.at(-1)?.t ?? 0
+				);
+				const lb = Math.min(
+					feed.market.closed[b]?.at ?? 0,
+					feed.market.books[b]?.at(-1)?.t ?? 0
+				);
+				return la - lb;
+			});
+			for (const slug of queue) {
 				if (nextRequest - Date.now() > 1000) break;
 				await ensure(slug);
 			}

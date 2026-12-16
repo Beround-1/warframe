@@ -346,12 +346,16 @@ export function useTerminal() {
 	try {
 		key = decodeURIComponent(part ?? '');
 	} catch {}
-	const toggle = (k: string) => {
-		const updated = favorites.includes(k) ? favorites.filter((v) => v !== k) : [...favorites, k];
+	const replaceFavorites = (list: string[]) => {
+		const updated = [...new Set(list)];
 		setFavorites(updated);
 		try {
 			localStorage.setItem('tenno-watch', JSON.stringify(updated));
 		} catch {}
+	};
+	const toggle = (k: string) => {
+		const updated = favorites.includes(k) ? favorites.filter((v) => v !== k) : [...favorites, k];
+		replaceFavorites(updated);
 	};
 	const update = (change: Partial<typeof options>) => {
 		const next = { ...options, ...change };
@@ -396,6 +400,7 @@ export function useTerminal() {
 		},
 		favorites,
 		toggle,
+		replaceFavorites,
 		books: feed.market.books,
 		coverage,
 		archiveStale: feed.visits && now - feed.visits.at > 24 * HOUR,

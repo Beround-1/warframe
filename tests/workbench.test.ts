@@ -6,6 +6,10 @@ import {
 	starter,
 	validKit,
 	cost,
+	auraBonus,
+	kitCapacity,
+	kitDrain,
+	computeStats,
 	fitSlots,
 	bundles,
 	setKeys,
@@ -104,4 +108,78 @@ test('automatic rank fitting preserves mods and polarities, minimizes lost ranks
 	tight.reactor = false;
 	tight.parts.forEach((x) => (x.slot = 'other'));
 	assert.equal(fitRanks(tight), undefined);
+});
+
+test('aura, exilus, special mod restrictions and final stats match in-game Warframe rules', () => {
+	const volt = frames.find((f) => f.id === 'volt')!;
+	const energySiphon = library.find((m) => m.name === 'Energy Siphon')!;
+	const steelCharge = library.find((m) => m.name === 'Steel Charge')!;
+	assert.equal(auraBonus(energySiphon, { name: 'Energy Siphon', rank: 5, slot: 'match' }), 14);
+	assert.equal(auraBonus(energySiphon, { name: 'Energy Siphon', rank: 5, slot: 'none' }), 7);
+	assert.equal(auraBonus(energySiphon, { name: 'Energy Siphon', rank: 5, slot: 'other' }), 5);
+	assert.equal(auraBonus(steelCharge, { name: 'Steel Charge', rank: 5, slot: 'match' }), 18);
+	assert.equal(auraBonus(steelCharge, { name: 'Steel Charge', rank: 5, slot: 'other' }), 7);
+
+	const kit = starter(
+		volt,
+		['Vitality', 'Redirection', 'Intensify', 'Continuity', 'Streamline', 'Stretch', 'Flow', 'Augur Message'],
+		'Energy Siphon',
+		'Rush'
+	);
+	assert.equal(validKit(volt, kit), true);
+	assert.equal(kitCapacity(kit), 60 + 5); // Volt auraPolarity is madurai, Energy Siphon is naramon -> 5
+	assert.ok(kitDrain(kit) > 0);
+	const stats = computeStats(volt, kit);
+	// Volt R30: HP 270 (+100% -> 540), Shield 455 (+100% -> 910), Armor 105, Energy 100 (+100% -> 200), Sprint 1 (+30% -> 1.3)
+	assert.equal(stats.health, 540);
+	assert.equal(stats.shield, 910);
+	assert.equal(stats.armor, 105);
+	assert.equal(stats.energy, 200);
+	assert.equal(stats.sprint, 1.3);
+	assert.equal(stats.strength, 130);
+	assert.equal(stats.duration, 154);
+	assert.equal(stats.efficiency, 130);
+	assert.equal(stats.range, 145);
+
+	// Exilus rejects non-exilus and duplicate family across main + exilus
+	assert.equal(
+		validKit(volt, { ...kit, exilus: { name: 'Intensify', rank: 5, slot: 'none' } }),
+		false
+	);
+	assert.equal(
+		validKit(volt, {
+			...kit,
+			parts: [{ name: 'Rush', rank: 5, slot: 'none' }],
+			exilus: { name: 'Rush', rank: 5, slot: 'none' },
+		}),
+		false
+	);
+
+	// Special mod restrictions: Steel Fiber vs Umbral Fiber, Precision Intensify vs Intensify, Hatred trio allowed
+	assert.equal(
+		validKit(volt, starter(volt, ['Steel Fiber', 'Umbral Fiber'])),
+		true // starter skips duplicate family so length becomes 1
+	);
+	assert.equal(starter(volt, ['Steel Fiber', 'Umbral Fiber']).parts.length, 1);
+	assert.equal(starter(volt, ['Precision Intensify', 'Intensify']).parts.length, 1);
+	assert.equal(
+		starter(volt, ["Amar's Hatred", "Boreal's Hatred", "Nira's Hatred"]).parts.length,
+		3
+	);
+
+	// 3 Umbral mods on Excalibur Umbra (+75% Umbral Intensify -> +77% Str; +80% Umbral Vitality/Fiber -> +180% HP/Armor)
+	const umbra = frames.find((f) => f.id === 'excalibur_umbra')!;
+	const umbraKit = starter(umbra, ['Umbral Intensify', 'Umbral Vitality', 'Umbral Fiber']);
+	const uStats = computeStats(umbra, umbraKit);
+	assert.equal(uStats.umbraCount, 3);
+	assert.equal(uStats.strength, 177);
+	assert.equal(uStats.health, Math.round(270 * 2.8));
+	assert.equal(uStats.armor, Math.round(315 * 2.8));
+
+	// Catalyzing Shields x0.20 + Efficiency cap 175%
+	const capKit = starter(volt, ['Catalyzing Shields', 'Streamline', 'Fleeting Expertise']);
+	const capStats = computeStats(volt, capKit);
+	assert.equal(capStats.shield, Math.round(455 * 0.2));
+	assert.equal(capStats.efficiencyRaw, 190);
+	assert.equal(capStats.efficiency, 175);
 });

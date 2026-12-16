@@ -3,12 +3,16 @@ import {
 	HOUR,
 	delta,
 	usable,
+	impact,
+	type Item,
+	type PatchNote,
 	type Series,
 	type Point,
 	type Prices,
 	type Feed,
 	type Method,
 	type Quote,
+	type Visit,
 } from './tenno.ts';
 import { dayKey, type Board, type DayPair } from './daily.ts';
 
@@ -22,6 +26,23 @@ export function outlook(series: Series, now: number) {
 		series.daily.filter((p) => p.volume >= 3),
 		now
 	);
+}
+export function outlookDiagnosis(series: Series, now: number) {
+	const valid = series.daily.filter((p) => p.volume >= 3);
+	const range = priceRange(valid, now);
+	if (range) return { range, historyDays: valid.length };
+	const end = Math.floor(now / DAY) * DAY;
+	const rows = valid
+		.filter((p) => p.t < end && p.t >= end - 60 * DAY && p.price > 0)
+		.sort((a, b) => a.t - b.t);
+	const last = rows.at(-1);
+	const pairs = rows.filter((p, i) => i && p.t - rows[i - 1].t === DAY).length;
+	const reason = !rows.length
+		? 'Нет завершённых суток с объёмом от 3 ед. за последние 60 дней.'
+		: !last || last.t !== end - DAY
+			? 'Нет вчерашних полных суток с объёмом от 3 ед.'
+			: `Недостаточно пар соседних дней: ${pairs} из 21.`;
+	return { range: undefined, reason, historyDays: rows.length, pairs, lastPoint: last };
 }
 // Each observation is a single-unit offer, never a synthetic transaction.
 export function offerOutlook(board: Board, row: (DayPair | null)[], now: number) {
@@ -42,16 +63,29 @@ function priceRange(points: Pick<Point, 't' | 'price'>[], now: number) {
 		.sort((a, b) => a.t - b.t);
 	const last = rows.at(-1);
 	if (!last || last.t !== end - DAY) return;
-	const ratios = rows.flatMap((p, i) =>
-		i && p.t - rows[i - 1].t === DAY ? [p.price / rows[i - 1].price] : []
+	const pairs = rows.flatMap((p, i) =>
+		i && p.t - rows[i - 1].t === DAY
+			? [{ ratio: p.price / rows[i - 1].price, prev: rows[i - 1].price, actual: p.price }]
+			: []
 	);
-	if (ratios.length < 21) return;
+	if (pairs.length < 21) return;
+	const ratios = pairs.map((x) => x.ratio);
 	const window = (i: number) => ratios.slice(Math.max(0, i - 30), i).sort((a, b) => a - b);
 	const prior = window(ratios.length);
-	const results = ratios.slice(14).map((value, i) => {
+	let modelAbs = 0,
+		naiveAbs = 0,
+		modelPct = 0,
+		naivePct = 0;
+	const results = pairs.slice(14).map((pair, i) => {
 		const train = window(i + 14);
-		return value >= quantile(train, 0.1) && value <= quantile(train, 0.9);
+		const midPred = pair.prev * quantile(train, 0.5);
+		modelAbs += Math.abs(midPred - pair.actual);
+		naiveAbs += Math.abs(pair.prev - pair.actual);
+		modelPct += Math.abs(midPred - pair.actual) / pair.actual;
+		naivePct += Math.abs(pair.prev - pair.actual) / pair.actual;
+		return pair.ratio >= quantile(train, 0.1) && pair.ratio <= quantile(train, 0.9);
 	});
+	const tests = results.length;
 	const low = last.price * quantile(prior, 0.1),
 		high = last.price * quantile(prior, 0.9);
 	return {
@@ -60,12 +94,96 @@ function priceRange(points: Pick<Point, 't' | 'price'>[], now: number) {
 		high,
 		mid: last.price * quantile(prior, 0.5),
 		n: prior.length,
-		tests: results.length,
+		tests,
 		hits: results.filter(Boolean).length,
 		down: prior.filter((v) => v < 1).length,
 		up: prior.filter((v) => v > 1).length,
+		modelMae: tests ? modelAbs / tests : 0,
+		naiveMae: tests ? naiveAbs / tests : 0,
+		modelMape: tests ? (modelPct / tests) * 100 : 0,
+		naiveMape: tests ? (naivePct / tests) * 100 : 0,
 		end,
 	};
+}
+
+export function baroRevisitScenario(
+	points: Point[],
+	visits: Visit[],
+	currentPrice?: number
+) {
+	const history = visits.map((v) => ({ visit: v, effect: impact(points, v.start) }));
+	const comparable = history.flatMap((h) => (h.effect ? [h.effect] : []));
+	if (comparable.length < 2) {
+		return {
+			comparable: comparable.length,
+			totalVisits: visits.length,
+			history,
+			refusalReason:
+				comparable.length === 0
+					? 'Нет визитов с 3 полными днями до и 3 днями после по UTC.'
+					: `Слишком мало сопоставимых визитов: ${comparable.length} из мин. 2.`,
+		};
+	}
+	const priceChanges = comparable
+		.map((e) => e.price)
+		.filter((x): x is number => x !== undefined)
+		.sort((a, b) => a - b);
+	const volumeChanges = comparable
+		.map((e) => e.volume)
+		.filter((x): x is number => x !== undefined)
+		.sort((a, b) => a - b);
+	const pLow = quantile(priceChanges, 0.1),
+		pMid = quantile(priceChanges, 0.5),
+		pHigh = quantile(priceChanges, 0.9);
+	const vLow = volumeChanges.length ? quantile(volumeChanges, 0.1) : undefined,
+		vMid = volumeChanges.length ? quantile(volumeChanges, 0.5) : undefined,
+		vHigh = volumeChanges.length ? quantile(volumeChanges, 0.9) : undefined;
+	return {
+		comparable: comparable.length,
+		totalVisits: visits.length,
+		history,
+		priceDelta: { min: priceChanges[0], low: pLow, mid: pMid, high: pHigh, max: priceChanges.at(-1)! },
+		volumeDelta:
+			vMid != null
+				? { min: volumeChanges[0], low: vLow!, mid: vMid, high: vHigh!, max: volumeChanges.at(-1)! }
+				: undefined,
+		projected:
+			currentPrice && currentPrice > 0
+				? {
+						low: currentPrice * (1 + pLow / 100),
+						mid: currentPrice * (1 + pMid / 100),
+						high: currentPrice * (1 + pHigh / 100),
+					}
+				: undefined,
+	};
+}
+
+const patchTopics: [string, RegExp][] = [
+	['Мэг', /\bMag\b|Мэг/i],
+	['Вольт', /\bVolt\b|Вольт/i],
+	['Экскалибур', /\bExcalibur\b|Экскалибур/i],
+	['Вуконг', /\bWukong\b|Вуконг/i],
+	['Титания', /\bTitania\b|Титания/i],
+	['Висп', /\bWisp\b|Висп/i],
+	['Гаусс', /\bGauss\b|Гаусс/i],
+	['Ревенант', /\bRevenant\b|Ревенант/i],
+	['Некрос', /\bNekros\b|Некрос/i],
+	['Хора', /\bKhora\b|Кора|Хора/i],
+];
+export function itemPatchNotes(
+	item: Item | undefined,
+	notes: PatchNote[] | undefined,
+	isBaro = false
+) {
+	if (!item || !notes?.length) return [];
+	const text = item.name + ' ' + item.ru;
+	const matchedTopics = new Set(
+		patchTopics.filter(([, re]) => re.test(text)).map(([topic]) => topic)
+	);
+	if (isBaro) matchedTopics.add('Баро');
+	if (item.group === 'relic') matchedTopics.add('Реликвии');
+	if (!matchedTopics.size) return [];
+	return notes.filter((n) => n.topics.some((t) => matchedTopics.has(t)));
 }
 
 export type FarmPrices = Record<string, { price: number; stale: boolean; usable?: boolean } | undefined>;

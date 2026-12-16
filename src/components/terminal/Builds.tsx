@@ -11,6 +11,8 @@ const classes = ['Все', 'Старт', 'Добыча', 'Скорость', 'П
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 export function Builds({ m }: { m: Model }) {
 	const [type, change] = useState('Все');
+	const [mission, setMission] = useState('Все');
+	const [missionFaction, setMissionFaction] = useState('Все');
 	const [q, search] = useState('');
 	const [rank, setRank] = useState(0);
 	const [faction, select] = useState('Grineer');
@@ -26,8 +28,21 @@ export function Builds({ m }: { m: Model }) {
 		[rank]
 	);
 	const found = entries.filter((x) => x.name.toLowerCase().includes(q.toLowerCase().trim()));
-	const filtered = loadouts.filter((x) => type === 'Все' || x.type === type);
-	const current = filtered.find((x) => x.id === m.id) ?? filtered[0];
+	const allMissions = useMemo(
+		() => ['Все', ...new Set(loadouts.flatMap((x) => x.missions))],
+		[]
+	);
+	const allFactions = useMemo(
+		() => ['Все', ...new Set(loadouts.flatMap((x) => x.factions))],
+		[]
+	);
+	const filtered = loadouts.filter(
+		(x) =>
+			(type === 'Все' || x.type === type) &&
+			(mission === 'Все' || x.missions.includes(mission)) &&
+			(missionFaction === 'Все' || x.factions.includes(missionFaction))
+	);
+	const current = filtered.find((x) => x.id === m.id) ?? filtered[0] ?? loadouts[0];
 	const notes = m.feed.notes?.data ?? [];
 	const updated = notes[0]?.version !== testedVersion && notes.length > 0;
 	const extra = notes.filter((x) => x.topics.includes(current.name));
@@ -77,12 +92,34 @@ export function Builds({ m }: { m: Model }) {
 									aria-pressed={k === type}
 									onClick={() => {
 										change(k);
-										location.hash = 'builds/' + (loadouts.find((x) => x.type === k) ?? loadouts[0]).id;
+										location.hash = 'builds/' + (loadouts.find((x) => k === 'Все' || x.type === k) ?? loadouts[0]).id;
 									}}
 								>
 									{k}
 								</button>
 							))}
+						</div>
+						<div className="reportTools">
+							<label className="field">
+								<span>Миссия</span>
+								<select value={mission} onChange={(e) => setMission(e.target.value)}>
+									{allMissions.map((k) => (
+										<option key={k} value={k}>
+											{k}
+										</option>
+									))}
+								</select>
+							</label>
+							<label className="field">
+								<span>Фракция</span>
+								<select value={missionFaction} onChange={(e) => setMissionFaction(e.target.value)}>
+									{allFactions.map((k) => (
+										<option key={k} value={k}>
+											{k === 'Все' ? 'Все' : (damage[k]?.[0] ?? k)}
+										</option>
+									))}
+								</select>
+							</label>
 						</div>
 						<div className="buildGrid">
 							{filtered.map((b) => (
@@ -92,24 +129,35 @@ export function Builds({ m }: { m: Model }) {
 									aria-current={b.id === current.id ? 'page' : undefined}
 								>
 									<b>{b.name}</b>
-									<small>{b.task}</small>
+									<small>
+										{b.task} · {b.source.kind === 'editorial' ? 'Редакционная' : b.source.label}
+									</small>
 								</a>
 							))}
+							{!filtered.length && (
+								<p className="empty">Нет сборок под выбранные миссию и фракцию.</p>
+							)}
 						</div>
 					</section>
 					<section className="panel buildGuide" key={current.id}>
 						<div className="kicker">
-							PC {testedVersion} · УРОВНИ {current.level}
+							{current.source.kind === 'editorial' ? 'РЕДАКЦИОННАЯ СБОРКА' : current.source.label} · PC{' '}
+							{current.source.version} · УРОВНИ {current.level}
 						</div>
 						<h2>
 							{current.name} · {current.task}
 						</h2>
 						<p>{current.body}</p>
+						<p className="help">
+							Источник: {current.source.label} ({current.source.date}, версия PC{' '}
+							{current.source.version}, метрика: {current.source.metric}). Миссии:{' '}
+							{current.missions.join(', ')}. Условия: {current.conditions}
+						</p>
 						<a className="textLink" href={'#builds/frames/' + current.id}>
-							Настроить ранги и проверить вместимость
+							Настроить ауру, Эксилус, ранги и характеристики
 						</a>
 						<div className="modsGrid">
-							{current.mods.map((name) => {
+							{[current.aura, ...(current.exilus ? [current.exilus] : []), ...current.mods].map((name) => {
 								const slug = m.lookup(name),
 									stat = slug ? m.prices[slug] : undefined;
 								return slug ? (
@@ -149,8 +197,9 @@ export function Builds({ m }: { m: Model }) {
 								{foe} · {effect}
 							</b>
 							<p>
-								Обычные враги фракции. Для боссов, особых подфракций и отдельных целей сверяй уязвимости
-								узла.
+								Противник: {foe} (обычная карта, уровни {current.level}, {current.conditions}). Версия
+								игры: PC {testedVersion}. Для боссов, Стального пути и особых подфракций сверяй
+								уязвимости узла.
 							</p>
 							<Outside url="https://wiki.warframe.com/w/Damage_Types">Таблица уязвимостей</Outside>
 						</div>

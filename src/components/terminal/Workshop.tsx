@@ -2,13 +2,17 @@ import { useMemo, useState } from 'react';
 import { Box, SlidersHorizontal, Search, Plus, Save, Trash2, BookOpen } from 'lucide-react';
 import { type Model, num, date, itemUrl } from './model';
 import { Head, Outside, Plat } from './Atoms';
-import { loadouts } from '../../data/loadouts';
+import { loadouts, testedVersion } from '../../data/loadouts';
 import { withBase } from '../../utils/url';
 import {
 	frames,
 	library,
 	starter,
 	cost,
+	auraBonus,
+	kitCapacity,
+	kitDrain,
+	computeStats,
 	fitSlots,
 	fitRanks,
 	validKit,
@@ -23,31 +27,56 @@ import { recentBoard } from '../../utils/daily';
 const img = (f: Frame) => 'https://cdn.warframestat.us/img/' + f.image;
 const keyOf = (f: Frame) => 'tenno-kit-v1-' + f.id;
 const buildFor = (f: Frame) => loadouts.find((x) => x.id === f.base.toLowerCase());
-function read(frame: Frame) {
+type StoredKit = Kit & { testedFor?: string };
+function read(frame: Frame): StoredKit | undefined {
 	try {
 		const s = localStorage.getItem(keyOf(frame));
 		if (!s) return;
 		const k = JSON.parse(s);
-		if (validKit(frame, k)) return k as Kit;
+		if (validKit(frame, k)) return k as StoredKit;
 	} catch {}
 }
 function Editor({ frame, m }: { frame: Frame; m: Model }) {
 	const guide = buildFor(frame);
-	const [kit, change] = useState<Kit>(() => read(frame) ?? starter(frame, guide?.mods ?? []));
+	const initial = useMemo(() => {
+		const saved = read(frame);
+		if (saved) return saved;
+		const base = starter(frame, guide?.mods ?? [], guide?.aura, guide?.exilus);
+		return { ...base, testedFor: testedVersion };
+	}, [frame, guide]);
+	const [kit, change] = useState<StoredKit>(initial);
 	const [q, query] = useState(''),
 		[msg, tell] = useState('');
-	const update = (delta: Partial<Kit>) => {
+	const update = (delta: Partial<StoredKit>) => {
 		tell('');
 		change((k) => ({ ...k, ...delta }));
 	};
 	const edit = (i: number, p: Partial<Part>) =>
 		update({ parts: kit.parts.map((x, j) => (i === j ? { ...x, ...p } : x)) });
+	const auras = useMemo(
+		() => library.filter((x) => x.kind === 'aura').sort((a, b) => a.ru.localeCompare(b.ru)),
+		[]
+	);
+	const exilusPool = useMemo(
+		() =>
+			library
+				.filter(
+					(x) =>
+						x.kind === 'exilus' &&
+						fitsMod(frame, x) &&
+						!kit.parts.some((p) => family(x.name) === family(p.name))
+				)
+				.sort((a, b) => a.ru.localeCompare(b.ru)),
+		[frame, kit.parts]
+	);
 	const matches = useMemo(() => {
 		const search = q.toLowerCase().trim();
 		return library
 			.filter(
 				(x) =>
+					x.kind !== 'aura' &&
 					fitsMod(frame, x) &&
+					(!kit.exilus || family(x.name) !== family(kit.exilus.name)) &&
 					!kit.parts.some((p) => family(x.name) === family(p.name)) &&
 					(x.name + ' ' + x.ru).toLowerCase().includes(search)
 			)
@@ -59,12 +88,18 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 			price = slug && recentBoard(m.board, m.now) ? unitAsk(slug, m.board, m.catalog) : undefined;
 		return { p, i, mod, slug, price, drain: cost(mod, p) };
 	});
-	const drain = choices.reduce((s, row) => s + row.drain, 0),
-		cap = (kit.reactor ? 60 : 30) + kit.aura;
+	const auraModDef = kit.auraMod ? library.find((y) => y.name === kit.auraMod!.name) : undefined;
+	const exilusModDef = kit.exilus ? library.find((y) => y.name === kit.exilus!.name) : undefined;
+	const drain = kitDrain(kit),
+		cap = kitCapacity(kit);
+	const stats = useMemo(() => computeStats(frame, kit), [frame, kit]);
+	const latestPatch = m.feed.notes?.data[0]?.version;
+	const needsPatchCheck =
+		latestPatch && (kit.testedFor ?? testedVersion) !== latestPatch;
 	const known = choices.filter((x) => x.price);
-	const setMods = (parts: string[]) => {
-		const k = starter(frame, parts);
-		update({ ...k, aura: kit.aura, reactor: kit.reactor });
+	const setMods = (parts: string[], auraName?: string, exilusName?: string) => {
+		const k = starter(frame, parts, auraName, exilusName);
+		update({ ...k, reactor: kit.reactor, testedFor: testedVersion });
 	};
 	return (
 		<section className="panel builder">
@@ -85,6 +120,17 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 					Сохранить
 				</button>
 			</Head>
+			{needsPatchCheck && (
+				<div className="warning">
+					Вышел патч {latestPatch} (сборка проверялась для {kit.testedFor ?? testedVersion}).{' '}
+					<button
+						className="textLink"
+						onClick={() => update({ testedFor: latestPatch })}
+					>
+						Отметить как проверенную
+					</button>
+				</div>
+			)}
 			<div className="stockInline">
 				<label>
 					<input
@@ -94,20 +140,155 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 					/>{' '}
 					Реактор
 				</label>
-				<label>
-					От ауры{' '}
+				{!kit.auraMod && (
+					<label>
+						От ауры{' '}
+						<select
+							aria-label="Бонус ауры"
+							value={kit.aura}
+							onChange={(e) => update({ aura: +e.target.value })}
+						>
+							{Array.from({ length: 31 }, (_, i) => (
+								<option key={i} value={i}>
+									+{i}
+								</option>
+							))}
+						</select>
+					</label>
+				)}
+			</div>
+			<div className="modSlots">
+				<div className="modSlot">
+					<div className="between">
+						<b>Аура {auraModDef ? '· ' + auraModDef.ru : ''}</b>
+						{kit.auraMod && (
+							<button
+								className="iconBtn"
+								aria-label="Убрать ауру"
+								onClick={() => update({ auraMod: undefined })}
+							>
+								<Trash2 size={15} />
+							</button>
+						)}
+					</div>
 					<select
-						aria-label="Бонус ауры"
-						value={kit.aura}
-						onChange={(e) => update({ aura: +e.target.value })}
+						aria-label="Мод ауры"
+						value={kit.auraMod?.name ?? ''}
+						onChange={(e) => {
+							const mod = auras.find((x) => x.name === e.target.value);
+							if (!mod) {
+								update({ auraMod: undefined });
+								return;
+							}
+							const slot: Part['slot'] = !frame.auraPolarity
+								? 'none'
+								: mod.polarity === frame.auraPolarity
+									? 'match'
+									: 'other';
+							update({ auraMod: { name: mod.name, rank: mod.max, slot } });
+						}}
 					>
-						{Array.from({ length: 31 }, (_, i) => (
-							<option key={i} value={i}>
-								+{i}
+						<option value="">Без мода ауры (ручной бонус)</option>
+						{auras.map((x) => (
+							<option key={x.name} value={x.name}>
+								{x.ru} ({x.polarity || 'нет'})
 							</option>
 						))}
 					</select>
-				</label>
+					{kit.auraMod && auraModDef && (
+						<div className="slotTools">
+							<select
+								value={kit.auraMod.rank}
+								aria-label="Ранг ауры"
+								onChange={(e) =>
+									update({ auraMod: { ...kit.auraMod!, rank: +e.target.value } })
+								}
+							>
+								{Array.from({ length: auraModDef.max + 1 }, (_, n) => (
+									<option key={n} value={n}>
+										R{n}
+									</option>
+								))}
+							</select>
+							<select
+								value={kit.auraMod.slot}
+								aria-label="Полярность ауры"
+								onChange={(e) =>
+									update({
+										auraMod: { ...kit.auraMod!, slot: e.target.value as Part['slot'] },
+									})
+								}
+							>
+								<option value="none">Без знака</option>
+								<option value="match">Совпадает</option>
+								<option value="other">Другая</option>
+							</select>
+							<b title="Прибавка вместимости">+{auraBonus(auraModDef, kit.auraMod)}</b>
+						</div>
+					)}
+				</div>
+				<div className="modSlot">
+					<div className="between">
+						<b>Эксилус {exilusModDef ? '· ' + exilusModDef.ru : ''}</b>
+						{kit.exilus && (
+							<button
+								className="iconBtn"
+								aria-label="Убрать Эксилус"
+								onClick={() => update({ exilus: undefined })}
+							>
+								<Trash2 size={15} />
+							</button>
+						)}
+					</div>
+					<select
+						aria-label="Мод Эксилуса"
+						value={kit.exilus?.name ?? ''}
+						onChange={(e) => {
+							const mod = exilusPool.find((x) => x.name === e.target.value);
+							update({
+								exilus: mod ? { name: mod.name, rank: mod.max, slot: 'none' } : undefined,
+							});
+						}}
+					>
+						<option value="">Без Эксилус-мода</option>
+						{exilusPool.map((x) => (
+							<option key={x.name} value={x.name}>
+								{x.ru} ({x.polarity || 'нет'})
+							</option>
+						))}
+					</select>
+					{kit.exilus && exilusModDef && (
+						<div className="slotTools">
+							<select
+								value={kit.exilus.rank}
+								aria-label="Ранг Эксилуса"
+								onChange={(e) =>
+									update({ exilus: { ...kit.exilus!, rank: +e.target.value } })
+								}
+							>
+								{Array.from({ length: exilusModDef.max + 1 }, (_, n) => (
+									<option key={n} value={n}>
+										R{n}
+									</option>
+								))}
+							</select>
+							<select
+								value={kit.exilus.slot}
+								aria-label="Полярность Эксилуса"
+								onChange={(e) =>
+									update({
+										exilus: { ...kit.exilus!, slot: e.target.value as Part['slot'] },
+									})
+								}
+							>
+								<option value="none">Без знака</option>
+								<option value="match">Совпадает</option>
+								<option value="other">Другая</option>
+							</select>
+							<b title="Расход вместимости">{cost(exilusModDef, kit.exilus)}</b>
+						</div>
+					)}
+				</div>
 			</div>
 			<div className="between">
 				<b>Вместимость · ранг 30</b>
@@ -121,6 +302,21 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 				value={Math.min(drain, cap)}
 				max={cap}
 			/>
+			<div className="offerHint">
+				<b>
+					Итоговые характеристики · ранг 30
+					{stats.umbraCount >= 2 ? ` · Набор Умбра (${stats.umbraCount}/3)` : ''}
+				</b>
+				<p>
+					Здоровье {num(stats.health, 0)} · Щиты {num(stats.shield, 0)} · Броня {num(stats.armor, 0)} ·
+					Энергия {num(stats.energy, 0)} · Бег {stats.sprint} · EHP ≈ {num(stats.ehp, 0)}
+				</p>
+				<p>
+					Сила {stats.strength}% · Длительность {stats.duration}% · Энергоэфф. {stats.efficiency}%
+					{stats.efficiencyRaw > 175 ? ` (без лимита ${stats.efficiencyRaw}%)` : ''} · Радиус{' '}
+					{stats.range}%
+				</p>
+			</div>
 			{drain > cap && (
 				<div className="warning">
 					Не хватает {drain - cap} ед.{' '}
@@ -129,7 +325,7 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 						onClick={() => {
 							const reduced = fitRanks(kit);
 							if (!reduced) {
-								tell('Даже на нулевом ранге места мало. Проверь реактор, полярности и бонус ауры.');
+								tell('Даже на нулевом ранге места мало. Проверь реактор, полярности и ауру.');
 								return;
 							}
 							const changed = reduced.parts.flatMap((p, i) =>
@@ -149,7 +345,9 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 			)}
 			<div className="chips">
 				<button onClick={() => update(fitSlots(kit, frame))}>Родные полярности</button>
-				{guide && <button onClick={() => setMods(guide.mods)}>Из гайда</button>}
+				{guide && (
+					<button onClick={() => setMods(guide.mods, guide.aura, guide.exilus)}>Из гайда</button>
+				)}
 				<button
 					onClick={() => {
 						const saved = read(frame);
@@ -185,7 +383,8 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 							</button>
 						</div>
 						<small>
-							{p.name} · {mod.polarity}
+							{p.name} · {mod.polarity || 'без знака'}
+							{mod.kind === 'exilus' ? ' · Эксилус' : ''}
 						</small>
 						<div className="slotTools">
 							<select
@@ -239,7 +438,7 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 								<span className="vertical">
 									<b>{x.ru}</b>
 									<small>
-										{x.name} · {x.frame || 'Общий'}
+										{x.name} · {x.frame || (x.kind === 'exilus' ? 'Эксилус' : 'Общий')}
 									</small>
 								</span>
 								<span>R{x.max}</span>
@@ -265,12 +464,14 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 				</div>
 			)}
 			<details>
-				<summary>Как считается вместимость</summary>
+				<summary>Как считаются вместимость и характеристики</summary>
 				<p className="help">
-					Укажи итоговую прибавку ауры. Для совпадающей полярности расход делим на два и округляем вверх,
-					для другой добавляем 25% с округлением. Кнопка родных полярностей подбирает ячейки фрейма.
-					Вручную можно смоделировать поляризацию. Это расчёт восьми слотов без Эксилуса. Особые
-					ограничения отдельных модов проверь в игре.
+					Аура даёт двойную прибавку при совпадении полярности и 80% с округлением вниз при несовпадении.
+					Эксилус и 8 основных ячеек расходуют вместимость (половина с округлением вверх при совпадении,
+					+25% с округлением при несовпадении). Несовместимые варианты одной семьи (например,
+					Усиление / Умбра / Архонт / Точное) и дубликаты между Эксилусом и основой блокируются.
+					Характеристики считаются от базы 30-го ранга с учётом набора Умбра и лимита энергоэффективности
+					175%.
 				</p>
 				<Outside url="https://www.warframe.com/en/news/mods-guide">Правила Digital Extremes</Outside>
 			</details>

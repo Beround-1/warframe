@@ -122,7 +122,7 @@ export function Baro({ m }: { m: Model }) {
 			.map((o) => {
 				const slug = m.lookup(o.name);
 				const item = slug ? m.catalog?.items[slug] : undefined;
-				const stat = slug && !m.prices[slug]?.stale ? m.prices[slug] : undefined;
+				const stat = slug && m.prices[slug]?.usable && !m.prices[slug]?.stale ? m.prices[slug] : undefined;
 				const study = slug
 					? impact(m.feed.market.closed[slug]?.data.daily ?? [], visit.start)
 					: undefined;
