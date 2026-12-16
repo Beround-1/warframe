@@ -17,6 +17,8 @@ export async function mountPilot(panel: HTMLElement) {
 	const stage = panel.querySelector<HTMLElement>('[data-stage]')!;
 	const poster = stage.querySelector('img')!;
 	const play = panel.querySelector<HTMLButtonElement>('[data-play]')!;
+	const spin = panel.querySelector<HTMLButtonElement>('[data-spin]')!;
+	const portrait = panel.querySelector<HTMLButtonElement>('[data-portrait]')!;
 	const home = panel.querySelector<HTMLButtonElement>('[data-home]')!;
 	const start = panel.querySelector<HTMLButtonElement>('[data-start]')!;
 	const status = panel.querySelector<HTMLElement>('[data-status]')!;
@@ -62,25 +64,32 @@ export async function mountPilot(panel: HTMLElement) {
 		disposed = false;
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 	const noMotion = () => reduced.matches || document.documentElement.dataset.wfMotion === 'off';
-	let paused = noMotion();
+	let paused = noMotion(),
+		rotating = false,
+		closeup = false;
 	function render() {
 		if (!disposed) renderer.render(scene, camera);
 	}
 	function frame(time: number) {
 		handle = 0;
 		if (paused || !visible || document.hidden || disposed) return;
-		mixer.update(last ? Math.min(0.06, (time - last) / 1000) : 0);
+		const dt = last ? Math.min(0.06, (time - last) / 1000) : 0;
+		mixer.update(dt);
+		if (rotating) gltf.scene.rotation.y = (gltf.scene.rotation.y + (dt * Math.PI) / 13) % (2 * Math.PI);
 		last = time;
 		render();
 		handle = requestAnimationFrame(frame);
 	}
 	function sync() {
 		play.textContent = paused ? 'Включить движение' : 'Пауза';
+		spin.setAttribute('aria-pressed', String(rotating));
+		portrait.setAttribute('aria-pressed', String(closeup));
 		last = 0;
 		if (!handle && !paused && !disposed) handle = requestAnimationFrame(frame);
 	}
 	function preferences() {
 		paused = noMotion();
+		if (paused) rotating = false;
 		sync();
 	}
 	const intersection = new IntersectionObserver(([entry]) => {
@@ -107,14 +116,13 @@ export async function mountPilot(panel: HTMLElement) {
 	);
 	canvas.addEventListener('keydown', (e) => {
 		if (e.key === ' ') play.click();
-		else if (e.key === 'Home') controls.reset();
+		else if (e.key === 'Home') home.click();
 		else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
 			gltf.scene.rotation.y += e.key === 'ArrowLeft' ? -0.16 : 0.16;
 		else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
 			camera.position.y += e.key === 'ArrowUp' ? 0.16 : -0.16;
 			controls.update();
 		} else return;
-		if (e.key === 'Home') gltf.scene.rotation.y = 0;
 		e.preventDefault();
 		render();
 	});
@@ -122,14 +130,30 @@ export async function mountPilot(panel: HTMLElement) {
 		paused = !paused;
 		sync();
 	};
+	spin.onclick = () => {
+		rotating = !rotating;
+		if (rotating) paused = false;
+		sync();
+	};
+	portrait.onclick = () => {
+		closeup = !closeup;
+		const offset = camera.position.clone().sub(controls.target).normalize();
+		controls.target.set(0, closeup ? 1.41 : 0.87, 0);
+		camera.position.copy(controls.target).addScaledVector(offset, closeup ? 2.05 : 4.49);
+		controls.update();
+		sync();
+		render();
+	};
 	home.onclick = () => {
+		rotating = closeup = false;
 		gltf.scene.rotation.y = 0;
 		controls.reset();
+		sync();
 		render();
 	};
 	status.textContent = 'Потяни для поворота · стрелки · пробел для паузы';
 	poster.hidden = start.hidden = true;
-	home.hidden = play.hidden = false;
+	portrait.hidden = spin.hidden = home.hidden = play.hidden = false;
 	stage.appendChild(canvas);
 	canvas.focus({ preventScroll: true });
 	document.addEventListener('visibilitychange', sync);
@@ -159,7 +183,7 @@ export async function mountPilot(panel: HTMLElement) {
 	canvas.addEventListener('webglcontextlost', () => {
 		dispose();
 		poster.hidden = start.hidden = start.disabled = false;
-		home.hidden = play.hidden = true;
+		portrait.hidden = spin.hidden = home.hidden = play.hidden = true;
 		status.textContent = 'Графический контекст потерян. Можно повторить загрузку.';
 	});
 	window.addEventListener(

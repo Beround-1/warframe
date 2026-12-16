@@ -66,6 +66,7 @@ export type Riven = {
 export type Prime = { avg: number; today: number; previous: number };
 export type Market = { closed: Record<string, Entry<Series>>; books: Record<string, Quote[]> };
 export type Feed = {
+	direct?: Pick<World, 'stamp' | 'fissures'>;
 	catalog?: Entry<Catalog>;
 	visits?: Entry<Visit[]>;
 	world?: Entry<World>;
@@ -73,6 +74,7 @@ export type Feed = {
 	rivens?: Entry<Riven[]>;
 	primes?: Entry<Record<string, Prime>>;
 	preview?: boolean;
+	boardApi?: boolean;
 	marketRetryAt?: number;
 	issues: string[];
 	market: Market;

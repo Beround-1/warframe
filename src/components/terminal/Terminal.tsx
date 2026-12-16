@@ -17,6 +17,7 @@ import {
 	Shield,
 	BookOpen,
 	RotateCw,
+	BriefcaseBusiness,
 } from 'lucide-react';
 import { withBase } from '../../utils/url';
 import { Head, Emblem, Plat, Outside, RowLink } from './Atoms';
@@ -26,6 +27,7 @@ import { Market, MarketPreview } from './Market';
 import { Baro, VisitTime } from './Baro';
 import { Signals } from './Signals';
 const Builds = lazy(() => import('./Builds').then((x) => ({ default: x.Builds })));
+const Desk = lazy(() => import('./Desk').then((x) => ({ default: x.Desk })));
 
 function Header({ m }: { m: Model }) {
 	const [open, set] = useState(false);
@@ -35,6 +37,7 @@ function Header({ m }: { m: Model }) {
 		['#market', names.market, ChartNoAxesCombined],
 		['#baro', names.baro, Store],
 		['#builds', names.builds, Newspaper],
+		['#desk', names.desk, BriefcaseBusiness],
 		[withBase('/arsenal/'), 'Арсенал', Shield],
 		[withBase('/wiki/'), 'Кодекс', BookOpen],
 	] as const;
@@ -101,7 +104,7 @@ function Header({ m }: { m: Model }) {
 	);
 }
 function Hero({ m, art }: { m: Model; art: string }) {
-	const best = m.routes.find((r) => r.ready);
+	const best = m.routes.find((r) => r.ready && (m.person.mode === 'all' || r.f.mode === m.person.mode));
 	const day = m.now
 		? new Date(m.now).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
 		: 'Система Источника';
@@ -124,7 +127,11 @@ function Hero({ m, art }: { m: Model; art: string }) {
 					</div>
 				) : (
 					<div className="lead">
-						{m.loading ? 'Синхронизация с Системой…' : 'Выбери миссию и проверь награды реликвий'}
+						{m.loading
+							? 'Синхронизация с Системой…'
+							: m.person.onlyMine
+								? 'Проверь запас реликвий и доступные разломы'
+								: 'Выбери миссию и проверь награды реликвий'}
 					</div>
 				)}
 				<div className="heroActions">
@@ -138,7 +145,7 @@ function Hero({ m, art }: { m: Model; art: string }) {
 								/ч
 							</strong>
 							<span>
-								{m.reference ? 'WFInfo · ' : ''}
+								{m.daily ? 'Заявки · ' : m.reference ? 'WFInfo · ' : ''}
 								{m.options.acquire ? 'С добычей' : 'Из запаса'} · {best.duration + m.options.acquire} мин
 							</span>
 						</div>
@@ -201,7 +208,7 @@ function News({ m }: { m: Model }) {
 	);
 }
 function Status({ m }: { m: Model }) {
-	const [expanded, set] = useState(false);
+	const [expanded, set] = useState<boolean>();
 	const { feed, stale } = m;
 	const { fresh, total } = m.coverage;
 	const fallback =
@@ -209,8 +216,11 @@ function Status({ m }: { m: Model }) {
 			(s) =>
 				!m.prices[s] && m.now - (m.books[s]?.at(-1)?.t ?? 0) < 6 * 3600000 && !m.feed.market.closed[s]
 		).length ?? 0;
-	const showDetails = Boolean(expanded || m.error || stale || feed.issues.includes('world'));
-	const ok = !!m.world && !m.error && !stale && !feed.issues.includes('world');
+	const showDetails =
+		expanded ??
+		Boolean(m.error || (m.tab === 'today' && (stale || (!m.direct && feed.issues.includes('world')))));
+	const ok =
+		!!(m.direct || m.world) && !m.error && !stale && (!!m.direct || !feed.issues.includes('world'));
 	const label = m.loading
 		? 'Загрузка'
 		: m.error
@@ -218,16 +228,18 @@ function Status({ m }: { m: Model }) {
 			: stale
 				? 'Сводка устарела'
 				: ok
-					? 'Система в сети'
+					? m.direct
+						? 'Разломы · Digital Extremes'
+						: 'Система в сети'
 					: 'Нет сводки';
 	return (
 		<div className="system">
 			<div className="between">
-				<button onClick={() => set(!expanded)} aria-expanded={showDetails}>
+				<button onClick={() => set(!showDetails)} aria-expanded={showDetails}>
 					<span className={ok ? 'dot' : 'dot offline'} />
 					{label}
 					{(feed.issues.length > 0 || m.archiveStale) && ok ? ' · часть данных недоступна' : ''}
-					{m.world && <span> · {clock(m.world.stamp)}</span>}
+					{(m.direct || m.world) && <span> · {clock((m.direct ?? m.world)!.stamp)}</span>}
 				</button>
 				<span>{feed.preview ? 'Превью · ' : ''}PC + Crossplay</span>
 			</div>
@@ -253,6 +265,17 @@ function Status({ m }: { m: Model }) {
 						{feed.catalog ? date(feed.catalog.at, true) : 'нет данных'} · Баро ·{' '}
 						{feed.visits ? date(feed.visits.at, true) : 'нет данных'}
 					</p>
+					{m.direct && (
+						<p>
+							Разломы · Digital Extremes · {date(m.direct.stamp, true)}. Новости и торговец остаются из
+							последней сводки World State.
+						</p>
+					)}
+					{m.board && (
+						<p>
+							Дневные заявки · {date(m.board.dates.at(-1)!, true)} · {m.board.dates.length} дн.
+						</p>
+					)}
 					{feed.preview && <p>Закрытое превью. Сводки обновляются, пока сайт открыт.</p>}
 					{feed.marketRetryAt && feed.marketRetryAt > m.now && (
 						<p className="warning">
@@ -291,9 +314,26 @@ export default function Terminal({ art }: { art: string }) {
 			<Header m={m} />
 			<main id="content" className={'shell ' + (m.id ? 'hasSelection' : '')}>
 				<Status m={m} />
+				{m.problem && <p className="warning">{m.problem}</p>}
 				{m.tab === 'today' ? (
 					<>
 						<Hero m={m} art={art} />
+						<a className="goalStrip" href="#desk">
+							<BriefcaseBusiness size={18} />
+							<b>Мой план</b>
+							<span>
+								{m.person.budget} мин · {m.person.onlyMine ? 'Мои реликвии' : 'Все доступные'}
+							</span>
+							{m.plan[0] && (
+								<strong>
+									{m.plan[0].r.id} × {m.plan[0].runs} · ≈ {num(m.plan[0].expected)} <Plat />
+								</strong>
+							)}
+							{m.targets.some((t) => t.met) && (
+								<b className="reached">По цели · {m.targets.filter((t) => t.met).length}</b>
+							)}
+							<ArrowRight size={17} />
+						</a>
 						<div className="columns today">
 							<Fissures m={m} compact />
 							<MarketPreview m={m} />
@@ -321,6 +361,10 @@ export default function Terminal({ art }: { art: string }) {
 					<Farm m={m} />
 				) : m.tab === 'market' ? (
 					<Market m={m} />
+				) : m.tab === 'desk' ? (
+					<Suspense fallback={<p className="empty">Загружаем план…</p>}>
+						<Desk m={m} />
+					</Suspense>
 				) : m.tab === 'builds' ? (
 					<Suspense fallback={<p className="empty">Загружаем сборки…</p>}>
 						<Builds m={m} />

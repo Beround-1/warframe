@@ -1,9 +1,95 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Store, CalendarDays, ChevronRight, Search, Hourglass } from 'lucide-react';
 import { DAY, impact } from '../../utils/tenno';
 import { date, num, itemUrl, type Model } from './model';
 import { Change, Head, Plat, Period, Outside } from './Atoms';
-import { quoteDiscount } from '../../utils/analysis';
+import { quoteDiscount, basket } from '../../utils/analysis';
+import { boardRow, recentBoard } from '../../utils/daily';
+import type { Visit } from '../../utils/tenno';
+
+function ModBasket({ m, visit, limit }: { m: Model; visit: Visit; limit: number }) {
+	const [mode, set] = useState<'market' | 'bid'>();
+	const { catalog, board, prices } = m;
+	const current = recentBoard(board, m.now);
+	const mods = useMemo(
+		() =>
+			visit.offers.flatMap((o) => {
+				const slug = m.lookup(o.name);
+				const item = slug ? catalog?.items[slug] : undefined;
+				if (!slug || !item || item.group !== 'mod' || item.rank !== 0) return [];
+				const stat = prices[slug];
+				const pair = current ? boardRow(board, item)?.at(-1) : undefined;
+				return [
+					{
+						slug,
+						ducats: o.ducats,
+						credits: o.credits,
+						market: stat?.usable && !stat.stale ? stat.price : 0,
+						bid: pair && (pair[3] ?? 1) === 1 && (!pair[0] || pair[0] >= pair[1]) ? pair[1] : 0,
+					},
+				];
+			}),
+		[catalog, visit, board, prices, current]
+	);
+	const source = mode ?? (mods.some((x) => x.market) ? 'market' : 'bid');
+	const selection = useMemo(
+		() =>
+			basket(
+				mods.map((x) => ({ ...x, price: x[source] })),
+				limit
+			),
+		[mods, limit, source]
+	);
+	if (!mods.length) return null;
+	return (
+		<div className="offerHint basket">
+			<div className="between">
+				<b>Подбор модов · {num(limit, 0)} дук.</b>
+				<div className="segments">
+					<button aria-pressed={source === 'market'} onClick={() => set('market')}>
+						Рынок
+					</button>
+					<button aria-pressed={source === 'bid'} onClick={() => set('bid')}>
+						Спрос
+					</button>
+				</div>
+			</div>
+			{selection.mods.length ? (
+				<>
+					{selection.mods.map((x) => (
+						<a className="between" href={itemUrl(x.slug)} key={x.slug}>
+							<span>{catalog!.items[x.slug].ru}</span>
+							<b>
+								{num(x.price)} <Plat />
+							</b>
+						</a>
+					))}
+					<div className="between">
+						<small>
+							{num(selection.ducats)} дук. · {num(selection.credits)} кр.
+						</small>
+						<b>
+							≈ {num(selection.value)} <Plat />
+						</b>
+					</div>
+				</>
+			) : (
+				<p>Нет подходящих модов с ценой. Измени бюджет или источник.</p>
+			)}
+			<p>
+				{visit.start <= m.now && m.now < visit.end ? 'В продаже' : 'Архивный ассортимент'} ·{' '}
+				{date(visit.start).replace(/\.$/, '')}. Максимальная суммарная оценка по одному экземпляру
+				каждого мода R0 в пределах бюджета.{' '}
+				{source === 'market'
+					? 'Свежие закрытые ордера за выбранный период.'
+					: 'Дневные заявки покупателей за одну штуку' +
+						(board ? ' · ' + date(board.dates.at(-1)!, true) : '') +
+						'.'}{' '}
+				Цены меняются, обмен не гарантирован.
+			</p>
+		</div>
+	);
+}
 
 export function VisitTime({ m }: { m: Model }) {
 	const b = m.world?.trader;
@@ -144,7 +230,7 @@ export function Baro({ m }: { m: Model }) {
 								type="number"
 								value={budget}
 								min={0}
-								placeholder="Без ограничений"
+								placeholder="Укажи для подбора"
 								onChange={(e) => setBudget(e.target.value)}
 							/>
 						</label>
@@ -159,6 +245,18 @@ export function Baro({ m }: { m: Model }) {
 							</select>
 						</label>
 					</div>
+					{visit && (
+						<div className="chips">
+							{['500', '1000', '1500', ''].map((v) => (
+								<button key={v} aria-pressed={budget === v} onClick={() => setBudget(v)}>
+									{v ? v + ' дук.' : 'Без лимита'}
+								</button>
+							))}
+						</div>
+					)}
+					{visit && Number.isSafeInteger(Number(budget)) && Number(budget) > 0 && (
+						<ModBasket m={m} visit={visit} limit={+budget} />
+					)}
 					<div className="filters">
 						<label className="search">
 							<Search size={18} />

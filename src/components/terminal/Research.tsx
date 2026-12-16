@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChartSpline, BookOpen, ArrowUpRight, Search } from 'lucide-react';
-import { outlook, quoteDiscount } from '../../utils/analysis';
+import { outlook, offerOutlook, quoteDiscount } from '../../utils/analysis';
+import { boardRow } from '../../utils/daily';
 import { DAY, HOUR, delta } from '../../utils/tenno';
 import { Head, Plat, Outside, Change } from './Atoms';
 import { type Model, date, itemUrl, num } from './model';
@@ -86,13 +87,18 @@ export function MarketNav({ id }: { id?: string }) {
 		<nav className="subnav" aria-label="Разделы рынка">
 			{[
 				['', 'Каталог'],
-				['prime', 'Прайм-комплекты'],
+				['daily', 'Заявки'],
+				['outlook', 'Прогнозы'],
+				['sets', 'Комплекты'],
+				['prime', 'Прайм'],
 				['rivens', 'Моды Разлома'],
 			].map(([key, title]) => (
 				<a
 					key={title}
 					aria-current={
-						(!key ? !['rivens', 'prime'].includes(id ?? '') : key === id) ? 'page' : undefined
+						(!key ? !['rivens', 'prime', 'daily', 'sets', 'outlook'].includes(id ?? '') : key === id)
+							? 'page'
+							: undefined
 					}
 					href={key ? '#market/' + key : '#market'}
 				>
@@ -236,6 +242,199 @@ export function Reports({ m }: { m: Model }) {
 						{riven ? 'Методика Digital Extremes' : 'Источник WFInfo'}
 					</Outside>
 				</div>
+			</section>
+		</>
+	);
+}
+
+const scenarioGroups = ['Все', 'Баро', 'Моды', 'Наборы', 'Избранное'];
+export function Scenarios({ m }: { m: Model }) {
+	const [sort, order] = useState(0),
+		[query, search] = useState(''),
+		[filter, change] = useState(0),
+		[size, expand] = useState(40);
+	const [source, choose] = useState<'closed' | 'offers'>();
+	const { catalog, board, feed, visits } = m;
+	const minute = Math.floor(m.now / 60000) * 60000;
+	const sales = useMemo(
+		() =>
+			Object.entries(feed.market.closed).flatMap(([slug, entry]) => {
+				const item = catalog?.items[slug];
+				if (!item || minute - entry.at > 4 * HOUR) return [];
+				const range = outlook(entry.data, minute);
+				return range ? [{ slug, item, range }] : [];
+			}),
+		[feed.market.closed, catalog, minute]
+	);
+	const offers = (source ?? (sales.length ? 'closed' : 'offers')) === 'offers';
+	const rows = useMemo(
+		() =>
+			!offers || !board || !catalog
+				? []
+				: Object.entries(catalog.items).flatMap(([slug, item]) => {
+						const points = boardRow(board, item);
+						if (!points) return [];
+						const range = offerOutlook(board, points, minute);
+						return range ? [{ slug, item, range }] : [];
+					}),
+		[offers, board, catalog, minute]
+	);
+	const baro = useMemo(
+		() => new Set(visits.flatMap((v) => v.offers.map((x) => m.lookup(x.name)))),
+		[visits, catalog]
+	);
+	const data = offers ? rows : sales;
+	const shown = useMemo(() => {
+		const q = query.toLowerCase().trim();
+		return data
+			.filter(({ item, slug, range: r }) => {
+				if ((sort === 0 && r.mid >= r.price) || (sort === 1 && r.mid <= r.price)) return false;
+				if (
+					(filter === 1 && !baro.has(slug)) ||
+					(filter === 2 && item.group !== 'mod') ||
+					(filter === 3 && item.group !== 'set') ||
+					(filter === 4 && !m.favorites.includes(slug))
+				)
+					return false;
+				return (item.ru + ' ' + item.name).toLowerCase().includes(q);
+			})
+			.sort(({ range: a }, { range: b }) =>
+				sort === 2 ? b.price - a.price : (a.mid / a.price - b.mid / b.price) * (sort === 0 ? 1 : -1)
+			);
+	}, [query, filter, sort, baro, m.favorites, data]);
+	const target = data[0]?.range.end;
+	return (
+		<>
+			<div className="pageTitle">
+				<div>
+					<small>ОЦЕНКИ · PC + CROSSPLAY</small>
+					<h1>Прогнозы цен</h1>
+				</div>
+				<div className="segments">
+					<button aria-pressed={!offers} onClick={() => choose('closed')}>
+						Закрытые ордера
+					</button>
+					<button aria-pressed={offers} onClick={() => choose('offers')}>
+						Заявки
+					</button>
+				</div>
+			</div>
+			<MarketNav id="outlook" />
+			<section className="panel">
+				<Head
+					icon={<ChartSpline />}
+					label={offers ? 'Минимум продавцов' : 'Средняя цена за сутки'}
+					count={shown.length}
+				/>
+				<p className="help">
+					{offers
+						? 'Оценка следующего дневного снимка Yumeo по цене за одну штуку.'
+						: 'Оценка средней цены закрытых ордеров Warframe.market за текущий день.'}{' '}
+					{target &&
+						'Дата оценки · ' +
+							new Date(target).toLocaleDateString('ru-RU', {
+								timeZone: 'UTC',
+								day: 'numeric',
+								month: 'long',
+							}) +
+							' UTC.'}{' '}
+					Новые патчи и содержание будущих визитов Баро неизвестны.
+				</p>
+				<div className="reportTools">
+					<label className="search">
+						<Search size={17} />
+						<input
+							type="search"
+							aria-label="Поиск в прогнозах"
+							value={query}
+							onChange={(e) => search(e.target.value)}
+							placeholder="Название предмета"
+						/>
+					</label>
+					<select
+						className="directorySelect"
+						aria-label="Категория прогноза"
+						value={filter}
+						onChange={(e) => change(+e.target.value)}
+					>
+						{scenarioGroups.map((s, i) => (
+							<option key={s} value={i}>
+								{s}
+							</option>
+						))}
+					</select>
+					<div className="chips">
+						{['Снижение', 'Рост', 'Все цены'].map((s, i) => (
+							<button key={s} onClick={() => order(i)} aria-pressed={i === sort}>
+								{s}
+							</button>
+						))}
+					</div>
+				</div>
+				<details>
+					<summary>Как читать прогноз</summary>
+					<p className="help">
+						К последней цене применяем изменения между соседними днями. Берём медиану и диапазон от 10-го
+						до 90-го процентиля. Нужно от 21 до 30 пар.{' '}
+						{offers
+							? 'Пропускаем оптовые лоты и заявки с ценой покупки выше продажи. Используем данные за месяц.'
+							: 'Берём полные дни за 60 суток с объёмом от трёх единиц. Источник должен быть обновлён в последние четыре часа.'}{' '}
+						Проверка показывает, сколько прошлых цен попало в диапазон, рассчитанный по более ранним
+						дням. Начинаем после 14 пар. Фильтр «Баро» отбирает предметы из доступной истории визитов.
+						Это не список будущих поставок.
+					</p>
+				</details>
+				{shown.length > 0 && (
+					<div className="reportRow scenarioRow labels">
+						<span>Предмет</span>
+						<span>Цена</span>
+						<span>Прогноз, пл.</span>
+						<span>Проверка</span>
+					</div>
+				)}
+				{shown.slice(0, size).map(({ slug, item, range: r }) => (
+					<a className="reportRow scenarioRow" key={slug} href={itemUrl(slug)}>
+						<span>
+							<b>
+								{item.ru}
+								{item.rank != null ? ' · R' + item.rank : ''}
+							</b>
+							<small>{item.name}</small>
+						</span>
+						<span>
+							{num(r.price)}
+							<small>
+								<Change n={delta(r.mid, r.price)} />
+							</small>
+						</span>
+						<span>
+							<b>{num(r.mid, 2)}</b>
+							<small>
+								{num(r.low)} – {num(r.high)}
+							</small>
+						</span>
+						<span>
+							{r.hits} / {r.tests}
+							<small>{r.n} пар</small>
+						</span>
+					</a>
+				))}
+				{!shown.length && (
+					<p className="empty">
+						{m.loading
+							? 'Обновляем источники…'
+							: data.length
+								? 'Ничего не найдено. Выбери «Все цены» или измени фильтр.'
+								: offers
+									? 'Мало сопоставимых заявок за месяц или ещё нет сегодняшнего снимка.'
+									: 'Нет свежего ряда закрытых ордеров. Проверь вкладку «Заявки».'}
+					</p>
+				)}
+				{shown.length > size && (
+					<button className="textLink" onClick={() => expand(size + 40)}>
+						Показать ещё · {shown.length - size}
+					</button>
+				)}
 			</section>
 		</>
 	);

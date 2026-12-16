@@ -20,7 +20,7 @@ const starting = (_req: unknown, res: import('node:http').ServerResponse) => {
 };
 local.on('request', starting);
 await new Promise<void>((done, fail) => local.once('error', fail).listen(port, '127.0.0.1', done));
-const { feed, revision, stop, detail } = await worker(resolve('.tenno'));
+const { feed, revision, stop, detail, board } = await worker(resolve('.tenno'));
 local.removeListener('request', starting);
 let last = -1,
 	cached: Buffer | undefined;
@@ -29,6 +29,21 @@ local.on('request', async (req, res) => {
 	if (path?.startsWith('/api/tenno')) {
 		res.setHeader('Content-Type', 'application/json; charset=utf-8');
 		res.setHeader('Cache-Control', 'no-cache');
+		if (path === '/api/tenno/board') {
+			const data = board();
+			const tag = 'W/"daily-' + (data.dates.at(-1) ?? 0) + '-' + data.dates.length + '"';
+			res.setHeader('ETag', tag);
+			if (req.headers['if-none-match'] === tag) {
+				res.writeHead(304).end();
+				return;
+			}
+			const body = JSON.stringify(data);
+			if (req.headers['accept-encoding']?.includes('gzip')) {
+				res.setHeader('Content-Encoding', 'gzip');
+				res.end(await zip(body));
+			} else res.end(body);
+			return;
+		}
 		if (path.startsWith('/api/tenno/items/')) {
 			try {
 				const data = await detail(path.slice('/api/tenno/items/'.length));
@@ -46,6 +61,10 @@ local.on('request', async (req, res) => {
 			res.end(
 				JSON.stringify({
 					world: feed.world?.at,
+					stateStamp: feed.world?.data.stamp,
+					directStamp: feed.direct?.stamp,
+					daily: board().dates.at(-1),
+					boardApi: true,
 					archive: feed.visits?.at,
 					catalog: feed.catalog?.at,
 					relics: feed.catalog?.data.relics.length,

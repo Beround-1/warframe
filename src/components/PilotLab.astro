@@ -28,6 +28,12 @@ const asset = '/models/' + pilot.toLowerCase();
 			<button data-play hidden>
 				Пауза
 			</button>
+			<button data-spin aria-pressed="false" hidden>
+				Обзор 360°
+			</button>
+			<button data-portrait aria-pressed="false" hidden>
+				Крупный план
+			</button>
 			<button data-home hidden>
 				Сбросить вид
 			</button>
@@ -73,6 +79,7 @@ const asset = '/models/' + pilot.toLowerCase();
 			<a href="https://www.warframe.com/en/patch-notes/pc/45-0-3">Исправления 45.0.3</a>
 		</details>
 		<div class="links">
+			<a href={withBase('/#builds/frames/' + frameId)}>Собрать свой вариант →</a>
 			<a href={withBase('/#farm')}>Активные разломы →</a>
 			{frameId === 'volt' && (
 				<a href={withBase('/#market/primed_continuity')}>Цена Primed Continuity →</a>
@@ -88,7 +95,7 @@ const asset = '/models/' + pilot.toLowerCase();
 		const status = panel.querySelector<HTMLElement>('[data-status]')!;
 		button.addEventListener('click', async () => {
 			button.disabled = true;
-			status.textContent = 'Загрузка Aster…';
+			status.textContent = 'Загрузка ' + panel.dataset.pilot + '…';
 			try {
 				const { mountPilot } = await import('../utils/pilot');
 				await mountPilot(panel);
@@ -172,14 +179,23 @@ const asset = '/models/' + pilot.toLowerCase();
 		border: 1px solid #ffffff44;
 		background: #ffffff12;
 		color: white;
-		padding: 11px 20px;
+		padding: 11px 14px;
 		border-radius: 7px;
 		cursor: pointer;
 	}
 	.controls button:hover,
+	.controls button[aria-pressed='true'],
 	.controls [data-start] {
 		background: #f1f4f8;
 		color: #101826;
+	}
+	.controls {
+		padding-inline: 12px;
+		gap: 8px;
+	}
+	.controls button:focus-visible {
+		outline: 2px solid #9ee0ff;
+		outline-offset: 2px;
 	}
 	.showcase p {
 		font-size: 12px;

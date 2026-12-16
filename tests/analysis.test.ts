@@ -165,3 +165,27 @@ test('all pilot variants have their own mesh, rig, idle clip and WebP fallback',
 	}
 	assert.equal(sizes.size, 3);
 });
+
+import { basket } from '../src/utils/analysis.ts';
+test('Baro basket maximizes total value, without greedy sorting, repeated mods or invalid prices', () => {
+	const item = (slug: string, price: number, ducats: number, credits = 1000) => ({
+		slug,
+		price,
+		ducats,
+		credits,
+	});
+	const offers = [
+		item('a', 16, 300),
+		item('b', 10, 200),
+		item('c', 10, 200),
+		item('a', 16, 300),
+		item('invalid', Infinity, 10),
+	];
+	assert.deepEqual(
+		basket(offers, 400).mods.map((m) => m.slug),
+		['b', 'c']
+	);
+	assert.equal(basket(offers, 700).value, 36);
+	assert.equal(basket(offers, 199).mods.length, 0);
+	assert.equal(basket([item('a', 10, 200), item('b', 10, 200, 500)], 200).credits, 500);
+});

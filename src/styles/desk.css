@@ -1,0 +1,687 @@
+.terminal .subnav {
+	flex-wrap: wrap;
+	row-gap: 0;
+}
+.terminal .boardRow {
+	display: grid;
+	grid-template-columns: minmax(0, 2.5fr) minmax(54px, 0.7fr) minmax(70px, 0.8fr) minmax(68px, 0.8fr);
+	align-items: center;
+	gap: 9px;
+	width: 100%;
+	text-align: right;
+	padding: 12px 8px;
+	border-top: 1px solid var(--line);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.boardRow .vertical b {
+	overflow-wrap: anywhere;
+}
+.boardRow > :first-child {
+	text-align: left;
+}
+.boardRow > :last-child {
+	justify-self: end;
+}
+.terminal .boardList {
+	max-height: 630px;
+}
+.terminal .boardList .boardRow[aria-pressed='true'],
+.terminal .boardList .boardRow:hover {
+	background: var(--soft);
+}
+.terminal .boardList .boardRow[aria-pressed='true'] {
+	box-shadow: inset 3px 0 var(--accent);
+}
+.terminal .boardRow.labels {
+	color: var(--muted);
+	font-size: 10px;
+	letter-spacing: 0.02em;
+	margin-top: 14px;
+}
+.terminal .boardList .textLink {
+	margin: 14px;
+}
+.terminal .dailyName {
+	font: 650 21px/1.25 var(--display);
+}
+.dailyChart {
+	scroll-margin-top: 20px;
+}
+.quoteKeys {
+	display: flex;
+	align-items: center;
+	gap: 6px 16px;
+	flex-wrap: wrap;
+	font-size: 13px;
+	margin-top: 16px;
+	font-variant-numeric: tabular-nums;
+}
+.quoteKeys time {
+	font: 550 12px var(--mono);
+	color: var(--muted);
+}
+.quoteKeys span:before {
+	content: '';
+	display: inline-block;
+	border-radius: 50%;
+	background: var(--accent);
+	width: 7px;
+	height: 7px;
+	margin-right: 5px;
+}
+.quoteKeys span:last-child:before {
+	background: var(--gain);
+}
+.plotHost {
+	position: relative;
+	margin: 15px 0;
+}
+.plotHost svg {
+	width: 100%;
+	display: block;
+	overflow: visible;
+	font: 12px var(--mono);
+	fill: var(--muted);
+}
+.terminal .plotHost input[type='range'] {
+	position: absolute;
+	inset: 0 10.4% 0 2%;
+	width: 87.6%;
+	opacity: 0;
+	cursor: crosshair;
+	height: 100%;
+	margin: 0;
+}
+.plotHost:focus-within {
+	outline: 2px solid var(--accent);
+	outline-offset: 5px;
+}
+.terminal .dailyChart .help {
+	margin-top: 14px;
+}
+.terminal .panel .search + .chips {
+	margin-top: 14px;
+}
+@media (max-width: 935px) {
+	.terminal .boardList {
+		max-height: 370px;
+	}
+}
+@media (max-width: 600px) {
+	.terminal .boardRow {
+		grid-template-columns: minmax(0, 1fr) 36px 54px 66px;
+		gap: 4px;
+		padding: 12px 5px;
+		font-size: 12px;
+	}
+	.terminal .boardRow.labels {
+		font-size: 9px;
+	}
+	.boardRow .change svg {
+		display: none;
+	}
+	.terminal .boardRow .change {
+		font-size: 11px;
+		padding: 2px 4px;
+	}
+	.quoteKeys {
+		font-size: 12px;
+		gap: 8px;
+	}
+	.plotHost svg {
+		font-size: 15px;
+	}
+	.terminal .dailyChart .heading h2 {
+		font-size: 18px;
+	}
+	.dailyChart .heading svg {
+		display: none;
+	}
+	.dailyChart .heading {
+		gap: 4px;
+	}
+	.terminal .heroActions .primary {
+		white-space: nowrap;
+		gap: 8px;
+	}
+}
+
+.terminal .goalStrip,
+.stockInline,
+.ledgerRow,
+.inventory,
+.inventory > a,
+.quantity,
+.netLine,
+.runTitle,
+.cashLegend,
+.planHero time {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.terminal .goalStrip {
+	background: var(--surface);
+	padding: 14px 22px;
+	box-shadow: 0 4px 16px #0b182109;
+	border-radius: var(--radius);
+	border: 1px solid var(--line);
+	margin-block: 14px 18px;
+	font-size: 14px;
+	transition: border-color 0.2s;
+}
+.terminal .goalStrip:hover {
+	border-color: var(--accent);
+}
+.goalStrip > svg:first-child,
+.terminal .goalStrip:hover b {
+	color: var(--accent);
+}
+.goalStrip span {
+	color: var(--muted);
+	margin-right: auto;
+}
+.goalStrip .reached,
+.good {
+	color: var(--gain);
+}
+.spent {
+	color: var(--loss);
+}
+.stockInline,
+.priceBasis {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	margin-block: 14px;
+	gap: 12px;
+	font-size: 13px;
+}
+.stockInline label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+}
+.stockInline input[type='checkbox'] {
+	height: 17px;
+	width: 17px;
+	margin: 0;
+}
+.priceBasis {
+	margin-bottom: 18px;
+}
+.terminal .stockInline .textLink,
+.terminal .goalStrip strong {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+.terminal .deskFields,
+.sessionFacts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin: 14px 0;
+}
+.terminal .deskFields .field {
+	margin: 0;
+}
+.terminal .field input:not([type='checkbox']),
+.terminal .quantity input {
+	min-width: 0;
+	width: 100%;
+	box-sizing: border-box;
+	border: 1px solid var(--line);
+	background: var(--soft);
+	border-radius: 8px;
+	color: var(--ink);
+	padding: 11px;
+}
+.terminal .field input:not([type='checkbox']) {
+	min-height: 42px;
+	font-size: 14px;
+}
+.terminal .configure .stockInline {
+	padding-top: 14px;
+	border-top: 1px solid var(--line);
+}
+.terminal .stockInline:last-child {
+	margin-bottom: 0;
+}
+.netLine {
+	margin: 4px 0 10px;
+}
+.netLine strong,
+.sessionTotal strong {
+	font: 700 38px/1.1 var(--display);
+	letter-spacing: -0.03em;
+	font-variant-numeric: tabular-nums;
+}
+.netLine strong .plat,
+.sessionTotal strong .plat {
+	width: 0.74em;
+	height: 0.74em;
+	vertical-align: -1px;
+}
+.netLine span,
+.localData p,
+.ledgerRow small,
+.inventory small {
+	color: var(--muted);
+}
+.goalProgress {
+	width: 100%;
+	height: 9px;
+	appearance: none;
+	border: 0;
+	border-radius: 12px;
+	background: var(--soft);
+	overflow: hidden;
+	display: block;
+	margin-block: 13px;
+}
+.goalProgress::-webkit-progress-bar {
+	background: var(--soft);
+}
+.goalProgress::-webkit-progress-value {
+	background: var(--accent);
+	border-radius: 12px;
+}
+.goalProgress::-moz-progress-bar {
+	background: var(--accent);
+}
+.terminal .planHero {
+	background:
+		radial-gradient(ellipse 90% 120% at 98% 0, #752444bd, transparent 70%),
+		repeating-linear-gradient(-58deg, transparent 0 37px, #ffffff08 38px 39px),
+		linear-gradient(130deg, #131e32, #0b1323 80%);
+	padding: 26px;
+	border-radius: var(--radius);
+	color: white;
+	overflow: hidden;
+}
+.planHero .kicker {
+	color: #ffd8e3;
+}
+.planHero time {
+	font: 500 12px var(--mono);
+	gap: 7px;
+}
+.planHero .runTitle {
+	gap: 14px;
+	margin: 25px 0 23px;
+}
+.terminal .planHero .relicIcon {
+	width: 62px;
+	height: 62px;
+	flex: none;
+	filter: drop-shadow(0 5px 8px #0008);
+}
+.planHero .runTitle h2 {
+	font-size: 30px;
+	letter-spacing: -0.02em;
+	margin-bottom: 6px;
+}
+.planHero .runTitle p {
+	color: #e1e6f3;
+}
+.sessionTotal {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.sessionTotal span {
+	color: #c3cddd;
+	font-size: 13px;
+}
+.sessionFacts {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	border-block: 1px solid #ffffff20;
+	padding: 16px 0;
+	color: white;
+	font-weight: 620;
+}
+.sessionFacts small {
+	display: block;
+	color: #bac7dc;
+	font-size: 12px;
+	font-weight: 430;
+	margin-bottom: 5px;
+}
+.terminal .odds {
+	margin-block: 18px;
+	color: #eef4fc;
+	font-size: 14px;
+}
+.terminal .planHero .primary,
+.terminal .deskForm .primary {
+	display: inline-flex;
+	gap: 12px;
+}
+.terminal .conditions {
+	margin-top: 17px;
+	color: #becade;
+	font-size: 12px;
+	line-height: 1.55;
+}
+.inventory,
+.ledgerRow {
+	padding: 14px 0;
+	gap: 13px;
+	border-top: 1px solid var(--line);
+	font-variant-numeric: tabular-nums;
+}
+.ledgerRow .vertical:first-child,
+.inventory > a {
+	flex: 1;
+	overflow-wrap: anywhere;
+	min-width: 0;
+	gap: 3px;
+}
+.ledgerRow .vertical:first-child a:hover,
+.inventory > a:hover,
+.ledgerRow > a:hover {
+	color: var(--accent);
+}
+.terminal .inventory > a {
+	gap: 10px;
+}
+.inventory > span {
+	margin-right: 12px;
+	text-align: right;
+}
+.terminal .quantity {
+	gap: 0;
+	border-radius: 10px;
+	border: 1px solid var(--line);
+}
+.terminal .quantity button {
+	width: 36px;
+	height: 38px;
+	font-size: 18px;
+}
+.terminal button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+.terminal .quantity input {
+	width: 60px;
+	text-align: center;
+	appearance: textfield;
+	padding: 6px 2px;
+	border-radius: 0;
+	border: 0;
+	font-variant-numeric: tabular-nums;
+}
+.quantity input::-webkit-inner-spin-button,
+.quantity input::-webkit-outer-spin-button {
+	appearance: none;
+	margin: 0;
+}
+.inventoryList {
+	margin-top: 18px;
+	max-height: 650px;
+	overflow: auto;
+}
+.terminal .localData {
+	padding: 18px 22px;
+	margin-top: 22px;
+	font-size: 13px;
+}
+.localData summary {
+	cursor: pointer;
+	font-weight: 550;
+}
+.deskForm {
+	margin-block: 20px 12px;
+}
+.terminal .deskForm .field {
+	margin-block: 15px;
+}
+.terminal .deskForm .deskFields .field {
+	margin: 0;
+}
+.terminal .lookup {
+	position: relative;
+}
+.terminal .suggestions {
+	position: absolute;
+	inset: auto 0 auto;
+	top: 100%;
+	max-height: 255px;
+	overflow: auto;
+	background: var(--surface);
+	box-shadow: 0 12px 38px #12203423;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	padding: 6px;
+	z-index: 5;
+}
+.terminal .suggestions button {
+	display: block;
+	text-align: left;
+	width: 100%;
+	padding: 11px;
+	border-radius: 7px;
+}
+.terminal .suggestions button:hover {
+	background: var(--soft);
+}
+.suggestions small {
+	color: var(--muted);
+	display: block;
+}
+.ledgerBars {
+	display: flex;
+	align-items: stretch;
+	gap: 1px;
+	background: linear-gradient(var(--line) 1px, transparent 1px) 0 0/100% 33.33%;
+	height: 140px;
+	border-bottom: 1px solid var(--line);
+	margin-block: 17px 9px;
+}
+.terminal .ledgerBars button {
+	flex: 1;
+	display: flex;
+	align-items: end;
+	justify-content: center;
+	gap: 1px;
+}
+.terminal .ledgerBars button:hover,
+.terminal .ledgerBars button[aria-pressed='true'] {
+	background: var(--soft);
+}
+.ledgerBars i {
+	width: 38%;
+	max-width: 23px;
+	background: var(--gain);
+	border-radius: 3px 3px 0 0;
+}
+.ledgerBars i + i {
+	background: var(--loss);
+}
+.cashLegend {
+	font-size: 13px;
+}
+.cashLegend span:before {
+	content: '';
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 3px;
+	margin-right: 7px;
+	background: var(--gain);
+}
+.cashLegend span + span:before {
+	background: var(--loss);
+}
+@media (min-width: 936px) {
+	.terminal .top nav {
+		gap: clamp(10px, 1.3vw, 25px);
+	}
+	.terminal .mast {
+		gap: 14px;
+	}
+}
+@media (max-width: 1240px) and (min-width: 936px) {
+	.terminal .top nav a svg {
+		display: none;
+	}
+	.terminal .top nav a {
+		font-size: 13px;
+	}
+}
+@media (max-width: 935px) {
+	.deskGrid .stack {
+		display: contents;
+	}
+	.deskGrid .planHero {
+		grid-row: 2;
+	}
+	.terminal .goalStrip {
+		padding: 13px 16px;
+	}
+	.terminal .deskFields {
+		gap: 10px;
+	}
+	.terminal .inventoryList {
+		max-height: none;
+	}
+}
+@media (max-width: 620px) {
+	.terminal .goalStrip {
+		display: grid;
+		grid-template-columns: 18px auto minmax(0, 1fr) 18px;
+		gap: 6px 9px;
+		font-size: 13px;
+	}
+	.goalStrip span {
+		grid-column: 2/5;
+		grid-row: 2;
+		font-size: 12px;
+	}
+	.goalStrip strong {
+		justify-self: end;
+		font-size: 12px;
+	}
+	.goalStrip > svg:last-child {
+		grid-row: 1;
+		grid-column: 4;
+	}
+	.goalStrip .reached {
+		grid-row: 3;
+		grid-column: 2/5;
+	}
+	.terminal .goalStrip {
+		padding: 12px;
+	}
+	.terminal .deskFields select,
+	.terminal .field input:not([type='checkbox']),
+	.terminal .quantity input {
+		font-size: 16px;
+	}
+	.terminal .deskFields select {
+		padding-inline: 8px;
+	}
+	.terminal .planHero {
+		padding: 20px;
+	}
+	.terminal .deskFields {
+		gap: 9px;
+	}
+	.planHero .runTitle h2 {
+		font-size: 25px;
+	}
+	.terminal .inventory {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 5px;
+	}
+	.inventory .quantity {
+		grid-column: 2;
+		grid-row: 1/3;
+	}
+	.inventory > span {
+		font-size: 12px;
+		text-align: left;
+		margin-left: 40px;
+	}
+	.terminal .quantity input {
+		width: 44px;
+	}
+	.terminal .quantity button {
+		width: 31px;
+	}
+	.ledgerRow {
+		gap: 6px;
+		font-size: 13px;
+	}
+	.sessionFacts small {
+		font-size: 11px;
+	}
+	.deskGrid .heading h2 {
+		font-size: 19px;
+	}
+	.terminal .localData {
+		padding: 14px;
+	}
+	.terminal .pageTitle .primary {
+		height: 40px;
+	}
+	.terminal .ledgerRow strong {
+		font-size: 12px;
+	}
+	.terminal .sessionTotal strong {
+		font-size: 31px;
+	}
+	.terminal .stockInline {
+		font-size: 13px;
+	}
+	.terminal .priceBasis .segments {
+		max-width: 100%;
+	}
+	.deskGrid .heading h2 svg {
+		display: none;
+	}
+	.terminal .priceBasis {
+		margin-bottom: 18px;
+	}
+	.terminal .deskForm .primary {
+		width: 100%;
+		justify-content: center;
+	}
+}
+
+.terminal .basket .between {
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.terminal .basket a.between {
+	padding-block: 11px;
+	border-bottom: 1px solid var(--line);
+	font-size: 14px;
+}
+.terminal .basket a span {
+	min-width: 0;
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+.terminal .basket a:hover span {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.terminal .basket a + div.between {
+	margin-block: 14px;
+}
+.terminal .basket .between b {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+.terminal .basket .between b .plat {
+	margin: 0;
+}

@@ -1,0 +1,421 @@
+.terminal .collection {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+	gap: 14px;
+	margin: 22px 0;
+}
+.collection a,
+.characterPanel,
+.setPortrait {
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	border-radius: var(--radius);
+	color: #eef5ff;
+	background:
+		radial-gradient(ellipse 120% 115% at 70% 10%, #445477, transparent 69%),
+		linear-gradient(125deg, #172235, #101624);
+}
+.terminal .collection a {
+	display: grid;
+	grid-template-rows: 154px 62px;
+	border: 1px solid #ffffff16;
+	color: white;
+	transition:
+		border-color 0.2s,
+		box-shadow 0.2s;
+}
+.collection a:before,
+.characterPanel:before,
+.setPortrait:before {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	inset: 0;
+	pointer-events: none;
+	background: repeating-radial-gradient(circle at 34% 33%, transparent 0 42px, #e2edff0a 43px 44px);
+}
+.terminal .collection a:hover {
+	border-color: var(--accent);
+	box-shadow: 0 7px 20px #0002;
+}
+.collection a span {
+	grid-row: 2;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	padding: 7px 16px 13px;
+	font: 650 17px/1.24 var(--display);
+}
+.collection small,
+.characterPanel small,
+.characterPanel dt,
+.setPortrait small {
+	font:
+		450 12px/1.5 'Inter Variable',
+		sans-serif;
+	color: #c2cde1;
+}
+.collection img,
+.characterPanel img,
+.setPortrait img {
+	display: block;
+	object-fit: contain;
+	width: 100%;
+	height: 100%;
+	filter: drop-shadow(0 9px 15px #0609164d);
+}
+.collection img {
+	padding: 9px 3px 0;
+}
+.collection i {
+	position: absolute;
+	right: 14px;
+	top: 14px;
+	width: 9px;
+	height: 12px;
+	border: 2px solid #ffdb8e;
+	transform: skew(-8deg);
+}
+.terminal .kitPage {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+}
+.characterPanel,
+.setPortrait {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+	align-items: center;
+	gap: 6px;
+	padding: 20px;
+}
+.characterPanel img {
+	height: 225px;
+}
+.characterPanel h2 {
+	font-size: clamp(23px, 2.6vw, 36px);
+	margin: 2px 0 16px;
+}
+.characterPanel dl {
+	margin: 0;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 9px;
+}
+.characterPanel dd {
+	margin: 0;
+	font: 650 22px var(--display);
+}
+.abilityLine,
+.modSlots {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	margin-bottom: 20px;
+}
+.abilityLine span {
+	display: flex;
+	gap: 9px;
+	align-items: center;
+	line-height: 1.3;
+}
+.abilityLine kbd {
+	color: var(--accent);
+	background: var(--soft);
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 4px 7px;
+	font: 520 13px var(--mono);
+}
+.terminal .frameLink {
+	display: flex;
+	gap: 10px;
+	color: var(--ink);
+	font-weight: 580;
+	margin: 14px 0;
+	align-items: center;
+}
+.terminal .frameLink:hover,
+.terminal .modSlot a:hover {
+	color: var(--accent);
+}
+.modSlot {
+	padding: 11px 14px;
+	background: var(--soft);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+.modSlot small,
+.modList small {
+	font-size: 12px;
+	color: var(--muted);
+}
+.terminal .modSlot .between {
+	gap: 6px;
+	align-items: start;
+	font-weight: 630;
+	line-height: 1.2;
+}
+.terminal .modSlot .iconBtn {
+	width: 24px;
+	height: 24px;
+	flex: none;
+}
+.terminal .slotTools {
+	display: flex;
+	gap: 5px;
+	align-items: center;
+	margin: 9px 0 4px;
+}
+.terminal .slotTools select {
+	width: auto;
+	flex: 1;
+	min-width: 0;
+	max-width: 100%;
+	height: 35px;
+	padding: 5px 17px 5px 7px;
+	font-size: 13px;
+	background-color: var(--surface);
+}
+.terminal .slotTools select:first-child {
+	flex: 0 0 60px;
+}
+.slotTools b {
+	min-width: 20px;
+	text-align: right;
+	font: 610 14px var(--mono);
+}
+.terminal .builder .chips {
+	margin: 16px 0;
+	gap: 5px;
+}
+.terminal .builder .chips button {
+	font-size: 13px;
+}
+.terminal .builder details {
+	margin-top: 20px;
+}
+.terminal .builder summary {
+	cursor: pointer;
+	font-weight: 570;
+}
+.terminal .modList {
+	max-height: 295px;
+	margin-block: 12px;
+}
+.terminal .modList button {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	width: 100%;
+	padding: 11px;
+	text-align: left;
+	border-bottom: 1px solid var(--line);
+}
+.terminal .modList .vertical {
+	flex: 1;
+}
+.terminal .modList button:hover {
+	background: var(--soft);
+}
+.terminal .goalProgress.full::-webkit-progress-value {
+	background: var(--loss);
+}
+.terminal .goalProgress.full::-moz-progress-bar {
+	background: var(--loss);
+}
+.setPortrait {
+	margin-bottom: 15px;
+}
+.setPortrait img {
+	height: 135px;
+}
+.setPortrait strong {
+	display: block;
+	font: 700 32px var(--display);
+	margin: 5px 0;
+}
+.terminal .setStudy .rowLink {
+	display: grid;
+	grid-template-columns: 1fr auto auto;
+}
+.terminal .setStudy {
+	scroll-margin-top: 12px;
+}
+.terminal .setStudy .help,
+.terminal .profile .help {
+	margin-block: 17px;
+}
+.terminal .field select,
+.terminal .slotTools select,
+.terminal .priceBasis select,
+.terminal .directorySelect,
+.terminal .filters select,
+.terminal .stockInline select {
+	appearance: none;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='9' viewBox='0 0 13 9'%3E%3Cpath d='M2 2l4.5 4.5L11 2' fill='none' stroke='%238595aa' stroke-width='1.7'/%3E%3C/svg%3E");
+	background-size: 12px auto;
+	background-repeat: no-repeat;
+	background-position: right 10px center;
+	padding-right: 28px;
+}
+.terminal .slotTools select {
+	background-position: right 5px center;
+	background-size: 10px;
+	padding-right: 16px;
+}
+.terminal .subnav a {
+	white-space: nowrap;
+}
+.terminal .priceBasis select {
+	max-width: 100%;
+}
+.terminal .dailyChart .heading h2,
+.terminal .deskGrid h2 {
+	min-width: 0;
+}
+.terminal .subnav {
+	justify-content: flex-start;
+}
+.terminal .heroActions .primary {
+	white-space: nowrap;
+}
+@media (max-width: 1100px) {
+	.terminal .kitPage {
+		grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+	}
+	.characterPanel {
+		padding: 15px;
+	}
+	.modSlot {
+		padding: 10px;
+	}
+	.abilityLine {
+		grid-template-columns: 1fr;
+	}
+}
+@media (max-width: 935px) {
+	.terminal .kitPage {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.abilityLine {
+		grid-template-columns: 1fr 1fr;
+	}
+	.terminal .characterPanel img {
+		height: 182px;
+	}
+	.terminal .frameLink {
+		font-size: 15px;
+	}
+}
+@media (max-width: 600px) {
+	.terminal .collection {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+	.terminal .collection a {
+		grid-template-rows: 135px 63px;
+	}
+	.terminal .collection a span {
+		font-size: 15px;
+		padding: 6px 11px 11px;
+	}
+	.terminal .collection a small {
+		font-size: 12px;
+	}
+	.characterPanel {
+		grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+		padding: 12px;
+	}
+	.characterPanel h2 {
+		font-size: 22px;
+		margin-bottom: 10px;
+	}
+	.characterPanel dd {
+		font-size: 19px;
+	}
+	.characterPanel dl {
+		gap: 6px;
+	}
+	.abilityLine {
+		grid-template-columns: 1fr;
+	}
+	.modSlots {
+		grid-template-columns: 1fr;
+	}
+	.terminal .slotTools select {
+		font-size: 16px;
+		height: 40px;
+	}
+	.terminal .slotTools select:first-child {
+		flex-basis: 74px;
+	}
+	.terminal .modSlot .iconBtn {
+		width: 32px;
+		height: 30px;
+	}
+	.terminal .subnav {
+		column-gap: 16px;
+		row-gap: 0;
+	}
+	.terminal .subnav a {
+		padding-block: 8px;
+	}
+	.terminal .setPortrait {
+		padding: 13px;
+	}
+	.terminal .setPortrait img {
+		height: 110px;
+	}
+	.terminal .boardRow.labels {
+		font-size: 10px;
+		text-transform: none;
+		letter-spacing: 0;
+	}
+	.terminal .deskGrid .segments button {
+		padding: 6px 9px;
+	}
+	.terminal .deskFields {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.terminal .goalStrip,
+	.terminal .collection a {
+		transition: none;
+	}
+}
+
+.terminal .scenarioRow small {
+	display: block;
+	margin-top: 3px;
+}
+.terminal .scenarioRow small .change {
+	font-size: inherit;
+}
+.terminal .scenarioRow {
+	grid-template-columns: minmax(0, 2.1fr) minmax(60px, 0.65fr) minmax(90px, 1fr) minmax(90px, 0.7fr);
+}
+@media (max-width: 600px) {
+	.terminal .scenarioRow {
+		grid-template-columns: minmax(0, 1.7fr) 46px 73px 56px;
+		padding-inline: 0;
+	}
+	.terminal .scenarioRow.labels {
+		text-transform: none;
+		font-size: 10px;
+		letter-spacing: 0;
+	}
+	.terminal .scenarioRow .change {
+		white-space: nowrap;
+	}
+	.terminal .scenarioRow .change svg {
+		display: none;
+	}
+	.terminal .offers .reportTools .field {
+		flex-basis: 100%;
+	}
+	.terminal .deskGrid .configure .heading {
+		flex-wrap: wrap;
+		row-gap: 12px;
+	}
+}

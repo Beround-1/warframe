@@ -14,9 +14,19 @@ import {
 import { displayFissure, type Fissure } from '../../utils/fissures';
 import { withBase } from '../../utils/url';
 import { farmBaseline } from '../../utils/analysis';
+import { dailyPrices, pickPlan, readLimit, integer } from '../../utils/desk';
+import { usePersonal } from './account';
+import { dailyFile, type Board } from '../../utils/daily';
 
 export const modes = { normal: 'Обычный', 'steel-path': 'Стальной путь', storm: 'Буря Бездны' };
-export const names = { today: 'Сегодня', farm: 'Фарм', market: 'Рынок', baro: 'Баро', builds: 'Сборки' };
+export const names = {
+	today: 'Сегодня',
+	farm: 'Фарм',
+	market: 'Рынок',
+	baro: 'Баро',
+	builds: 'Сборки',
+	desk: 'Мой план',
+};
 export type Tab = keyof typeof names;
 export const route = (f?: Fissure, relic?: Relic) =>
 	'#farm/' + (f?.id ?? '-') + '/' + encodeURIComponent(relic?.id ?? '');
@@ -50,10 +60,31 @@ const byMission: Record<string, number> = {
 export const minutes = (f?: Fissure) =>
 	f ? (byMission[f.mission] ?? 6) + (f.mode === 'storm' ? 3 : f.mode === 'steel-path' ? 1 : 0) : 5;
 const empty: Feed = { issues: [], market: { closed: {}, books: {} } };
-const initial = { days: 1 as WindowSize, rank: 0, party: 1, run: 0, acquire: 0 };
+const initial = { days: 1 as WindowSize, rank: 0, party: 1, run: 0, acquire: 0, daily: false };
+const preferencesKey = 'tenno-farm-v1';
+function preferences(): typeof initial {
+	try {
+		const x = JSON.parse(localStorage.getItem(preferencesKey) ?? 'null');
+		if (
+			x &&
+			[1, 7, 30].includes(x.days) &&
+			integer(x.rank, 0, 3) &&
+			integer(x.party, 1, 4) &&
+			integer(x.run, 0, 600) &&
+			integer(x.acquire, 0, 600) &&
+			typeof x.daily === 'boolean'
+		) {
+			const { days, rank, party, run, acquire, daily } = x;
+			return { days, rank, party, run, acquire, daily };
+		}
+	} catch {}
+	return initial;
+}
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 export const available = (r: Relic) => !!r.sources.length || r.id === 'Requiem Eterna';
 export function useTerminal() {
+	const account = usePersonal();
+	const { person } = account;
 	const [base, setFeed] = useState<Feed>(empty);
 	const [details, saveDetails] = useState<Record<string, Detail>>({});
 	const [fetching, setFetching] = useState('');
@@ -65,6 +96,42 @@ export function useTerminal() {
 	const [error, setError] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [favorites, setFavorites] = useState<string[]>([]);
+	const [board, setBoard] = useState<Board>();
+	const [boardError, boardFailed] = useState(false);
+	const boardPath = base.preview || base.boardApi ? '/api/tenno/board' : dailyFile;
+	const hasCatalog = !!base.catalog;
+	useEffect(() => {
+		if (!hasCatalog) return;
+		const ctrl = new AbortController();
+		let timer: number;
+		async function refreshDaily() {
+			let interval = 3600000;
+			try {
+				const r = await fetch(withBase(boardPath), {
+					signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(18000)]),
+				});
+				if (!r.ok) throw Error('HTTP');
+				const d: Board = await r.json();
+				if (!Array.isArray(d.dates) || !d.dates.length || !d.rows || !d.variants)
+					throw Error('Board unavailable');
+				if (!ctrl.signal.aborted) {
+					setBoard(d);
+					boardFailed(false);
+				}
+			} catch {
+				if (!ctrl.signal.aborted) {
+					boardFailed(true);
+					interval = 120000;
+				}
+			}
+			if (!ctrl.signal.aborted) timer = window.setTimeout(refreshDaily, interval);
+		}
+		void refreshDaily();
+		return () => {
+			ctrl.abort();
+			clearTimeout(timer);
+		};
+	}, [hasCatalog, boardPath, request]);
 	useEffect(() => {
 		const tick = () => setNow(Date.now());
 		const change = () => {
@@ -75,9 +142,10 @@ export function useTerminal() {
 		};
 		change();
 		tick();
+		setOptions(preferences());
 		const timer = setInterval(() => {
 			if (document.hidden) return;
-			if (/^#(market|baro|builds|farm\/compare)/.test(location.hash))
+			if (/^#(market|baro|builds|farm\/compare|desk\/)/.test(location.hash))
 				setNow((t) => (Math.floor(t / 60000) === Math.floor(Date.now() / 60000) ? t : Date.now()));
 			else tick();
 		}, 1000);
@@ -105,6 +173,21 @@ export function useTerminal() {
 				if (!response.ok) throw Error('API');
 				const data: Feed = await response.json();
 				if (!data.market || !data.issues) throw Error('Invalid feed');
+				if (!data.preview && !data.boardApi && Date.now() - (data.world?.data.stamp ?? 0) > 360000) {
+					try {
+						const extra = await fetch(withBase('/data/fissures.json'), {
+							cache: 'no-cache',
+							signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(2500)]),
+						});
+						if (extra.ok && extra.headers.get('Content-Type')?.includes('json')) {
+							const next = await extra.json();
+							if (Array.isArray(next.fissures) && Number.isFinite(next.stamp)) data.direct = next;
+						}
+					} catch {
+						/* A static fallback is optional on older collectors. */
+					}
+				}
+				if (ctrl.signal.aborted) return;
 				setFeed(data);
 				setError(false);
 				if (!data.catalog || !data.world) delay = 5000;
@@ -182,7 +265,12 @@ export function useTerminal() {
 	const bucket = Math.floor(now / 60000);
 	const world = feed.world?.data;
 	const catalog = feed.catalog?.data;
-	const stale = !!world && now - world.stamp > 6 * 60_000;
+	const direct =
+		feed.direct && feed.direct.stamp > (world?.stamp ?? 0) && feed.direct.stamp <= now + 60000
+			? feed.direct
+			: undefined;
+	const state = direct ?? world;
+	const stale = !!state && now - state.stamp > 6 * 60000;
 	const coverage = useMemo(() => freshness(feed, bucket * 60_000), [feed, bucket]);
 	const prices = useMemo(
 		() =>
@@ -194,9 +282,16 @@ export function useTerminal() {
 			),
 		[feed.market, days, bucket]
 	);
-	const { farmPrices, reference } = useMemo(
-		() => farmBaseline(feed, prices, bucket * 60000),
-		[feed, prices, bucket]
+	const baseline = useMemo(() => farmBaseline(feed, prices, bucket * 60000), [feed, prices, bucket]);
+	const daily = options.daily;
+	const reference = baseline.reference && !daily;
+	const farmPrices = useMemo(
+		() => (daily ? dailyPrices(board, catalog, bucket * 60000) : baseline.farmPrices),
+		[daily, board, catalog, bucket, baseline]
+	);
+	const targets = useMemo(
+		() => person.limits.map((l) => readLimit(l, feed.market.books, catalog, board, bucket * 60000)),
+		[person.limits, feed.market, catalog, board, bucket]
 	);
 	const all = useMemo(
 		() =>
@@ -211,11 +306,18 @@ export function useTerminal() {
 				),
 		[catalog, farmPrices, rank, party]
 	);
-	const contenders = useMemo(() => all.filter((x) => available(x.r)), [all]);
-	const routes = live(world?.fissures ?? [], now)
+	const contenders = useMemo(
+		() => all.filter((x) => (person.onlyMine ? person.stock[x.r.id] > 0 : available(x.r))),
+		[all, person.onlyMine, person.stock]
+	);
+	const routes = live(state?.fissures ?? [], now)
 		.map(displayFissure)
 		.map((f) => {
-			const best = contenders.find((x) => fits(f.tier, x.r));
+			const compatible = contenders.filter((x) => fits(f.tier, x.r));
+			const best =
+				compatible
+					.filter((x) => x.value?.ev && !x.value.missing)
+					.sort((a, b) => b.value!.ev - a.value!.ev)[0] ?? compatible[0];
 			const duration = run || minutes(f);
 			const rate = best?.value?.ev ? (best.value.ev * 60) / (duration + acquire) : 0;
 			return {
@@ -229,6 +331,7 @@ export function useTerminal() {
 		.sort(
 			(a, b) => Number(b.ready) - Number(a.ready) || b.rate - a.rate || b.f.expiresAt - a.f.expiresAt
 		);
+	const plan = pickPlan(person, options, routes, contenders, now, stale || error);
 	const visits = useMemo(() => {
 		const list = feed.visits?.data ?? [];
 		const trader = world?.trader;
@@ -250,9 +353,22 @@ export function useTerminal() {
 			localStorage.setItem('tenno-watch', JSON.stringify(updated));
 		} catch {}
 	};
-	const update = (change: Partial<typeof options>) => setOptions((prev) => ({ ...prev, ...change }));
+	const update = (change: Partial<typeof options>) => {
+		const next = { ...options, ...change };
+		setOptions(next);
+		try {
+			localStorage.setItem(preferencesKey, JSON.stringify(next));
+		} catch {}
+	};
 	return {
 		feed,
+		direct,
+		...account,
+		plan,
+		targets,
+		daily,
+		board,
+		boardError,
 		details,
 		fetching,
 		failedItem,

@@ -150,7 +150,7 @@ export function Fissures({ m, compact = false }: { m: Model; compact?: boolean }
 				)}
 			</div>
 			<p className="help">
-				{m.reference ? 'WFInfo · ' : ''}Оценка за час ·{' '}
+				{m.daily ? 'Предложения · ' : m.reference ? 'WFInfo · ' : ''}Оценка за час ·{' '}
 				{m.options.party === 1 ? 'соло' : m.options.party + ' игрока'} ·{' '}
 				{tier === 'Requiem' ? 'Eterna без улучшений' : refinements[m.options.rank].toLowerCase()} ·{' '}
 				{m.options.run || 'по типу миссии'}
@@ -263,7 +263,10 @@ function Loot({ m, f, r, expired }: { m: Model; f?: Fissure; r: Relic; expired: 
 	const rank = fixed ? 0 : m.options.rank;
 	const time = run || minutes(f);
 	const value = m.all.find((x) => x.r.id === r.id)?.value;
-	const candidates = m.all.filter((x) => !f || fits(f.tier, x.r));
+	const candidates = m.all.filter(
+		(x) =>
+			!f || (fits(f.tier, x.r) && (!m.person.onlyMine || m.person.stock[x.r.id] > 0 || x.r.id === r.id))
+	);
 	const compatible = !f && m.routes.find((row) => fits(row.f.tier, r));
 	const earn = (n: number) =>
 		value?.ev ? (value.missing ? '≥ ' : '≈ ') + num((value.ev * 60) / n) : '—';
@@ -327,6 +330,19 @@ function Loot({ m, f, r, expired }: { m: Model; f?: Fissure; r: Relic; expired: 
 						))}
 					</select>
 				</label>
+				<div className="stockInline">
+					<a href="#desk/stock" className="textLink">
+						Мой запас · {m.person.stock[r.id] ?? 0}
+					</a>
+					<button className="textLink" onClick={() => m.setStock(r.id, (m.person.stock[r.id] ?? 0) + 1)}>
+						+ В запас
+					</button>
+					{m.person.stock[r.id] && (
+						<button className="textLink" onClick={() => m.setStock(r.id, m.person.stock[r.id] - 1)}>
+							Открыта −1
+						</button>
+					)}
+				</div>
 				<div className="inputs">
 					<label className="field">
 						<span>Улучшение</span>
@@ -390,9 +406,11 @@ function Loot({ m, f, r, expired }: { m: Model; f?: Fissure; r: Relic; expired: 
 						дорогую награду.
 					</p>
 					<p>
-						{m.reference
-							? 'Используем отдельную сводку WFInfo по Прайм-предметам.'
-							: 'Используем средневзвешенную цену закрытых ордеров.'}{' '}
+						{m.daily
+							? 'Берём минимальные цены продавцов из дневного снимка. Это ориентир для выставления, наличие покупателей неизвестно.'
+							: m.reference
+								? 'Используем отдельную сводку WFInfo по Прайм-предметам.'
+								: 'Используем средневзвешенную цену закрытых ордеров.'}{' '}
 						Непередаваемые предметы дают 0 пл. Делим ожидание на {time + acquire} мин и умножаем на 60.
 						Время забега {run ? 'задано вручную' : 'оценено по типу миссии'}. Добычу, включая отголоски,
 						задаёшь сам. Время торговли и налоги не учтены. Продажа по этой цене не гарантирована.
@@ -433,16 +451,18 @@ function Loot({ m, f, r, expired }: { m: Model; f?: Fissure; r: Relic; expired: 
 					})}
 				<p className="help">
 					Шанс на одно открытие.{' '}
-					{m.reference
-						? 'Берём оценки WFInfo с объёмом от пяти единиц за сегодня и вчера.'
-						: 'Для оценки нужны две точки и объём от пяти единиц. Выбросы исключаем.'}
+					{m.daily
+						? 'Дневные предложения продавцов за единицу. Отдельные лоты требуют несколько предметов. '
+						: m.reference
+							? 'Берём оценки WFInfo с объёмом от пяти единиц за сегодня и вчера.'
+							: 'Для оценки нужны две точки и объём от пяти единиц. Выбросы исключаем.'}
 					Нажми на награду для графика.
 				</p>
 				<a className="backMobile" href="#farm">
 					К списку разломов
 				</a>
 			</section>
-			{!m.reference && <Earnings r={r} m={m} rank={rank} duration={time + acquire} />}
+			{!m.daily && !m.reference && <Earnings r={r} m={m} rank={rank} duration={time + acquire} />}
 			<Sources key={r.id} r={r} />
 			{f && <Guide f={f} />}
 		</div>
@@ -456,7 +476,9 @@ export function Farm({ m }: { m: Model }) {
 	const r =
 		m.all.find((x) => x.r.id === m.key && (!f || fits(f.tier, x.r)))?.r ??
 		selected?.best?.r ??
-		m.all[0]?.r;
+		(f
+			? m.all.find((x) => fits(f.tier, x.r) && (!m.person.onlyMine || m.person.stock[x.r.id] > 0))?.r
+			: m.all[0]?.r);
 	return (
 		<>
 			<div className="pageTitle">
@@ -464,7 +486,11 @@ export function Farm({ m }: { m: Model }) {
 					<small>{m.id === 'compare' ? 'СРАВНЕНИЕ' : 'РЕЛИКВИИ'} · PC + CROSSPLAY</small>
 					<h1>Маршруты фарма</h1>
 				</div>
-				{m.reference ? (
+				{m.daily ? (
+					<a href="#market/daily" className="textLink">
+						Дневные заявки
+					</a>
+				) : m.reference ? (
 					<a href="#market/prime" className="textLink">
 						Оценки WFInfo
 					</a>
@@ -472,6 +498,26 @@ export function Farm({ m }: { m: Model }) {
 					<Period m={m} long />
 				)}
 			</div>
+			<div className="priceBasis">
+				<div className="segments">
+					<button aria-pressed={!m.daily} onClick={() => m.update({ daily: false })}>
+						По рынку
+					</button>
+					<button aria-pressed={m.daily} onClick={() => m.update({ daily: true })}>
+						По ценам продавцов
+					</button>
+				</div>
+				<a href="#desk/stock" className="textLink">
+					{m.person.onlyMine ? 'Только мой запас' : 'Учесть мой запас'}
+				</a>
+			</div>
+			{m.daily && (
+				<p className="warning">
+					{Object.keys(m.farmPrices).length
+						? 'Оценка по дневным ценам выставления. Покупка и продажа по ним не гарантированы.'
+						: 'Свежей сводки предложений нет. Переключись на расчёт по рынку.'}
+				</p>
+			)}
 			{m.reference && (
 				<p className="warning">
 					Мало свежих рыночных данных. Временный расчёт только по оценкам Прайм-предметов WFInfo. У
@@ -509,7 +555,9 @@ export function Farm({ m }: { m: Model }) {
 						<p className="empty">
 							{m.error || m.feed.issues.includes('catalog')
 								? 'Каталог временно недоступен. Повторим запрос автоматически.'
-								: 'Каталог загружается…'}
+								: m.catalog
+									? 'Нет подходящих реликвий. Проверь запас или выбери другой разлом.'
+									: 'Каталог загружается…'}
 						</p>
 					)}
 				</div>

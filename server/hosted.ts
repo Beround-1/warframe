@@ -1,4 +1,5 @@
 import { readWorld, readCatalog, readClosed, readBook, readVisits } from './sources.ts';
+import { supplement } from './void.ts';
 import {
 	communityUrls,
 	readRivens,
@@ -9,6 +10,8 @@ import {
 	type PrimeLog,
 } from './community.ts';
 import { marketPause } from './limits.ts';
+import { downloadDaily, emptyBoard, needsDay } from './daily.ts';
+import { type Board, dailyFile } from '../src/utils/daily.ts';
 import { type Feed, type Detail, type Item, DAY, HOUR } from '../src/utils/tenno.ts';
 
 // Sites supplies the static Astro client and an owner-private R2 cache. The local
@@ -221,6 +224,42 @@ async function refresh(f: State, b: Bucket, record: BlobRecord | null) {
 	f.lastBatch = now;
 	await persist(b, f, record);
 }
+async function serveBoard(req: Request, env: Bindings, ctx: Context) {
+	const id = 'daily-board-v1';
+	const record = await env.BUCKET.get(id).catch(() => null);
+	const stored = await record?.json<{ board: Board; checked: number; build: number }>();
+	let board = stored?.board ?? emptyBoard();
+	if (env.ASSETS && stored?.build !== BUILD_AT) {
+		const seedURL = new URL(dailyFile, req.url);
+		const res = await env.ASSETS.fetch(new Request(seedURL));
+		if (res.ok && res.headers.get('Content-Type')?.includes('json')) {
+			const saved = (await res.json()) as Board;
+			if ((saved.dates.at(-1) ?? 0) >= (board.dates.at(-1) ?? 0)) board = saved;
+		}
+	}
+	const now = Date.now(),
+		refresh = needsDay(board, now) && now - (stored?.checked ?? 0) > HOUR;
+	if (refresh || stored?.build !== BUILD_AT) {
+		ctx.waitUntil(
+			(async () => {
+				let latest = board;
+				if (refresh) {
+					try {
+						const cache = await env.BUCKET.get(key);
+						const f = cache ? await cache.json<Feed>() : await seed();
+						if (f.catalog) latest = await downloadDaily(board, f.catalog.data);
+					} catch {
+						/* Keep last complete snapshot. Readers show its own timestamp. */
+					}
+				}
+				await env.BUCKET.put(id, JSON.stringify({ board: latest, checked: now, build: BUILD_AT }), {
+					onlyIf: record ? { etagMatches: record.etag } : { etagDoesNotMatch: '*' },
+				});
+			})()
+		);
+	}
+	return Response.json(board, { headers: { 'Cache-Control': 'private, max-age=120' } });
+}
 export default {
 	async fetch(req: Request, env: Bindings, ctx: Context) {
 		const url = new URL(req.url);
@@ -230,6 +269,7 @@ export default {
 			return env.ASSETS.fetch(new Request(url, req));
 		}
 		if (req.method !== 'GET') return new Response(null, { status: 405 });
+		if (url.pathname === '/api/tenno/board') return serveBoard(req, env, ctx);
 		const bucket = env.BUCKET;
 		const record = await bucket.get(key).catch(() => null);
 		const f: State = record ? await record.json<State>() : await seed();
@@ -237,6 +277,8 @@ export default {
 		if ((f.baseline ?? 0) < BUILD_AT) {
 			const fresh = record ? await seed() : f;
 			if ((fresh.primes?.at ?? 0) > (f.primes?.at ?? 0)) f.primes = fresh.primes;
+			if ((fresh.world?.data.stamp ?? 0) > (f.world?.data.stamp ?? 0)) f.world = fresh.world;
+			if ((fresh.direct?.stamp ?? 0) > (f.direct?.stamp ?? 0)) f.direct = fresh.direct;
 			if ((fresh.notes?.at ?? 0) > (f.notes?.at ?? 0)) f.notes = fresh.notes;
 			if ((fresh.rivens?.at ?? 0) > (f.rivens?.at ?? 0)) f.rivens = fresh.rivens;
 			if (f.primes) f.primeLog = samplePrimes(f.primeLog ?? [], f.primes);
@@ -307,6 +349,12 @@ export default {
 				f.issues = f.issues.filter((s) => s !== 'world');
 			} catch {
 				if (!f.issues.includes('world')) f.issues.push('world');
+			}
+			try {
+				await supplement(f, json);
+				f.issues = f.issues.filter((s) => s !== 'fissures');
+			} catch {
+				if (!f.issues.includes('fissures')) f.issues.push('fissures');
 			}
 		}
 		const { lastBatch, checked, coolDown, lastWorld, marketInfo, baseline, primeLog, ...publicFeed } = f;

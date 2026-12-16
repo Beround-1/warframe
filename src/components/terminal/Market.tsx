@@ -12,10 +12,13 @@ import {
 import { HOUR, DAY, impact, type Visit, type Point } from '../../utils/tenno';
 import { Change, Head, Plat, Period, Watch, Outside, RelicIcon, RowLink } from './Atoms';
 import { date, itemUrl, num, route, type Model } from './model';
-import { Forecast, MarketNav, Reports } from './Research';
+import { Forecast, MarketNav, Reports, Scenarios } from './Research';
 import { loadouts } from '../../data/loadouts';
+import { DailyPage, DailyChart } from './Daily';
+import { boardRow, recentBoard } from '../../utils/daily';
 
 const Chart = lazy(() => import('./PriceChart'));
+const Sets = lazy(() => import('./Sets').then((x) => ({ default: x.Sets })));
 const categories = ['Объём', 'Рост', 'Снижение', 'Дорогие', 'Избранное'];
 const groups: Record<string, string> = {
 	all: 'Все категории',
@@ -163,7 +166,12 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 	const periods = d === 1 ? 24 : d;
 	const price = book || prime ? records.at(-1)?.price : stat?.price;
 	const paused = (m.feed.marketRetryAt ?? 0) > m.now;
-	const unopened = !compact && m.id !== slug && !stat && !snapshots?.length && !prime && !paused;
+	const quote =
+		!compact && !prime && (!stat || stat.stale) && !freshBook && recentBoard(m.board, m.now)
+			? boardRow(m.board, item)?.at(-1)
+			: undefined;
+	const unopened =
+		!compact && m.id !== slug && !stat && !snapshots?.length && !prime && !paused && !quote;
 	if (unopened)
 		return (
 			<>
@@ -189,6 +197,21 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 			</div>
 			{(item.subtype || item.sculpture) && (
 				<small className="muted">Вариант · {item.sculpture ? 'Без звёзд' : item.subtype}</small>
+			)}
+			{quote && m.board && (
+				<div className="offerHint">
+					<b>Дневные заявки · {date(m.board.dates.at(-1)!, true)}</b>
+					<p>
+						{quote[0]
+							? 'Продают от ' + num(quote[0]) + ' пл.' + ((quote[2] ?? 1) > 1 ? ' × ' + quote[2] : '')
+							: 'Нет продавцов'}
+						{' · '}
+						{quote[1]
+							? 'Покупают за ' + num(quote[1]) + ' пл.' + ((quote[3] ?? 1) > 1 ? ' × ' + quote[3] : '')
+							: 'Нет покупателей'}
+					</p>
+					<small>Цена за штуку. История предложений за 30 дней приведена ниже.</small>
+				</div>
 			)}
 			{m.fetching === slug && (
 				<p role="status" className="help">
@@ -239,6 +262,7 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 					/>
 				</Suspense>
 			) : (
+				!quote &&
 				m.fetching !== slug && (
 					<p className="empty">За этот период нет цен. Выбери другое окно или проверь объявления.</p>
 				)
@@ -296,6 +320,14 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 					<div className="between actions">
 						<Outside url={'https://warframe.market/items/' + slug}>На Warframe.market</Outside>
 						{item.ducats != null && <small>{item.ducats} дук.</small>}
+					</div>
+					<div className="stockInline">
+						<a className="textLink" href={'#desk/limits/' + slug}>
+							Отслеживать цену <ChevronRight size={16} />
+						</a>
+						<a className="textLink" href={'#desk/journal/' + slug}>
+							Записать обмен <ChevronRight size={16} />
+						</a>
 					</div>
 				</>
 			)}
@@ -479,6 +511,14 @@ export function Market({ m }: { m: Model }) {
 		[m.prices, m.catalog, m.favorites, query, group, category]
 	);
 	if (m.id === 'prime' || m.id === 'rivens') return <Reports key={m.id} m={m} />;
+	if (m.id === 'daily') return <DailyPage m={m} />;
+	if (m.id === 'outlook') return <Scenarios m={m} />;
+	if (m.id === 'sets')
+		return (
+			<Suspense fallback={<p className="empty">Сравниваем комплекты…</p>}>
+				<Sets m={m} />
+			</Suspense>
+		);
 	const slug = m.id && m.catalog?.items[m.id]?.slug ? m.id : keys[0];
 	return (
 		<>
@@ -539,7 +579,10 @@ export function Market({ m }: { m: Model }) {
 					{category === 0 && (
 						<p className="help">
 							Автосбор по {m.coverage.total} позициям. Остальные цены загружаются при открытии. Рейтинги
-							учитывают только загруженные данные.
+							учитывают только загруженные данные.{' '}
+							<a href="#market/daily" className="textLink">
+								Ежедневные заявки по всему рынку
+							</a>
 						</p>
 					)}
 					{(category === 1 || category === 2) && (
@@ -606,6 +649,7 @@ export function Market({ m }: { m: Model }) {
 					{slug && (
 						<>
 							<Forecast m={m} slug={slug} />
+							{boardRow(m.board, m.catalog?.items[slug]) && <DailyChart m={m} slug={slug} key={slug} />}
 							<Related m={m} slug={slug} />
 						</>
 					)}

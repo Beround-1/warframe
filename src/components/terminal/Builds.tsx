@@ -6,6 +6,7 @@ import { withBase } from '../../utils/url';
 import { Head, Outside, RowLink, Plat } from './Atoms';
 import { num, type Model, itemUrl, date } from './model';
 import { damage } from '../../data/farmBuilds';
+import { Workshop } from './Workshop';
 const classes = ['Все', 'Старт', 'Добыча', 'Скорость', 'Поддержка'];
 const title = (s: string) => s[0].toUpperCase() + s.slice(1);
 export function Builds({ m }: { m: Model }) {
@@ -31,6 +32,30 @@ export function Builds({ m }: { m: Model }) {
 	const updated = notes[0]?.version !== testedVersion && notes.length > 0;
 	const extra = notes.filter((x) => x.topics.includes(current.name));
 	const [foe, effect] = damage[faction];
+	const workshop = m.id === 'frames';
+	const nav = (
+		<nav className="subnav" aria-label="Сборки">
+			<a href="#builds" aria-current={!workshop ? 'page' : undefined}>
+				Гайды и патчи
+			</a>
+			<a href="#builds/frames" aria-current={workshop ? 'page' : undefined}>
+				Все фреймы и конструктор
+			</a>
+		</nav>
+	);
+	if (workshop)
+		return (
+			<>
+				<div className="pageTitle">
+					<div>
+						<small>СПРАВОЧНИК WFCD</small>
+						<h1>Фреймы и моды</h1>
+					</div>
+				</div>
+				{nav}
+				<Workshop m={m} />
+			</>
+		);
 	return (
 		<>
 			<div className="pageTitle">
@@ -40,6 +65,7 @@ export function Builds({ m }: { m: Model }) {
 				</div>
 				<Outside url="https://overframe.gg/builds/warframes/">Сборки сообщества на Overframe</Outside>
 			</div>
+			{nav}
 			<div className="columns buildsPage">
 				<div className="stack">
 					<section className="panel">
@@ -79,6 +105,9 @@ export function Builds({ m }: { m: Model }) {
 							{current.name} · {current.task}
 						</h2>
 						<p>{current.body}</p>
+						<a className="textLink" href={'#builds/frames/' + current.id}>
+							Настроить ранги и проверить вместимость
+						</a>
 						<div className="modsGrid">
 							{current.mods.map((name) => {
 								const slug = m.lookup(name),
@@ -191,7 +220,7 @@ export function Builds({ m }: { m: Model }) {
 										href={
 											exists
 												? '#builds/' + key
-												: 'https://wiki.warframe.com/w/' + encodeURIComponent(x.name.split(' ')[0])
+												: '#builds/frames/' + x.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')
 										}
 									>
 										<small>{entries.indexOf(x) + 1}</small>

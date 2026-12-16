@@ -15,6 +15,8 @@
     "start": "node server/main.ts",
     "test": "node --test tests/*.test.ts",
     "build": "astro build",
+    "postbuild": "node tools/daily.ts",
+    "archive": "node tools/daily.ts --history",
     "preview": "node server/main.ts",
     "check": "astro check",
     "astro": "astro"

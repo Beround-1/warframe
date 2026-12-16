@@ -124,7 +124,7 @@ export function Head({
 }: {
 	icon: ReactNode;
 	label: string;
-	count?: number;
+	count?: number | string;
 	href?: string;
 	action?: string;
 	children?: ReactNode;

@@ -1,10 +1,13 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import { existsSync } from 'node:fs';
-import { writeFile, rename, mkdir, readdir, unlink } from 'node:fs/promises';
+import { writeFile, rename, mkdir, readdir, unlink, readFile } from 'node:fs/promises';
+import { emptyBoard, downloadDaily, needsDay } from './daily.ts';
+import type { Board } from '../src/utils/daily.ts';
 import { DAY, HOUR, type Catalog, type Feed, type Visit, type World } from '../src/utils/tenno.ts';
 import { readCatalog, readWorld, readVisits, readClosed, readBook } from './sources.ts';
 import { openStore, storageKey } from './store.ts';
 import { marketPause } from './limits.ts';
+import { supplement } from './void.ts';
 import {
 	communityUrls,
 	readPrimes,
@@ -63,6 +66,7 @@ export async function worker(dir: string) {
 		process.env.TENNO_DB || (existsSync(dir + '/postgres-v3') ? dir + '/postgres-v3' : dir + '/postgres')
 	);
 	const feed: Feed = {
+		boardApi: true,
 		world: await store.load<World>('world'),
 		catalog: (await store.load<Catalog>('catalog-v3')) ?? (await store.load<Catalog>('catalog-v2')),
 		notes: await store.load('notes'),
@@ -73,6 +77,11 @@ export async function worker(dir: string) {
 		market: { closed: {}, books: {} },
 	};
 	feed.market = await store.market(Date.now(), feed.catalog?.data.items ?? {});
+	const boardFile = dir + '/daily-board.json';
+	let board: Board = existsSync(boardFile)
+		? JSON.parse(await readFile(boardFile, 'utf8'))
+		: emptyBoard();
+	let checkBoard = 0;
 	let primeLog = (await store.load<PrimeLog>('prime-log'))?.data ?? [];
 	if (feed.primes) primeLog = samplePrimes(primeLog, feed.primes);
 	const issues = new Set<string>();
@@ -105,10 +114,22 @@ export async function worker(dir: string) {
 			await store.saveVisit(data.trader, at);
 			feed.world = { data, at };
 		});
+		await run('fissures', () => supplement(feed, json));
 		setTimeout(world, 90_000);
 	}
 	async function community() {
 		const now = Date.now();
+		const catalog = feed.catalog?.data;
+		if (catalog?.tracked.length && checkBoard <= now && needsDay(board, now)) {
+			checkBoard = now + HOUR;
+			await run('daily', async () => {
+				const next = await downloadDaily(board, catalog);
+				if (next === board) return;
+				await writeFile(boardFile + '.tmp', JSON.stringify(next));
+				await rename(boardFile + '.tmp', boardFile);
+				board = next;
+			});
+		}
 		if (!feed.notes || now - feed.notes.at > 2 * HOUR)
 			await run('notes', async () => {
 				const data = await readNotes(request, feed.notes?.data);
@@ -239,6 +260,7 @@ export async function worker(dir: string) {
 	void collect();
 	return {
 		feed,
+		board: () => board,
 		revision: () => revision,
 		stop: () => store.db.close(),
 		async detail(slug: string) {
