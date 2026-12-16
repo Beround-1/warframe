@@ -1,0 +1,245 @@
+---
+import type { WarframeId } from '../data/warframes';
+import { builds } from '../data/farmBuilds';
+import { withBase } from '../utils/url';
+interface Props {
+	frameId: WarframeId;
+}
+const { frameId } = Astro.props;
+const build = builds[frameId];
+---
+
+<div id="farm-build" class="lab">
+	<div class="showcase" data-pilot data-url={withBase('/models/aster.glb')}>
+		<div class="stage" data-stage>
+			<img
+				loading="lazy"
+				src={withBase('/models/aster.webp')}
+				alt="Авторский пилот Aster в белом бронированном костюме на подиуме"
+				width="544"
+				height="744"
+			/>
+		</div>
+		<span class="mark">ASTER &nbsp; / &nbsp; 01</span>
+		<div class="controls">
+			<button data-start>Открыть 3D</button>
+			<button data-play hidden>
+				Пауза
+			</button>
+			<button data-home hidden>
+				Сбросить вид
+			</button>
+		</div>
+		<p data-status aria-live="polite">
+			Тренировочная модель Aster · авторский дизайн
+		</p>
+	</div>
+	<div class="guide">
+		<div class="tag">ФАРМ &nbsp; / &nbsp; {build.name} &nbsp; / &nbsp; PC 45.0.3</div>
+		<h2>{build.focus}</h2>
+		<h3>{build.task} · уровни 10–40</h3>
+		<p>{build.body}</p>
+		<ul>
+			{build.mods.map((mod) => (
+				<li>{mod}</li>
+			))}
+		</ul>
+		<p>{build.variant}</p>
+		{frameId === 'mag' && (
+			<p>
+				<strong>Изменение 45.0.3.</strong> Для большинства снарядов разработчики вернули поведение в
+				«Намагничивании», которое было до обновления «Тау». Это предварительная правка. Проверь свою
+				комбинацию в Симулякруме.
+			</p>
+		)}
+		<p>
+			Обычная карта, Гринир или Корпус. Расчёт для фрейма 30-го ранга с реактором. Подбирай ранги модов
+			под полярности и вместимость.
+		</p>
+		<details>
+			<summary>Урон и версия сборки</summary>
+			<p>
+				Для обычных Гринир используй коррозию, для Корпуса — магнитный урон, для порабощённых — вирус. У
+				подфракций и боссов могут быть другие уязвимости. Проверь узел перед стартом.
+			</p>
+			<p>
+				В 45.0 изменились бонусы модов физического урона. Это затрагивает подбор оружейных модов. Бонусы
+				способностей в этой сборке рассчитываются отдельно.
+			</p>
+			<a href="https://wiki.warframe.com/w/Damage_Types">Таблица уязвимостей</a> ·
+			<a href="https://www.warframe.com/en/patch-notes/pc/45-0-0">Тау 45.0</a> ·
+			<a href="https://www.warframe.com/en/patch-notes/pc/45-0-3">Исправления 45.0.3</a>
+		</details>
+		<div class="links">
+			<a href={withBase('/#farm')}>Активные разломы →</a>
+			{frameId === 'volt' && (
+				<a href={withBase('/#market/primed_continuity')}>Цена Primed Continuity →</a>
+			)}
+		</div>
+	</div>
+</div>
+
+<script>
+	const panel = document.querySelector<HTMLElement>('[data-pilot]');
+	if (panel) {
+		const button = panel.querySelector<HTMLButtonElement>('[data-start]')!;
+		const status = panel.querySelector<HTMLElement>('[data-status]')!;
+		button.addEventListener('click', async () => {
+			button.disabled = true;
+			status.textContent = 'Загрузка Aster…';
+			try {
+				const { mountPilot } = await import('../utils/pilot');
+				await mountPilot(panel);
+			} catch {
+				status.textContent = '3D недоступно. Оставили постер модели.';
+				button.disabled = false;
+				button.textContent = 'Повторить';
+			}
+		});
+	}
+</script>
+<style>
+	.lab {
+		display: grid;
+		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+		gap: clamp(20px, 3vw, 48px);
+		align-items: center;
+		padding: 0 0 38px;
+		scroll-margin-top: 36px;
+	}
+	.showcase {
+		position: relative;
+		overflow: hidden;
+		border-radius: 14px;
+		background: radial-gradient(ellipse at 54% 40%, #344459, #111a29 57%, #090e17);
+		color: white;
+		text-align: center;
+		border: 1px solid #364050;
+	}
+	.stage {
+		height: clamp(410px, 42vw, 550px);
+		position: relative;
+	}
+	.stage::before {
+		content: '';
+		position: absolute;
+		inset: 6% 7%;
+		background: repeating-radial-gradient(circle closest-side, transparent 0 39px, #a8d5ff14 39px 40px);
+		mask-image: linear-gradient(transparent, #000, transparent);
+	}
+	.stage img,
+	.stage :global(canvas) {
+		position: relative;
+		height: 100%;
+		width: 100%;
+		object-fit: contain;
+	}
+	.stage :global(canvas) {
+		display: block;
+		cursor: grab;
+		outline-offset: -4px;
+	}
+	.stage :global(canvas:active) {
+		cursor: grabbing;
+	}
+	.stage img[hidden],
+	.controls button[hidden] {
+		display: none;
+	}
+	.mark,
+	.tag {
+		font: 600 12px/1.45 var(--dl-font-mono);
+		letter-spacing: 0.09em;
+	}
+	.mark {
+		position: absolute;
+		left: 18px;
+		top: 18px;
+		color: #cbd5e3;
+		pointer-events: none;
+	}
+	.controls,
+	.links {
+		display: flex;
+		justify-content: center;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+	.controls button {
+		font: 660 15px/1.25 var(--dl-font-display);
+		border: 1px solid #ffffff44;
+		background: #ffffff12;
+		color: white;
+		padding: 11px 20px;
+		border-radius: 7px;
+		cursor: pointer;
+	}
+	.controls button:hover,
+	.controls [data-start] {
+		background: #f1f4f8;
+		color: #101826;
+	}
+	.showcase p {
+		font-size: 12px;
+		color: #c0cbda;
+		margin: 14px 12px 20px;
+	}
+	.guide {
+		color: var(--dl-ink);
+		font-size: 14px;
+		line-height: 1.6;
+	}
+	.guide h2 {
+		font: 700 clamp(28px, 3vw, 43px)/1.1 var(--dl-font-display);
+		margin: 13px 0;
+	}
+	.guide h3 {
+		font: 600 19px/1.3 var(--dl-font-display);
+		margin: 0 0 20px;
+	}
+	.guide p {
+		color: var(--dl-ink-muted);
+		margin: 14px 0;
+	}
+	.guide ul {
+		padding: 0;
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 6px;
+	}
+	.guide li {
+		border: 1px solid var(--dl-border);
+		border-left: 3px solid var(--dl-accent);
+		font-weight: 600;
+		background: var(--dl-white);
+		padding: 9px 14px;
+		border-radius: 4px;
+	}
+	.guide a,
+	.guide summary {
+		font-weight: 650;
+		cursor: pointer;
+		color: var(--dl-ink);
+	}
+	.guide a:hover,
+	.guide summary:hover {
+		text-decoration: underline;
+	}
+	.links {
+		justify-content: start;
+		margin-top: 20px;
+	}
+	@media (max-width: 800px) {
+		.lab {
+			grid-template-columns: 1fr;
+		}
+		.guide {
+			grid-row: 1;
+		}
+		.guide li {
+			font-size: 12px;
+			padding: 7px;
+		}
+	}
+</style>

@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import HudWorkspaceModals from './HudWorkspaceModals.astro';
+import PilotLab from './PilotLab.astro';
 import LisetViewerModal from './LisetViewerModal.astro';
 import lisetPosterImg from '../assets/liset-prime.jpg';
 import logoEmblemImg from '../assets/logo-emblem.svg';
@@ -71,7 +72,8 @@ const statMeters = [
 ];
 
 const quickMenuLinks = [
-	{ label: 'Главная витрина (Выбор фрейма)', href: withBase('/') },
+	{ label: 'Сегодня в Warframe', href: withBase('/') },
+	{ label: 'Арсенал и выбор фрейма', href: withBase('/arsenal/') },
 	{ label: 'Кодекс Вики', href: withBase('/wiki/') },
 	{ label: 'Руководство новичка', href: withBase('/intro/new-player-guide/') },
 	{ label: 'Основы моддинга и урона', href: withBase('/arsenal/modding-basics/') },
@@ -388,11 +390,11 @@ const [counterCur, counterTotal] = d.counterTag.split('/').map((s) => s.trim());
 									</div>
 
 									<div class="dl-action-pills">
-										<a href={withBase('/')} class="dl-pill-link" title="К выбору варфрейма">
+										<a href={withBase('/arsenal/')} class="dl-pill-link" title="К выбору варфрейма">
 											← Арсенал
 										</a>
-										<a href={withBase('/arsenal/modding-basics/')} class="dl-pill-link">
-											Моддинг
+										<a href="#farm-build" class="dl-pill-link">
+											Фарм и 3D
 										</a>
 										<a href="#sec-origin" class="dl-pill-link is-accent">
 											Где добыть ↓
@@ -704,6 +706,7 @@ const [counterCur, counterTotal] = d.counterTag.split('/').map((s) => s.trim());
 					<span class="dl-sec-watermark" aria-hidden="true">MODDING</span>
 				</div>
 
+				<PilotLab frameId={frameId}/>
 				<div class="dl-build-grid">
 					<!-- Левая колонка: приоритеты модов и синергии -->
 					<div class="dl-card dl-card--build">
@@ -802,7 +805,7 @@ const [counterCur, counterTotal] = d.counterTag.split('/').map((s) => s.trim());
 							</div>
 
 							<div class="dl-footer-switch">
-								<a href={withBase('/')} class="dl-foot-btn">← Выбор фрейма</a>
+								<a href={withBase('/arsenal/')} class="dl-foot-btn">← Выбор фрейма</a>
 								{
 									otherFrames.map((other) => (
 										<a href={withBase(other.slug)} class="dl-foot-btn is-frame">

@@ -1,0 +1,86 @@
+import { createServer } from 'node:http';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import sirv from 'sirv';
+import { worker } from './worker.ts';
+
+const port = Number(process.env.PORT ?? 4520);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
+if (!process.argv.includes('--dev') && !existsSync('dist/index.html')) {
+	throw Error('Сначала собери сайт командой npm run build');
+}
+const zip = promisify(gzip);
+const assets = sirv('dist', { dev: true, etag: true });
+const local = createServer();
+const starting = (_req: unknown, res: import('node:http').ServerResponse) => {
+	res.writeHead(503, { 'Retry-After': '2' }).end('Starting Tenno OS');
+};
+local.on('request', starting);
+await new Promise<void>((done, fail) => local.once('error', fail).listen(port, '127.0.0.1', done));
+const { feed, revision, stop } = await worker(resolve('.tenno'));
+local.removeListener('request', starting);
+let last = -1,
+	cached: Buffer | undefined;
+local.on('request', async (req, res) => {
+	const path = req.url?.split('?')[0];
+	if (path?.startsWith('/api/tenno')) {
+		res.setHeader('Content-Type', 'application/json; charset=utf-8');
+		res.setHeader('Cache-Control', 'no-cache');
+		if (path === '/api/tenno/status') {
+			res.end(
+				JSON.stringify({
+					world: feed.world?.at,
+					archive: feed.visits?.at,
+					catalog: feed.catalog?.at,
+					relics: feed.catalog?.data.relics.length,
+					tracking: feed.catalog?.data.tracked.length,
+					closed: Object.keys(feed.market.closed).length,
+					books: Object.keys(feed.market.books).length,
+					issues: feed.issues,
+					version: 'ev-1',
+					market: 'pc-crossplay',
+				})
+			);
+			return;
+		}
+		if (path !== '/api/tenno') {
+			res.writeHead(404).end('{}');
+			return;
+		}
+		const rev = revision();
+		const tag = 'W/"' + rev + '-' + feed.world?.at + '"';
+		res.setHeader('ETag', tag);
+		if (req.headers['if-none-match'] === tag) {
+			res.writeHead(304).end();
+			return;
+		}
+		if (req.headers['accept-encoding']?.includes('gzip')) {
+			if (!cached || rev !== last) {
+				cached = await zip(JSON.stringify(feed));
+				last = rev;
+			}
+			res.setHeader('Content-Encoding', 'gzip');
+			res.end(cached);
+		} else res.end(JSON.stringify(feed));
+		return;
+	}
+	assets(req, res);
+});
+console.log('Tenno OS at http://127.0.0.1:' + port);
+if (process.argv.includes('--open') && process.platform === 'win32') {
+	execFile('explorer.exe', ['http://127.0.0.1:' + port + '/'], { windowsHide: true });
+}
+if (process.argv.includes('--dev')) {
+	const { dev } = await import('astro');
+	await dev({});
+}
+async function halt() {
+	local.close();
+	await stop();
+	process.exit();
+}
+process.once('SIGINT', halt);
+process.once('SIGTERM', halt);

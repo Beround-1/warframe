@@ -1,0 +1,154 @@
+import type { Fissure } from './fissures.ts';
+
+export const HOUR = 3600_000;
+export const DAY = 24 * HOUR;
+export const refinements = ['Нетронутая', 'Необычная', 'Безупречная', 'Сияющая'];
+export const traces = [0, 25, 50, 100];
+export type WindowSize = 1 | 7 | 30;
+export type Entry<T> = { data: T; at: number };
+export type Offer = { name: string; credits: number; ducats: number; slug?: string };
+export type Visit = { start: number; end: number; offers: Offer[]; location?: string };
+export type World = {
+	stamp: number;
+	fissures: Fissure[];
+	trader: Visit;
+	news: { title: string; link: string; at: number }[];
+};
+export type Item = { name: string; ru: string; ducats?: number; rank?: number; slug?: string };
+export type Reward = { key: string; chances: number[]; bound: boolean };
+export type Source = { node: string; rotation: string; mission: string; chance: number };
+export type Relic = { id: string; tier: string; rewards: Reward[]; sources: Source[] };
+export type Catalog = { relics: Relic[]; items: Record<string, Item>; tracked: string[] };
+export type Point = { t: number; price: number; volume: number };
+export type Series = { hourly: Point[]; daily: Point[] };
+export type Quote = { t: number; ask?: number; bid?: number; sellers: number; buyers: number };
+export type Market = { closed: Record<string, Entry<Series>>; books: Record<string, Quote[]> };
+export type Feed = {
+	catalog?: Entry<Catalog>;
+	visits?: Entry<Visit[]>;
+	world?: Entry<World>;
+	issues: string[];
+	market: Market;
+};
+
+// Count the current catalog only. Previous rotations may still exist in Postgres.
+export function freshness(feed: Feed, now: number) {
+	const tracked = feed.catalog?.data.tracked ?? [];
+	const fresh = tracked.filter((slug) => {
+		const record = feed.market.closed[slug];
+		return record && now - record.at <= 4 * HOUR;
+	}).length;
+	return { fresh, total: tracked.length };
+}
+
+export function live(fissures: Fissure[], now: number) {
+	return fissures.filter((f) => f.startsAt <= now && now < f.expiresAt);
+}
+
+export function fits(tier: string, relic: Relic) {
+	return tier === 'Omnia' ? ['Lith', 'Meso', 'Neo', 'Axi'].includes(relic.tier) : tier === relic.tier;
+}
+
+// Buckets are UTC periods. Only finished hours or days are comparable.
+export function period(series: Series, days: WindowSize, now: number, offset = 0) {
+	const step = days === 1 ? HOUR : DAY;
+	const end = Math.floor(now / step) * step - offset * days * DAY;
+	const start = end - days * DAY;
+	return (days === 1 ? series.hourly : series.daily).filter((p) => p.t >= start && p.t < end);
+}
+export function summarize(rows: Point[]) {
+	const volume = rows.reduce((total, p) => total + p.volume, 0);
+	if (!volume) return;
+	return {
+		volume,
+		n: rows.length,
+		price: rows.reduce((total, p) => total + p.price * p.volume, 0) / volume,
+	};
+}
+export function delta(value: number, prev: number) {
+	return prev > 0 ? (value / prev - 1) * 100 : undefined;
+}
+export function metrics(entry: Entry<Series>, days: WindowSize, now: number) {
+	const rows = period(entry.data, days, now);
+	const current = summarize(rows);
+	if (!current) return;
+	const prev = summarize(period(entry.data, days, now, 1));
+	return {
+		...current,
+		rows,
+		at: entry.at,
+		stale: now - entry.at > 4 * HOUR,
+		change: prev && delta(current.price, prev.price),
+		activity: prev && delta(current.volume, prev.volume),
+	};
+}
+export type Prices = Record<string, ReturnType<typeof metrics>>;
+
+// Independent rolls of the same relic. P(max = x) = F(x)^n - F(x-)^n.
+// Unpriced rewards contribute zero to the lower bound only.
+export function valueOfRelic(
+	relic: Relic,
+	refinement: number,
+	party: number,
+	prices: Record<string, { price: number; stale: boolean } | undefined>
+) {
+	const outcomes = relic.rewards.map((r) => {
+		const stat = prices[r.key];
+		return {
+			p: r.chances[refinement] / 100,
+			price: r.bound ? 0 : stat?.stale ? undefined : stat?.price,
+		};
+	});
+	const sum = outcomes.reduce((v, p) => v + p.p, 0);
+	if (!Number.isFinite(sum) || Math.abs(sum - 1) > 0.002 || party < 1 || party > 4) return;
+	let cdf = 0,
+		ev = 0,
+		missing = 0;
+	for (const { p, price } of outcomes.sort((a, b) => (a.price ?? 0) - (b.price ?? 0))) {
+		const next = cdf + p / sum;
+		if (price === undefined) missing += p / sum;
+		else ev += price * (next ** party - cdf ** party);
+		cdf = next;
+	}
+	return { ev, missing };
+}
+
+// Recompute the same rolling estimate for every completed bucket. Leave gaps if
+// even one tradable reward has no observation within the corresponding window.
+export function farmSeries(
+	relic: Relic,
+	rank: number,
+	party: number,
+	minutes: number,
+	days: WindowSize,
+	end: number,
+	closed: Market['closed']
+) {
+	const points: Point[] = [];
+	const step = days === 1 ? HOUR : DAY;
+	for (let t = end - days * DAY; t < end; t += step) {
+		const prices: Record<string, { price: number; stale: boolean }> = {};
+		for (const r of relic.rewards) {
+			const entry = closed[r.key];
+			if (!entry || r.bound || end - entry.at > 4 * HOUR) continue;
+			const stat = summarize(period(entry.data, days, t + step));
+			if (stat) prices[r.key] = { price: stat.price, stale: false };
+		}
+		const v = valueOfRelic(relic, rank, party, prices);
+		if (v && !v.missing) points.push({ t, price: (v.ev * 60) / minutes, volume: 0 });
+	}
+	return points;
+}
+export function impact(points: Point[], start: number) {
+	const day = Math.floor(start / DAY) * DAY;
+	// Three full days before arrival, three after departure. Skip both partial Fridays and Sundays.
+	const before = summarize(points.filter((p) => p.t >= day - 3 * DAY && p.t < day));
+	const after = summarize(points.filter((p) => p.t >= day + 3 * DAY && p.t < day + 6 * DAY));
+	if (!before || !after || before.n < 3 || after.n < 3) return;
+	return {
+		before,
+		after,
+		price: delta(after.price, before.price),
+		volume: delta(after.volume, before.volume),
+	};
+}

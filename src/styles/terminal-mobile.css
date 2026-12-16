@@ -1,0 +1,536 @@
+@media (max-width: 1250px) {
+	.shell {
+		width: 95%;
+	}
+	.top nav {
+		gap: 18px;
+	}
+	.panel {
+		padding: 18px;
+	}
+	.columns,
+	.stack {
+		gap: 16px;
+	}
+	.chips button {
+		padding: 8px 10px;
+	}
+	.hero {
+		margin-bottom: 16px;
+	}
+	.fissureRow {
+		grid-template-columns: 1.45fr 2fr 0.6fr 1fr 13px;
+		gap: 6px;
+	}
+	.marketRow {
+		grid-template-columns: minmax(0, 2fr) 0.57fr 0.7fr 0.8fr;
+	}
+	.baroPage {
+		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.65fr);
+	}
+}
+@media (max-width: 1100px) {
+	.top nav a svg {
+		display: none;
+	}
+	.top nav {
+		gap: 22px;
+	}
+	.mast {
+		gap: 10px;
+	}
+	.columns {
+		grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+	}
+	.farmPage,
+	.marketPage {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.baroPage {
+		grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.55fr);
+	}
+	.chips {
+		gap: 4px;
+	}
+	.chips button {
+		font-size: 12px;
+		padding: 8px;
+	}
+	.trio {
+		gap: 7px;
+		padding: 10px;
+	}
+	.trio b {
+		font-size: 17px;
+	}
+	.relicIcon {
+		width: 31px;
+		height: 31px;
+	}
+	.relicCell {
+		gap: 6px;
+	}
+	.terminal h2 {
+		font-size: 21px;
+		gap: 7px;
+	}
+	.terminal .textLink {
+		font-size: 12px;
+	}
+	.baroRow,
+	.marketRow,
+	.rewardRow,
+	.fissureRow {
+		font-size: 12px;
+	}
+}
+@media (max-width: 935px) {
+	.shell {
+		width: min(94%, 780px);
+	}
+	.columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.panel {
+		padding: 22px;
+	}
+	.mast {
+		height: 63px;
+	}
+	.tools {
+		gap: 1px;
+	}
+	.terminal .burger {
+		display: grid;
+	}
+	.top nav {
+		display: none;
+		height: auto;
+		border: 1px solid var(--line);
+		position: absolute;
+		inset: 100% 0 auto;
+		background: var(--surface);
+		padding: 10px 3%;
+		box-shadow: 0 12px 18px #02051016;
+	}
+	.top nav.open {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 12px;
+	}
+	.top nav a {
+		padding: 15px;
+	}
+	.top nav a svg {
+		display: block;
+	}
+	.top nav a[aria-current]::after {
+		height: auto;
+		width: 3px;
+		inset: 6px auto 6px 0;
+	}
+	.hero {
+		min-height: 268px;
+	}
+	.heroBody {
+		padding: 30px;
+	}
+	.hero h1 {
+		font-size: 40px;
+	}
+	.heroActions {
+		gap: 15px;
+		margin-top: 24px;
+	}
+	.heroMetric {
+		padding-left: 15px;
+	}
+	.lead {
+		font-size: 14px;
+	}
+	.hero img {
+		object-position: 43% top;
+	}
+	.heroExpiry {
+		bottom: 13px;
+		right: 14px;
+		padding: 5px 9px;
+	}
+	.chips {
+		gap: 7px;
+	}
+	.chips button {
+		font-size: 13px;
+		padding: 9px 13px;
+	}
+	.baroRow,
+	.marketRow,
+	.rewardRow,
+	.fissureRow {
+		font-size: 13px;
+	}
+	.terminal .textLink {
+		font-size: 13px;
+	}
+	.terminal h2 {
+		font-size: 23px;
+		gap: 10px;
+	}
+	.relicIcon {
+		width: 36px;
+		height: 36px;
+	}
+	.trio {
+		gap: 12px;
+		padding: 15px;
+	}
+	.trio b {
+		font-size: 21px;
+	}
+	.chart {
+		height: 200px;
+	}
+	.scrollList {
+		max-height: 455px;
+	}
+	.hasSelection .directory {
+		grid-row: 2;
+	}
+	.hasSelection .backMobile {
+		display: inline-flex;
+		margin-top: 19px;
+		min-height: 40px;
+		text-decoration: underline;
+	}
+	.field.mobileSelect {
+		display: flex;
+		margin: 0;
+	}
+	.visitList {
+		display: none;
+	}
+	.pageTitle {
+		margin: 0 0 20px;
+	}
+	.baroPage .stack {
+		display: grid;
+		grid-template-columns: 1.25fr 1fr;
+	}
+	.baroPage .traderTime {
+		padding: 0;
+		background: none;
+		margin-bottom: 0;
+	}
+}
+@media (max-width: 650px) {
+	:root {
+		--radius: 12px;
+	}
+	.shell {
+		width: calc(100% - 26px);
+	}
+	.brand {
+		font-size: 15px;
+		gap: 6px;
+	}
+	.brand svg {
+		width: 33px;
+		height: 33px;
+	}
+	.terminal .iconBtn {
+		width: 36px;
+	}
+	.terminal .iconBtn svg {
+		width: 19px;
+		height: 19px;
+	}
+	.system {
+		padding: 12px 2px;
+		font-size: 11px;
+	}
+	.system .between > span {
+		font-size: 10px;
+	}
+	.hero {
+		min-height: 305px;
+		align-items: flex-end;
+	}
+	.hero img {
+		width: 100%;
+		height: 81%;
+		object-position: 70% top;
+	}
+	.hero:after {
+		background:
+			linear-gradient(0deg, #0c141f 22%, #0c141fa3 56%, transparent 85%),
+			linear-gradient(90deg, #0c141fac, transparent 77%);
+	}
+	.heroBody {
+		width: 100%;
+		padding: 21px;
+	}
+	.hero .kicker {
+		font-size: 10px;
+		gap: 10px;
+		letter-spacing: 0.06em;
+	}
+	.hero h1 {
+		font-size: clamp(26px, 7.6vw, 40px);
+		margin: 11px 0 8px;
+	}
+	.heroExpiry {
+		top: 14px;
+		bottom: auto;
+		font-size: 10px;
+		right: 12px;
+	}
+	.heroActions {
+		margin-top: 19px;
+	}
+	.heroMetric strong {
+		font-size: 19px;
+	}
+	.heroMetric span {
+		font-size: 11px;
+		white-space: nowrap;
+	}
+	.terminal .primary {
+		height: 44px;
+		font-size: 14px;
+		gap: 11px;
+		padding: 0 15px;
+	}
+	.lead {
+		display: block;
+		font-size: 13px;
+	}
+	.lead i {
+		display: inline-block;
+		margin: 0 4px 3px;
+	}
+	.panel {
+		padding: 16px;
+	}
+	.heading {
+		margin-bottom: 15px;
+		gap: 8px;
+	}
+	.terminal h2 {
+		font-size: 20px;
+		gap: 7px;
+	}
+	.heading h2 > svg:not(.relicIcon) {
+		width: 20px;
+	}
+	.amount {
+		font-size: 11px;
+		padding: 3px 5px;
+	}
+	.terminal .textLink {
+		font-size: 12px;
+	}
+	.fissures .textLink {
+		font-size: 0;
+		gap: 0;
+	}
+	.fissures .textLink:before {
+		content: 'Все';
+		font-size: 12px;
+	}
+	.chips {
+		gap: 5px;
+	}
+	.chips button {
+		font-size: 12px;
+		padding: 8px 10px;
+	}
+	.fissureRow {
+		grid-template-columns: 1fr 1.65fr 0.63fr 1fr;
+		gap: 5px;
+	}
+	.fissureRow > svg,
+	.fissureRow > :last-child {
+		display: none;
+	}
+	.relicCell {
+		gap: 4px;
+	}
+	.relicCell svg {
+		display: none;
+	}
+	.terminal .labels {
+		font-size: 9px;
+		letter-spacing: 0.025em;
+	}
+	.fissureRow,
+	.marketRow,
+	.baroRow,
+	.rewardRow,
+	.miniRow {
+		font-size: 12px;
+	}
+	.fissureRow time,
+	.vertical small,
+	.change,
+	.legend,
+	.legend small,
+	.help,
+	.terminal .help,
+	.trio small {
+		font-size: 11px;
+	}
+	.yield {
+		font-size: 12px;
+	}
+	.change svg {
+		width: 12px;
+	}
+	.baroPage .stack {
+		grid-template-columns: 1fr;
+	}
+	.baroRow {
+		grid-template-columns: minmax(0, 2fr) 0.65fr 1fr 0.6fr 0.8fr;
+		gap: 4px;
+		font-size: 11px;
+	}
+	.marketRow {
+		grid-template-columns: minmax(0, 2fr) 0.68fr 0.8fr 0.9fr;
+		gap: 5px;
+	}
+	.rewardRow {
+		grid-template-columns: minmax(0, 2.3fr) 0.85fr 0.55fr 0.9fr;
+		gap: 4px;
+	}
+	.terminal :is(.search, input[type='number'], select) {
+		font-size: 16px;
+		padding: 10px 8px;
+	}
+	.inputs {
+		gap: 0 9px;
+	}
+	.inputs .field {
+		font-size: 11px;
+	}
+	.inputs select {
+		font-size: 13px;
+	}
+	.trio {
+		padding: 12px 8px;
+		gap: 6px;
+	}
+	.trio b {
+		font-size: 16px;
+	}
+	.terminal .miniRow {
+		grid-template-columns: minmax(0, 1fr) 58px 66px;
+		gap: 4px;
+	}
+	.segments button {
+		font-size: 12px;
+		padding: 7px 9px;
+	}
+	.legend {
+		gap: 8px;
+	}
+	.legend,
+	.bottom,
+	.bottom > div {
+		flex-wrap: wrap;
+	}
+	.priceTitle b {
+		font-size: 18px;
+	}
+	.marketDetail .priceTitle b {
+		font-size: 21px;
+	}
+	.marketDetail .chart,
+	.chart {
+		height: 185px;
+	}
+	.rowLink {
+		font-size: 13px;
+	}
+	.headline,
+	.traderTime {
+		padding: 15px;
+	}
+	.pageTitle {
+		gap: 12px;
+		margin: 8px 0 18px;
+	}
+	.pageTitle h1 {
+		font-size: 29px;
+	}
+	.quoteLine {
+		gap: 7px;
+	}
+	.quoteLine strong {
+		font-size: 25px;
+	}
+	.quoteLine .muted {
+		font-size: 11px;
+	}
+	.bottom > div {
+		font-size: 11px;
+	}
+}
+@media (max-width: 385px) {
+	.shell {
+		width: calc(100% - 18px);
+	}
+	.mast {
+		gap: 0;
+	}
+	.brand {
+		font-size: 13px;
+		gap: 4px;
+	}
+	.heroBody {
+		padding: 16px;
+	}
+	.heroActions {
+		gap: 9px;
+	}
+	.heroMetric {
+		padding-left: 9px;
+	}
+	.terminal .primary {
+		font-size: 13px;
+		gap: 9px;
+		padding: 0 12px;
+	}
+	.panel {
+		padding: 12px;
+	}
+	.terminal h2 {
+		font-size: 18px;
+		gap: 5px;
+	}
+	.fissureRow,
+	.marketRow,
+	.baroRow,
+	.rewardRow,
+	.relicCell b,
+	.fissureRow time {
+		font-size: 11px;
+	}
+	.baroRow {
+		font-size: 10px;
+	}
+	.system .between > span {
+		font-size: 9px;
+	}
+	.trio b {
+		font-size: 14px;
+	}
+	.terminal .labels {
+		font-size: 8px;
+	}
+	.change {
+		font-size: 10px;
+	}
+	.legend span,
+	.legend small {
+		font-size: 10px;
+	}
+}

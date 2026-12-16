@@ -87,7 +87,6 @@ const rotationsUrl = withBase('/worlds/planet-rotations/');
 <script>
 	import {
 		preloadGlb,
-		scheduleIdlePreload,
 		subscribePreloadProgress,
 		type PreloadProgress,
 	} from '../utils/modelPreloader';
@@ -147,7 +146,6 @@ const rotationsUrl = withBase('/worlds/planet-rotations/');
 
 	if (modelUrl) {
 		subscribePreloadProgress(modelUrl, updatePreloadBadges);
-		scheduleIdlePreload(modelUrl, 1600);
 	}
 
 	async function ensureThreeScene() {

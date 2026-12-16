@@ -1,22 +1,23 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import react from '@astrojs/react';
 
-// Укажите ваш логин GitHub и название репозитория для публикации на GitHub Pages.
-// При деплое через GitHub Actions значения подставляются автоматически из окружения CI.
-// При использовании пользовательского домена (public/CNAME) сайт публикуется в корне '/'.
-const GITHUB_USERNAME = process.env.GITHUB_REPOSITORY_OWNER || 'iDominiqe';
+// Local preview by default. A deployed build must use the same origin as its data API.
+const GITHUB_USERNAME = process.env.GITHUB_REPOSITORY_OWNER || 'Beround-1';
 const REPO_NAME = process.env.GITHUB_REPOSITORY?.split('/')[1] || 'warframe';
 
-const site = 'https://warframe.idominiqe.com';
-const base = '/';
+const site = process.env.SITE_URL || 'http://127.0.0.1:' + (process.env.PORT || 4520);
+const base = process.env.BASE_PATH || '/';
 const repoUrl = `https://github.com/${GITHUB_USERNAME}/${REPO_NAME}`;
 
 // https://astro.build/config
 export default defineConfig({
 	site,
 	base,
+	vite: { server: { proxy: { '/api/tenno': 'http://127.0.0.1:' + (process.env.PORT || 4520) } } },
 	integrations: [
+		react(),
 		starlight({
 			title: 'Warframe Wiki',
 			description:
@@ -41,7 +42,7 @@ export default defineConfig({
 				},
 			],
 			editLink: {
-				baseUrl: `${repoUrl}/edit/main/`,
+				baseUrl: `${repoUrl}/edit/tenno-os/today/`,
 			},
 			lastUpdated: true,
 			customCss: [
@@ -63,13 +64,13 @@ export default defineConfig({
 					label: 'Главная и Кодекс',
 					items: [
 						{
-							label: 'Главная витрина',
+							label: 'Сегодня',
 							link: '/',
 						},
-					{
-						label: 'Сегодня',
-						slug: 'today',
-					},
+						{
+							label: 'Арсенал',
+							link: '/arsenal/',
+						},
 						{
 							label: 'Кодекс Вики',
 							slug: 'wiki',
