@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import {
 	ArrowRight,
 	Settings2,
@@ -25,6 +25,7 @@ import { Farm, Fissures } from './Farm';
 import { Market, MarketPreview } from './Market';
 import { Baro, VisitTime } from './Baro';
 import { Signals } from './Signals';
+const Builds = lazy(() => import('./Builds').then((x) => ({ default: x.Builds })));
 
 function Header({ m }: { m: Model }) {
 	const [open, set] = useState(false);
@@ -33,6 +34,7 @@ function Header({ m }: { m: Model }) {
 		['#farm', names.farm, Orbit],
 		['#market', names.market, ChartNoAxesCombined],
 		['#baro', names.baro, Store],
+		['#builds', names.builds, Newspaper],
 		[withBase('/arsenal/'), 'Арсенал', Shield],
 		[withBase('/wiki/'), 'Кодекс', BookOpen],
 	] as const;
@@ -136,6 +138,7 @@ function Hero({ m, art }: { m: Model; art: string }) {
 								/ч
 							</strong>
 							<span>
+								{m.reference ? 'WFInfo · ' : ''}
 								{m.options.acquire ? 'С добычей' : 'Из запаса'} · {best.duration + m.options.acquire} мин
 							</span>
 						</div>
@@ -152,26 +155,41 @@ function Hero({ m, art }: { m: Model; art: string }) {
 	);
 }
 function News({ m }: { m: Model }) {
+	const latest = m.feed.notes?.data[0];
 	return (
 		<section className="panel news">
-			<Head label="Что изменилось" icon={<Newspaper />} />
-			<a
-				className="headline"
-				href="https://www.warframe.com/en/patch-notes/pc/45-0-3"
-				rel="noopener noreferrer"
-				target="_blank"
-			>
-				<span className="kicker">15 ДЕК · ИСПРАВЛЕНИЯ 45.0.3</span>
-				<h3>
-					Мэг и разломы Omnia <ArrowUpRight size={17} />
-				</h3>
-				<p>
-					Для большинства снарядов вернули прежнее поведение в поле Мэг. В конвоях Omnia исправили сбой
-					при нехватке реагента.
-				</p>
-			</a>
+			<Head label="Что изменилось" icon={<Newspaper />} href="#builds" action="Сборки и патчи" />
+			{latest && latest.version !== '45.0.3' ? (
+				<a className="headline" href={latest.url} target="_blank" rel="noopener noreferrer">
+					<span className="kicker">{date(latest.at)} · PC</span>
+					<h3>
+						Патч {latest.version} <ArrowUpRight size={17} />
+					</h3>
+					<p>
+						{latest.topics.length
+							? 'Упоминаются ' + latest.topics.join(', ')
+							: 'Открыть изменения на сайте игры'}
+					</p>
+				</a>
+			) : (
+				<a
+					className="headline"
+					href="https://www.warframe.com/en/patch-notes/pc/45-0-3"
+					rel="noopener noreferrer"
+					target="_blank"
+				>
+					<span className="kicker">15 ДЕК · ИСПРАВЛЕНИЯ 45.0.3</span>
+					<h3>
+						Мэг и разломы Omnia <ArrowUpRight size={17} />
+					</h3>
+					<p>
+						Для большинства снарядов вернули прежнее поведение в поле Мэг. В конвоях Omnia исправили сбой
+						при нехватке реагента.
+					</p>
+				</a>
+			)}
 			{m.world?.news
-				.filter((n) => !n.link.endsWith('/45-0-3'))
+				.filter((n) => !n.link.endsWith('/' + (latest?.version ?? '45.0.3').replaceAll('.', '-')))
 				.slice(0, 3)
 				.map((n) => (
 					<RowLink key={n.link} href={n.link}>
@@ -186,7 +204,12 @@ function Status({ m }: { m: Model }) {
 	const [expanded, set] = useState(false);
 	const { feed, stale } = m;
 	const { fresh, total } = m.coverage;
-	const showDetails = Boolean(expanded || m.error || stale || feed.issues.length || m.archiveStale);
+	const fallback =
+		m.catalog?.tracked.filter(
+			(s) =>
+				!m.prices[s] && m.now - (m.books[s]?.at(-1)?.t ?? 0) < 6 * 3600000 && !m.feed.market.closed[s]
+		).length ?? 0;
+	const showDetails = Boolean(expanded || m.error || stale || feed.issues.includes('world'));
 	const ok = !!m.world && !m.error && !stale && !feed.issues.includes('world');
 	const label = m.loading
 		? 'Загрузка'
@@ -203,15 +226,16 @@ function Status({ m }: { m: Model }) {
 				<button onClick={() => set(!expanded)} aria-expanded={showDetails}>
 					<span className={ok ? 'dot' : 'dot offline'} />
 					{label}
+					{(feed.issues.length > 0 || m.archiveStale) && ok ? ' · часть данных недоступна' : ''}
 					{m.world && <span> · {clock(m.world.stamp)}</span>}
 				</button>
-				<span>PC + Crossplay</span>
+				<span>{feed.preview ? 'Превью · ' : ''}PC + Crossplay</span>
 			</div>
-			{fresh < total && (
+			{fresh + fallback < total && !m.reference && (
 				<div className="coverage">
-					<progress aria-label="Свежие цены" max={total} value={fresh} />
+					<progress aria-label="Свежие цены" max={total} value={fresh + fallback} />
 					<span>
-						Свежие цены · {fresh} из {total}
+						Проверено · {fresh + fallback} из {total}
 					</span>
 				</div>
 			)}
@@ -229,18 +253,27 @@ function Status({ m }: { m: Model }) {
 						{feed.catalog ? date(feed.catalog.at, true) : 'нет данных'} · Баро ·{' '}
 						{feed.visits ? date(feed.visits.at, true) : 'нет данных'}
 					</p>
+					{feed.preview && <p>Закрытое превью. Сводки обновляются, пока сайт открыт.</p>}
+					{feed.marketRetryAt && feed.marketRetryAt > m.now && (
+						<p className="warning">
+							Warframe.market отклонил запрос. Следующая попытка не раньше{' '}
+							{date(feed.marketRetryAt, true)}. При нехватке свежих цен используем отдельные оценки
+							WFInfo.
+						</p>
+					)}
 					<p>
-						Обновлено за последние 4 ч · {fresh} из {total} предметов. Снимки объявлений ·{' '}
-						{Object.keys(m.books).length}. Время местное, ось графика в UTC.
+						История за последние 4 ч · {fresh} из {total} предметов. Только объявления · {fallback}.
+						Снимки объявлений · {Object.keys(m.books).length}. Время местное, ось графика в UTC.
 					</p>
 					{m.error && (
 						<p className="warning">Сервер временно недоступен. Повторим попытку автоматически.</p>
 					)}
 					{m.archiveStale && <p className="warning">Архив Баро не обновлялся больше суток.</p>}
-					{feed.issues.length > 0 && (
+					{feed.issues.some((s) => s !== 'market' || !feed.marketRetryAt) && (
 						<p className="warning">
-							Не все источники ответили · {feed.issues.join(', ')}. Используем последние сохранённые
-							данные.
+							Не все источники ответили ·{' '}
+							{feed.issues.filter((s) => s !== 'market' || !feed.marketRetryAt).join(', ')}. Используем
+							последние сохранённые данные.
 						</p>
 					)}
 				</div>
@@ -288,6 +321,10 @@ export default function Terminal({ art }: { art: string }) {
 					<Farm m={m} />
 				) : m.tab === 'market' ? (
 					<Market m={m} />
+				) : m.tab === 'builds' ? (
+					<Suspense fallback={<p className="empty">Загружаем сборки…</p>}>
+						<Builds m={m} />
+					</Suspense>
 				) : (
 					<Baro m={m} />
 				)}

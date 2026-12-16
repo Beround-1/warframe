@@ -7,7 +7,7 @@ import react from '@astrojs/react';
 const GITHUB_USERNAME = process.env.GITHUB_REPOSITORY_OWNER || 'Beround-1';
 const REPO_NAME = process.env.GITHUB_REPOSITORY?.split('/')[1] || 'warframe';
 
-const site = process.env.SITE_URL || 'http://127.0.0.1:' + (process.env.PORT || 4520);
+const site = process.env.SITE_URL || 'http://127.0.0.1:' + (process.env.PORT || 4521);
 const base = process.env.BASE_PATH || '/';
 const repoUrl = `https://github.com/${GITHUB_USERNAME}/${REPO_NAME}`;
 
@@ -15,7 +15,7 @@ const repoUrl = `https://github.com/${GITHUB_USERNAME}/${REPO_NAME}`;
 export default defineConfig({
 	site,
 	base,
-	vite: { server: { proxy: { '/api/tenno': 'http://127.0.0.1:' + (process.env.PORT || 4520) } } },
+	vite: { server: { proxy: { '/api/tenno': 'http://127.0.0.1:' + (process.env.PORT || 4521) } } },
 	integrations: [
 		react(),
 		starlight({

@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not defined PORT set "PORT=4520"
+if not defined PORT set "PORT=4521"
 where node >nul 2>nul
 if errorlevel 1 goto :missing
 node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/tenno/status',{signal:AbortSignal.timeout(1200)}).then(r=>r.json()).then(s=>process.exit(s.version==='ev-1'?0:1)).catch(()=>process.exit(1))"

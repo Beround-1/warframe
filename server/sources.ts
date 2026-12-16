@@ -6,6 +6,7 @@ import {
 	type Visit,
 	type Offer,
 	type Item,
+	type Method,
 	type Catalog,
 	type Relic,
 	type Series,
@@ -17,6 +18,7 @@ type MarketItem = {
 	slug: string;
 	ducats?: number;
 	maxRank?: number;
+	subtypes?: string[];
 	tags: string[];
 	i18n: { en: { name: string }; ru?: { name: string } };
 };
@@ -83,6 +85,28 @@ function normalize(name: string) {
 	return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+const methodRules: Record<string, [string, string, string, number]> = {
+	Spy: ['Шпионаж', '3 хранилища', 'ABC', 6],
+	'Sanctuary Onslaught': ['Резня в Святилище', '8 зон', 'AABC', 22],
+	Alchemy: ['Алхимия', '4 тигля', 'AABC', 16],
+	'Void Cascade': ['Каскад Бездны', '16 экзолайзеров', 'AABC', 15],
+};
+function marketItem(item: MarketItem): Item {
+	const tag = ['set', 'relic', 'arcane_enhancement', 'mod', 'prime', 'weapon'].find((t) =>
+		item.tags.includes(t)
+	);
+	return {
+		name: item.i18n.en.name,
+		ru: item.i18n.ru?.name || item.i18n.en.name,
+		slug: item.slug,
+		ducats: item.ducats,
+		group: tag ?? 'other',
+		rank: item.maxRank ? (item.tags.includes('parazon') ? item.maxRank : 0) : undefined,
+		subtype: item.subtypes?.[0],
+		sculpture: item.tags.includes('ayatan_sculpture') || undefined,
+	};
+}
+
 export function readCatalog(
 	drops: Drops[],
 	missions: Record<string, Record<string, Mission>>,
@@ -92,21 +116,20 @@ export function readCatalog(
 	const items: Record<string, Item> = {};
 	const lookup = new Map(market.map((i) => [normalize(i.i18n.en.name), i]));
 	const tracked = new Set<string>();
+	const methods: Method[] = [];
+	for (const item of market) {
+		if (/^[a-z0-9_]+$/.test(item.slug) && !Object.hasOwn(Object.prototype, item.slug))
+			items[item.slug] = marketItem(item);
+	}
 	function register(name: string) {
 		const item = lookup.get(normalize(name));
 		const key = item?.slug ?? 'drop-' + normalize(name);
-		items[key] = {
-			name,
-			ru: item?.i18n.ru?.name || name,
-			slug: item?.slug,
-			ducats: item?.ducats,
-			rank: item?.maxRank ? (item.tags.includes('parazon') ? item.maxRank : 0) : undefined,
-		};
+		items[key] ??= { name, ru: name };
 		return key;
 	}
 	for (const { name } of offers) {
 		const item = lookup.get(normalize(name));
-		if (item?.tags.includes('mod') && tracked.size < 32) tracked.add(register(name));
+		if (item?.tags.includes('mod')) tracked.add(register(name));
 	}
 	const all = new Map<string, Relic>();
 	for (const drop of drops) {
@@ -158,6 +181,38 @@ export function readCatalog(
 		for (const [node, m] of Object.entries(nodes)) {
 			if (!m.rewards || m.isEvent) continue;
 			const groups = Array.isArray(m.rewards) ? { '': m.rewards } : m.rewards;
+			const rule = methodRules[m.gameMode];
+			if (
+				rule &&
+				['A', 'B', 'C'].every(
+					(k) =>
+						Array.isArray(groups[k]) && Math.abs(groups[k].reduce((s, x) => s + x.chance, 0) - 100) < 0.3
+				)
+			) {
+				const [mode, objective, rotation, minutes] = rule;
+				const rewards = ['A', 'B', 'C'].flatMap((letter) =>
+					groups[letter].flatMap(({ itemName, chance }) => {
+						const item = lookup.get(normalize(itemName));
+						if (
+							!item ||
+							!(chance > 0) ||
+							item.tags.includes('relic') ||
+							!['mod', 'arcane_enhancement', 'component', 'blueprint'].some((t) => item.tags.includes(t))
+						)
+							return [];
+						return [{ key: item.slug, chance, rotation: letter }];
+					})
+				);
+				if (rewards.length)
+					methods.push({
+						node: node + ' · ' + planet,
+						mode,
+						objective,
+						rotation,
+						minutes,
+						drops: rewards,
+					});
+			}
 			for (const [rotation, entries] of Object.entries(groups)) {
 				if (!Array.isArray(entries)) continue;
 				const totals = new Map<string, number>();
@@ -188,16 +243,27 @@ export function readCatalog(
 		for (const w of r.rewards) if (items[w.key].slug && !w.bound) tracked.add(w.key);
 	}
 	if (relics.length < 100 || !relics.some((r) => r.sources.length)) throw Error('Incomplete drops');
-	return { relics, items, tracked: [...tracked] };
+	for (const method of methods) for (const w of method.drops) tracked.add(w.key);
+	return { relics, items, tracked: [...tracked], methods };
 }
 
-type RawPoint = { datetime: string; mod_rank?: number; volume: number; wa_price: number };
+type RawPoint = {
+	datetime: string;
+	mod_rank?: number;
+	volume: number;
+	wa_price: number;
+	subtype?: string;
+	amber_stars?: number;
+	cyan_stars?: number;
+};
 type History = { payload: { statistics_closed: { '48hours': RawPoint[]; '90days': RawPoint[] } } };
-export function readClosed(raw: History, rank?: number): Series {
+export function readClosed(raw: History, rank?: number, item?: Item): Series {
 	const data = raw.payload.statistics_closed;
 	function points(rows: RawPoint[]) {
 		const series = new Map<number, Point>();
 		for (const r of rows) {
+			if (item?.subtype && r.subtype !== item.subtype) continue;
+			if (item?.sculpture && (r.amber_stars !== 0 || r.cyan_stars !== 0)) continue;
 			const t = Date.parse(r.datetime);
 			if (rank !== r.mod_rank || !Number.isFinite(t) || !(r.wa_price > 0 && r.volume > 0)) continue;
 			series.set(t, { t, price: r.wa_price, volume: r.volume });
@@ -211,15 +277,21 @@ export function readClosed(raw: History, rank?: number): Series {
 }
 
 type Order = {
+	subtype?: string;
+	amberStars?: number;
+	cyanStars?: number;
+	perTrade?: number;
 	rank?: number;
 	platinum: number;
 	visible: boolean;
 	type: string;
 	user: { status: string };
 };
-export function readBook(raw: { data: Order[] }, t: number, rank?: number): Quote {
+export function readBook(raw: { data: Order[] }, t: number, rank?: number, item?: Item): Quote {
 	const book: Quote = { t: Math.floor(t / HOUR) * HOUR, buyers: 0, sellers: 0 };
 	for (const o of raw.data) {
+		if (item?.subtype && o.subtype !== item.subtype) continue;
+		if (item?.sculpture && (o.amberStars !== 0 || o.cyanStars !== 0)) continue;
 		if (
 			o.rank !== rank ||
 			!o.visible ||
@@ -229,10 +301,26 @@ export function readBook(raw: { data: Order[] }, t: number, rank?: number): Quot
 			continue;
 		if (o.type === 'buy') {
 			book.buyers++;
-			book.bid = Math.max(book.bid ?? 0, o.platinum);
+			if (
+				!book.bid ||
+				o.platinum > book.bid ||
+				(o.platinum === book.bid && (o.perTrade ?? 1) < (book.bidUnits ?? 1))
+			) {
+				book.bid = o.platinum;
+				if (o.perTrade) book.bidUnits = o.perTrade;
+				else delete book.bidUnits;
+			}
 		} else if (o.type === 'sell') {
 			book.sellers++;
-			book.ask = Math.min(book.ask ?? Infinity, o.platinum);
+			if (
+				!book.ask ||
+				o.platinum < book.ask ||
+				(o.platinum === book.ask && (o.perTrade ?? 1) < (book.askUnits ?? 1))
+			) {
+				book.ask = o.platinum;
+				if (o.perTrade) book.askUnits = o.perTrade;
+				else delete book.askUnits;
+			}
 		}
 	}
 	return book;

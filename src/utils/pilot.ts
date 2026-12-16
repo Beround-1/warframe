@@ -37,7 +37,10 @@ export async function mountPilot(panel: HTMLElement) {
 	scene.environmentIntensity = 0.55;
 	const key = new DirectionalLight(0xffebd9, 2.6);
 	key.position.set(-2, 4, 3);
-	const rim = new DirectionalLight(0xff7585, 3.4);
+	const rim = new DirectionalLight(
+		panel.dataset.pilot === 'Nadir' ? 0x55baff : panel.dataset.pilot === 'Cirrus' ? 0x4cffba : 0xff7585,
+		3.4
+	);
 	rim.position.set(2, 1, -2);
 	scene.add(key, rim, new HemisphereLight(0xfffaff, 0x97b7ef, 1.15), gltf.scene);
 	const camera = new PerspectiveCamera(30, 1, 0.01, 30);
@@ -98,7 +101,9 @@ export async function mountPilot(panel: HTMLElement) {
 	canvas.tabIndex = 0;
 	canvas.setAttribute(
 		'aria-label',
-		'Модель пилота Aster. Стрелки поворачивают, пробел включает паузу, Home сбрасывает вид.'
+		'Модель пилота ' +
+			panel.dataset.pilot +
+			'. Стрелки поворачивают, пробел включает паузу, Home сбрасывает вид.'
 	);
 	canvas.addEventListener('keydown', (e) => {
 		if (e.key === ' ') play.click();

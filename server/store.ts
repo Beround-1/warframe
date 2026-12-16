@@ -6,7 +6,11 @@ import {
 	type Quote,
 	type Visit,
 	type Market,
+	type Item,
 } from '../src/utils/tenno.ts';
+
+export const storageKey = (slug: string, item?: Item) =>
+	item?.subtype ? slug + '#' + item.subtype : item?.sculpture ? slug + '#empty' : slug;
 
 export async function openStore(path?: string) {
 	const db = new PGlite(path);
@@ -62,7 +66,10 @@ export async function openStore(path?: string) {
 				[slug, rank ?? -1, source, bucket, now, JSON.stringify(data)]
 			);
 		},
-		async market(now: number, ranks: Record<string, { rank?: number }>) {
+		async market(now: number, ranks: Record<string, { rank?: number } & Partial<Item>>) {
+			const keys = new Map(
+				Object.entries(ranks).map(([key, info]) => [storageKey(key, info as Item), key])
+			);
 			const market: Market = { closed: {}, books: {} };
 			await db.query('DELETE FROM prices WHERE fetched < $1', [now - 93 * DAY]);
 			const { rows } = await db.query<{
@@ -75,8 +82,9 @@ export async function openStore(path?: string) {
 				SELECT * FROM prices WHERE market='pc-crossplay' AND (bucket=0 OR bucket>$1) ORDER BY bucket`,
 				[now - 31 * DAY]
 			);
-			for (const { slug, rank, fetched, payload } of rows) {
-				if (!(slug in ranks) || (ranks[slug].rank ?? -1) !== rank) continue;
+			for (const { slug: identity, rank, fetched, payload } of rows) {
+				const slug = keys.get(identity);
+				if (!slug || (ranks[slug].rank ?? -1) !== rank) continue;
 				if ('hourly' in payload) market.closed[slug] = { at: fetched, data: payload };
 				else (market.books[slug] ??= []).push(payload);
 			}

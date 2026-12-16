@@ -10,12 +10,23 @@ import {
 	Star,
 } from 'lucide-react';
 import { HOUR, DAY, impact, type Visit, type Point } from '../../utils/tenno';
-import { withBase } from '../../utils/url';
 import { Change, Head, Plat, Period, Watch, Outside, RelicIcon, RowLink } from './Atoms';
 import { date, itemUrl, num, route, type Model } from './model';
+import { Forecast, MarketNav, Reports } from './Research';
+import { loadouts } from '../../data/loadouts';
 
 const Chart = lazy(() => import('./PriceChart'));
 const categories = ['Объём', 'Рост', 'Снижение', 'Дорогие', 'Избранное'];
+const groups: Record<string, string> = {
+	all: 'Все категории',
+	set: 'Наборы',
+	mod: 'Моды',
+	arcane_enhancement: 'Мистификаторы',
+	prime: 'Детали Прайм',
+	relic: 'Реликвии',
+	weapon: 'Оружие',
+	other: 'Прочее',
+};
 const patch = { t: Date.parse('2026-12-09T00:00:00Z'), label: 'Тау 45.0' };
 function history(m: Model, key: string) {
 	return m.visits.filter((v) => v.offers.some((o) => m.lookup(o.name) === key));
@@ -32,17 +43,23 @@ function Name({ m, slug }: { m: Model; slug: string }) {
 		</span>
 	);
 }
-function ranked(m: Model, mode: number, q = '') {
+function ranked(m: Model, mode: number, q = '', group = 'all', directory = false) {
 	const catalog = m.catalog;
 	if (!catalog) return [];
-	const source = mode === 4 ? m.favorites.filter((k) => catalog.items[k]?.slug) : catalog.tracked;
+	const source =
+		mode === 4
+			? m.favorites.filter((k) => catalog.items[k]?.slug)
+			: directory
+				? Object.keys(catalog.items).filter((s) => catalog.items[s].slug)
+				: catalog.tracked;
 	return source
 		.filter((k) => {
 			const p = m.prices[k],
 				item = catalog.items[k];
+			if (group !== 'all' && item.group !== group) return false;
 			if (![item.name, item.ru].join(' ').toLowerCase().includes(q.toLowerCase().trim())) return false;
 			if (mode === 4) return true;
-			if (p?.stale) return mode === 0;
+			if (p?.stale || !p?.usable) return mode === 0;
 			if (mode === 1 || mode === 2)
 				return (
 					p && p.volume >= 5 && p.n >= 2 && (mode === 1 ? (p.change ?? 0) > 0 : (p.change ?? 0) < 0)
@@ -70,6 +87,7 @@ function Quotes({ m, slug }: { m: Model; slug: string }) {
 						{num(book.bid)} <Plat />
 					</strong>
 					<small>{book.buyers} заявок</small>
+					{(book.bidUnits ?? 1) > 1 && <small>По {book.bidUnits} за обмен</small>}
 				</div>
 				<div>
 					<small>Продают от</small>
@@ -77,6 +95,7 @@ function Quotes({ m, slug }: { m: Model; slug: string }) {
 						{num(book.ask)} <Plat />
 					</strong>
 					<small>{book.sellers} предложений</small>
+					{(book.askUnits ?? 1) > 1 && <small>По {book.askUnits} за обмен</small>}
 				</div>
 			</div>
 			<p className="help">
@@ -91,19 +110,38 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 	const stat = m.prices[slug];
 	const d = m.options.days;
 	const step = d === 1 ? HOUR : DAY;
-	const book = !stat;
-	const end = Math.floor(m.now / step) * step + (book ? step : 0);
+	const reference = m.feed.primes?.data[slug];
+	const referenceAt = m.feed.primes?.at;
+	const freshBook = (m.books[slug]?.at(-1)?.t ?? 0) > m.now - 6 * HOUR;
+	const prime = !!(
+		reference &&
+		referenceAt &&
+		m.now - referenceAt < 6 * HOUR &&
+		(!stat || stat.stale) &&
+		!freshBook
+	);
+	const primeHistory = m.details[slug]?.primeHistory;
+	const book = !prime && (!stat || (!!stat.stale && freshBook));
+	const end = Math.floor(m.now / step) * step + (book || prime ? step : 0);
 	const snapshots = m.books[slug];
 	const records = useMemo(() => {
-		if (stat) return stat.rows;
 		const groups = new Map<number, Point>();
+		if (prime && reference && referenceAt) {
+			const latest = { t: referenceAt, price: reference.avg, volume: reference.today };
+			for (const p of [...(primeHistory ?? []), latest].sort((a, b) => a.t - b.t)) {
+				const t = Math.floor(p.t / step) * step;
+				if (t >= end - d * DAY && t < end) groups.set(t, p);
+			}
+			return [...groups.values()];
+		}
+		if (!book && stat) return stat.rows;
 		for (const snap of snapshots ?? []) {
 			const t = Math.floor(snap.t / step) * step;
 			if (snap.ask && t >= end - d * DAY && t < end)
 				groups.set(t, { t, price: snap.ask, volume: snap.sellers });
 		}
 		return [...groups.values()];
-	}, [snapshots, stat, step, d, end]);
+	}, [snapshots, stat, step, d, end, book, prime, primeHistory, reference, referenceAt]);
 	if (!item)
 		return (
 			<p className="empty">
@@ -113,15 +151,29 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 			</p>
 		);
 	const events = [
-		...(d === 1 ? [] : [patch]),
+		...(d === 1 ? [] : (m.feed.notes?.data.map((n) => ({ t: n.at, label: n.version })) ?? [patch])),
 		...(m.world?.news ?? []).flatMap((n) => {
 			const version = n.link.match(/\/patch-notes\/pc\/(\d+-\d+-\d+)/)?.[1];
-			return version && version !== '45-0-0' ? [{ t: n.at, label: version.replaceAll('-', '.') }] : [];
+			return version && !m.feed.notes && version !== '45-0-0'
+				? [{ t: n.at, label: version.replaceAll('-', '.') }]
+				: [];
 		}),
 		...history(m, slug).map((v) => ({ t: v.start, label: 'Баро' })),
 	];
 	const periods = d === 1 ? 24 : d;
-	const price = stat?.price ?? records.at(-1)?.price;
+	const price = book || prime ? records.at(-1)?.price : stat?.price;
+	const paused = (m.feed.marketRetryAt ?? 0) > m.now;
+	const unopened = !compact && m.id !== slug && !stat && !snapshots?.length && !prime && !paused;
+	if (unopened)
+		return (
+			<>
+				<Name m={m} slug={slug} />
+				<p className="help">Цены этого предмета загружаются по запросу.</p>
+				<a className="textLink" href={itemUrl(slug)}>
+					Загрузить цены и объявления <ChevronRight size={16} />
+				</a>
+			</>
+		);
 	return (
 		<>
 			<div className="between priceTitle">
@@ -135,39 +187,111 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 				)}
 				<Watch m={m} slug={slug} />
 			</div>
-			<div className="quoteLine">
-				<strong>
-					{num(price, 2)} <Plat />
-				</strong>
-				<Change n={stat?.change} />
-				<span className="muted">{book ? 'Мин. предложение' : 'Объём ' + num(stat?.volume)}</span>
-			</div>
+			{(item.subtype || item.sculpture) && (
+				<small className="muted">Вариант · {item.sculpture ? 'Без звёзд' : item.subtype}</small>
+			)}
+			{m.fetching === slug && (
+				<p role="status" className="help">
+					{paused ? 'Читаем сохранённые снимки…' : 'Запрашиваем историю и объявления…'}
+				</p>
+			)}
+			{prime && !compact && m.id !== slug && (
+				<a className="textLink" href={itemUrl(slug)}>
+					{paused ? 'Открыть историю WFInfo' : 'Загрузить цены и объявления'} <ChevronRight size={16} />
+				</a>
+			)}
+			{!paused && m.failedItem === slug && (
+				<p role="status" className="warning">
+					Не удалось получить свежую цену.{' '}
+					<button className="textLink" onClick={m.retry}>
+						Повторить
+					</button>
+				</p>
+			)}
+			{paused && !compact && (!stat || stat.stale) && (
+				<p className="warning">
+					Обновление Warframe.market приостановлено до {date(m.feed.marketRetryAt!, true)}.{' '}
+					{prime
+						? 'Доступна отдельная сводка WFInfo.'
+						: 'Актуальные объявления можно открыть по ссылке ниже.'}
+				</p>
+			)}
+			{records.length > 0 && (
+				<div className="quoteLine">
+					<strong>
+						{num(price, 2)} <Plat />
+					</strong>
+					<Change n={book || prime ? undefined : stat?.change} />
+					<span className="muted">
+						{prime ? 'Оценка WFInfo' : book ? 'Мин. предложение' : 'Объём ' + num(stat?.volume)}
+					</span>
+				</div>
+			)}
 			{records.length ? (
 				<Suspense fallback={<div className="chart skeleton" />}>
-					<Chart rows={records} events={JSON.stringify(events)} days={d} end={end} book={book} />
+					<Chart
+						rows={records}
+						events={JSON.stringify(events)}
+						days={d}
+						end={end}
+						book={book}
+						prime={prime}
+					/>
 				</Suspense>
 			) : (
-				<p className="empty">За этот период нет цен. Выбери другое окно или проверь объявления.</p>
+				m.fetching !== slug && (
+					<p className="empty">За этот период нет цен. Выбери другое окно или проверь объявления.</p>
+				)
 			)}
-			<div className="legend">
-				<span>{book ? 'Мин. цена' : 'Средняя цена'}</span>
-				<span>{book ? 'Объявления' : 'Объём'}</span>
-				<small>
-					{records.length} из {periods} {d === 1 ? 'ч' : 'дн.'} · UTC
-				</small>
-			</div>
-			{stat?.stale && <p className="warning">Старая выборка · {date(stat.at, true)}</p>}
+			{records.length > 0 && (
+				<div className="legend">
+					<span>{prime ? 'WFInfo' : book ? 'Мин. цена' : 'Средняя цена'}</span>
+					<span>{prime ? 'Объём за день' : book ? 'Объявления' : 'Объём'}</span>
+					<small>
+						{records.length} из {periods} {d === 1 ? 'ч' : 'дн.'} · UTC
+					</small>
+				</div>
+			)}
+			{stat?.stale && !prime && <p className="warning">Старая выборка · {date(stat.at, true)}</p>}
+			{prime && reference && referenceAt && (
+				<p className="help">
+					WFInfo · {date(referenceAt, true)}. Объём с начала дня на момент снимка ·{' '}
+					{num(reference.today)}. Берём последний снимок каждого интервала. Пропуски оставляем пустыми.
+				</p>
+			)}
+			{!prime &&
+				reference &&
+				(!stat || stat.stale) &&
+				m.feed.primes &&
+				m.now - m.feed.primes.at < 6 * HOUR && (
+					<div className="offerHint">
+						<b>
+							Оценка WFInfo · {num(reference.avg)} <Plat />
+						</b>
+						<p>
+							Объём сегодня · {num(reference.today)}. Получено {date(m.feed.primes.at, true)}. Эта сводка
+							считается отдельно от графика.
+						</p>
+					</div>
+				)}
+			{!prime && !book && stat && !stat.usable && (
+				<p className="warning">
+					Мало наблюдений или резкий выброс. Эта цена исключена из расчёта дохода.
+				</p>
+			)}
 			{!compact && (
 				<>
-					<p className="help">
-						{stat
-							? 'Закрытые ордера · ' +
-								date(stat.at, true) +
-								'. Цена взвешена по объёму. Изменение к предыдущему окну. Объём — ' +
-								num(stat.volume) +
-								' ед. Это косвенный показатель спроса. Фактические сделки в игре не проверяются.'
-							: 'Истории закрытых ордеров нет. Показана минимальная цена продажи и число предложений по последнему снимку каждого интервала.'}
-					</p>
+					{!prime && !!records.length && (
+						<p className="help">
+							{!book && stat
+								? 'Закрытые ордера · ' +
+									date(stat.at, true) +
+									'. Цена взвешена по объёму. Изменение к предыдущему окну. Объём — ' +
+									num(stat.volume) +
+									' ед. Это косвенный показатель спроса. Фактические сделки в игре не проверяются.'
+								: 'Показана минимальная цена продажи и число предложений по последнему снимку каждого интервала.'}
+						</p>
+					)}
 					<Quotes m={m} slug={slug} />
 					<div className="between actions">
 						<Outside url={'https://warframe.market/items/' + slug}>На Warframe.market</Outside>
@@ -181,6 +305,40 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 
 export function MarketPreview({ m }: { m: Model }) {
 	const [chosen, setChosen] = useState('');
+	if (m.reference && m.feed.primes) {
+		const refs = Object.entries(m.feed.primes.data)
+			.filter(([slug]) => m.catalog?.items[slug])
+			.sort((a, b) => b[1].today - a[1].today)
+			.slice(0, 5);
+		return (
+			<section className="panel marketPreview">
+				<Head
+					icon={<ChartNoAxesCombined />}
+					label="Прайм-рынок"
+					href="#market/prime"
+					action="Все цены"
+				/>
+				<p className="help">
+					WFInfo · {date(m.feed.primes.at, true)}. Оценка и объём за текущий день. История закрытых
+					ордеров устарела или неполна.
+				</p>
+				{refs.map(([slug, p]) => (
+					<a className="earnRow" href={itemUrl(slug)} key={slug}>
+						<div>
+							<b>{m.catalog?.items[slug]?.ru}</b>
+							<small>Объём · {num(p.today)}</small>
+						</div>
+						<strong>
+							{num(p.avg)} <Plat />
+						</strong>
+						<span className="meter">
+							<i style={{ width: (100 * p.today) / Math.max(1, refs[0][1].today) + '%' }} />
+						</span>
+					</a>
+				))}
+			</section>
+		);
+	}
 	const keys = ranked(m, 0)
 		.filter((k) => m.prices[k] && !m.prices[k]?.stale)
 		.slice(0, 4);
@@ -248,7 +406,8 @@ function Related({ m, slug }: { m: Model; slug: string }) {
 		.map((v) => impact(points, v.start)?.price)
 		.filter((x): x is number => x !== undefined);
 	const relics = m.all.filter((x) => x.r.rewards.some((w) => w.key === slug));
-	const used = ['primed_continuity', 'primed_flow'].includes(slug);
+	const used = loadouts.filter((b) => b.mods.some((name) => m.lookup(name) === slug));
+	const methods = m.catalog?.methods?.filter((method) => method.drops.some((w) => w.key === slug)) ?? [];
 	return (
 		<>
 			{visits.length > 0 && (
@@ -287,9 +446,24 @@ function Related({ m, slug }: { m: Model; slug: string }) {
 					</div>
 				</section>
 			)}
-			{used && (
+			{!!methods.length && (
 				<section className="panel">
-					<RowLink href={withBase('/warframes/volt/#farm-build')}>Сборка Вольта для фарма</RowLink>
+					<Head icon={<Gem />} label="Миссии" count={methods.length} />
+					{methods.map((method) => (
+						<RowLink key={method.node} href={'#farm/compare/' + encodeURIComponent(method.node)}>
+							{method.node} · {method.mode}
+						</RowLink>
+					))}
+				</section>
+			)}
+			{used.length > 0 && (
+				<section className="panel">
+					<Head icon={<Activity />} label="Сборки с этим модом" />
+					{used.map((b) => (
+						<RowLink key={b.id} href={'#builds/' + b.id}>
+							{b.name} · {b.task}
+						</RowLink>
+					))}
 				</section>
 			)}
 		</>
@@ -298,8 +472,14 @@ function Related({ m, slug }: { m: Model; slug: string }) {
 export function Market({ m }: { m: Model }) {
 	const [category, set] = useState(0);
 	const [query, search] = useState('');
-	const keys = ranked(m, category, query);
-	const slug = m.id && m.catalog?.items[m.id]?.slug ? m.id : (keys[0] ?? ranked(m, 0)[0]);
+	const [group, setGroup] = useState('all');
+	const [limit, show] = useState(60);
+	const keys = useMemo(
+		() => ranked(m, category, query, group, true),
+		[m.prices, m.catalog, m.favorites, query, group, category]
+	);
+	if (m.id === 'prime' || m.id === 'rivens') return <Reports key={m.id} m={m} />;
+	const slug = m.id && m.catalog?.items[m.id]?.slug ? m.id : keys[0];
 	return (
 		<>
 			<div className="pageTitle">
@@ -309,9 +489,25 @@ export function Market({ m }: { m: Model }) {
 				</div>
 				<Period m={m} long />
 			</div>
+			<MarketNav />
 			<div className="columns marketPage">
 				<section className="panel directory">
 					<Head icon={<TrendingUp />} label="Предметы" count={keys.length} />
+					<select
+						className="directorySelect"
+						value={group}
+						onChange={(e) => {
+							setGroup(e.target.value);
+							show(60);
+						}}
+						aria-label="Категория предмета"
+					>
+						{Object.entries(groups).map(([k, v]) => (
+							<option value={k} key={k}>
+								{v}
+							</option>
+						))}
+					</select>
 					<label className="search">
 						<Search size={18} />
 						<input
@@ -319,17 +515,33 @@ export function Market({ m }: { m: Model }) {
 							placeholder="Название на русском или английском"
 							aria-label="Поиск предмета"
 							value={query}
-							onChange={(e) => search(e.target.value)}
+							onChange={(e) => {
+								search(e.target.value);
+								show(60);
+							}}
 						/>
 					</label>
 					<div className="chips">
 						{categories.map((name, i) => (
-							<button aria-pressed={category === i} key={name} onClick={() => set(i)}>
+							<button
+								aria-pressed={category === i}
+								key={name}
+								onClick={() => {
+									set(i);
+									show(60);
+								}}
+							>
 								{i === 4 && <Star size={14} />}
 								{name}
 							</button>
 						))}
 					</div>
+					{category === 0 && (
+						<p className="help">
+							Автосбор по {m.coverage.total} позициям. Остальные цены загружаются при открытии. Рейтинги
+							учитывают только загруженные данные.
+						</p>
+					)}
 					{(category === 1 || category === 2) && (
 						<p className="help">
 							От пяти единиц за период и двух точек. Динамика к предыдущему периоду.
@@ -342,7 +554,7 @@ export function Market({ m }: { m: Model }) {
 						<span>Δ %</span>
 					</div>
 					<div className="scrollList">
-						{keys.map((k) => (
+						{keys.slice(0, limit).map((k) => (
 							<a
 								key={k}
 								href={itemUrl(k)}
@@ -352,18 +564,29 @@ export function Market({ m }: { m: Model }) {
 								<Name m={m} slug={k} />
 								<span>{m.prices[k]?.stale ? 'Архив' : num(m.prices[k]?.volume)}</span>
 								<b>
-									{num(m.prices[k]?.price)} <Plat />
+									{m.prices[k] ? (
+										<>
+											{num(m.prices[k]?.price)} <Plat />
+										</>
+									) : (
+										<ChevronRight size={16} />
+									)}
 								</b>
 								<Change n={m.prices[k]?.stale ? undefined : m.prices[k]?.change} />
 							</a>
 						))}
+						{keys.length > limit && (
+							<button className="textLink" onClick={() => show(limit + 60)}>
+								Показать ещё · {keys.length - limit}
+							</button>
+						)}
 						{!keys.length && (
 							<p className="empty">
 								{m.loading
 									? 'Получаем данные…'
 									: category === 4
 										? 'Добавляй предметы звёздочкой у графика.'
-										: 'Нет совпадений в отслеживаемом каталоге.'}
+										: 'Нет совпадений. Сбрось фильтр или измени запрос.'}
 							</p>
 						)}
 					</div>
@@ -371,12 +594,21 @@ export function Market({ m }: { m: Model }) {
 				<div className="stack detail">
 					<section className="panel marketDetail">
 						<Head icon={<Activity />} label="Динамика цены" />
-						<Price m={m} slug={slug} />
+						{!slug && m.catalog ? (
+							<p className="empty">Выбери предмет из каталога.</p>
+						) : (
+							<Price m={m} slug={slug} />
+						)}
 						<a className="backMobile" href="#market">
 							К списку предметов
 						</a>
 					</section>
-					{slug && <Related m={m} slug={slug} />}
+					{slug && (
+						<>
+							<Forecast m={m} slug={slug} />
+							<Related m={m} slug={slug} />
+						</>
+					)}
 				</div>
 			</div>
 		</>

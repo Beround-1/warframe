@@ -7,14 +7,16 @@ import {
 	freshness,
 	HOUR,
 	type Feed,
+	type Detail,
 	type Relic,
 	type WindowSize,
 } from '../../utils/tenno';
 import { displayFissure, type Fissure } from '../../utils/fissures';
 import { withBase } from '../../utils/url';
+import { farmBaseline } from '../../utils/analysis';
 
 export const modes = { normal: 'Обычный', 'steel-path': 'Стальной путь', storm: 'Буря Бездны' };
-export const names = { today: 'Сегодня', farm: 'Фарм', market: 'Рынок', baro: 'Баро' };
+export const names = { today: 'Сегодня', farm: 'Фарм', market: 'Рынок', baro: 'Баро', builds: 'Сборки' };
 export type Tab = keyof typeof names;
 export const route = (f?: Fissure, relic?: Relic) =>
 	'#farm/' + (f?.id ?? '-') + '/' + encodeURIComponent(relic?.id ?? '');
@@ -52,7 +54,10 @@ const initial = { days: 1 as WindowSize, rank: 0, party: 1, run: 0, acquire: 0 }
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 export const available = (r: Relic) => !!r.sources.length || r.id === 'Requiem Eterna';
 export function useTerminal() {
-	const [feed, setFeed] = useState<Feed>(empty);
+	const [base, setFeed] = useState<Feed>(empty);
+	const [details, saveDetails] = useState<Record<string, Detail>>({});
+	const [fetching, setFetching] = useState('');
+	const [failedItem, setFailed] = useState('');
 	const [now, setNow] = useState(0);
 	const [hash, setHash] = useState('');
 	const [options, setOptions] = useState(initial);
@@ -72,7 +77,7 @@ export function useTerminal() {
 		tick();
 		const timer = setInterval(() => {
 			if (document.hidden) return;
-			if (/^#(market|baro)/.test(location.hash))
+			if (/^#(market|baro|builds|farm\/compare)/.test(location.hash))
 				setNow((t) => (Math.floor(t / 60000) === Math.floor(Date.now() / 60000) ? t : Date.now()));
 			else tick();
 		}, 1000);
@@ -105,7 +110,12 @@ export function useTerminal() {
 				if (!data.catalog || !data.world) delay = 5000;
 				else {
 					const { fresh, total } = freshness(data, Date.now());
-					if (fresh < total && !data.issues.includes('market')) delay = 20_000;
+					if (
+						fresh < total &&
+						Object.keys(data.market.books).length < total &&
+						!data.issues.includes('market')
+					)
+						delay = 20_000;
 				}
 			} catch {
 				if (!ctrl.signal.aborted) setError(true);
@@ -124,6 +134,47 @@ export function useTerminal() {
 	}, [request]);
 	const [tabKey, id, part] = hash.slice(1).split('/');
 	const tab = Object.hasOwn(names, tabKey) ? (tabKey as Tab) : 'today';
+	const target = tab === 'market' && id && base.catalog?.data.items[id]?.slug === id ? id : '';
+	const bookTime = base.market.books[target]?.at(-1)?.t ?? 0;
+	const needs =
+		!!target && (now - bookTime > 6 * HOUR || now - (base.market.closed[target]?.at ?? 0) > 4 * HOUR);
+	const epoch = Math.floor(now / (2 * HOUR));
+	useEffect(() => {
+		if (!needs) return;
+		const ctrl = new AbortController();
+		setFailed('');
+		const timer = setTimeout(async () => {
+			setFetching(target);
+			try {
+				const r = await fetch(withBase('/api/tenno/items/' + encodeURIComponent(target)), {
+					signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(25000)]),
+				});
+				if (!r.ok) throw Error('Unavailable');
+				const v: Detail = await r.json();
+				if (!Array.isArray(v.books) || (!v.books.length && !v.closed && !v.primeHistory?.length))
+					throw Error('Empty');
+				if (!ctrl.signal.aborted) saveDetails((prev) => ({ ...prev, [target]: v }));
+			} catch {
+				if (!ctrl.signal.aborted) setFailed(target);
+			} finally {
+				if (!ctrl.signal.aborted) setFetching('');
+			}
+		}, 200);
+		return () => {
+			ctrl.abort();
+			clearTimeout(timer);
+			setFetching('');
+		};
+	}, [target, needs, request, epoch]);
+	const feed = useMemo(() => {
+		const closed = { ...base.market.closed },
+			books = { ...base.market.books };
+		for (const [key, extra] of Object.entries(details)) {
+			if (extra.closed && (!closed[key] || extra.closed.at > closed[key].at)) closed[key] = extra.closed;
+			if ((extra.books.at(-1)?.t ?? 0) > (books[key]?.at(-1)?.t ?? 0)) books[key] = extra.books;
+		}
+		return { ...base, market: { closed, books } };
+	}, [base, details]);
 	useEffect(() => {
 		document.title = names[tab] + ' · Warframe — Tenno OS';
 	}, [tab]);
@@ -143,10 +194,14 @@ export function useTerminal() {
 			),
 		[feed.market, days, bucket]
 	);
+	const { farmPrices, reference } = useMemo(
+		() => farmBaseline(feed, prices, bucket * 60000),
+		[feed, prices, bucket]
+	);
 	const all = useMemo(
 		() =>
 			(catalog?.relics ?? [])
-				.map((r) => ({ r, value: valueOfRelic(r, rank, party, prices) }))
+				.map((r) => ({ r, value: valueOfRelic(r, rank, party, farmPrices) }))
 				.sort(
 					(a, b) =>
 						Number(available(b.r)) - Number(available(a.r)) ||
@@ -154,7 +209,7 @@ export function useTerminal() {
 						(b.value?.ev ?? 0) - (a.value?.ev ?? 0) ||
 						a.r.id.localeCompare(b.r.id)
 				),
-		[catalog, prices, rank, party]
+		[catalog, farmPrices, rank, party]
 	);
 	const contenders = useMemo(() => all.filter((x) => available(x.r)), [all]);
 	const routes = live(world?.fissures ?? [], now)
@@ -198,12 +253,17 @@ export function useTerminal() {
 	const update = (change: Partial<typeof options>) => setOptions((prev) => ({ ...prev, ...change }));
 	return {
 		feed,
+		details,
+		fetching,
+		failedItem,
 		world,
 		catalog,
 		visits,
 		lookup,
 		all,
 		prices,
+		farmPrices,
+		reference,
 		routes,
 		now,
 		options,

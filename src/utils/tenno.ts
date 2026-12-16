@@ -14,19 +14,66 @@ export type World = {
 	trader: Visit;
 	news: { title: string; link: string; at: number }[];
 };
-export type Item = { name: string; ru: string; ducats?: number; rank?: number; slug?: string };
+export type Item = {
+	name: string;
+	ru: string;
+	ducats?: number;
+	rank?: number;
+	slug?: string;
+	group?: string;
+	subtype?: string;
+	sculpture?: boolean;
+};
 export type Reward = { key: string; chances: number[]; bound: boolean };
 export type Source = { node: string; rotation: string; mission: string; chance: number };
 export type Relic = { id: string; tier: string; rewards: Reward[]; sources: Source[] };
-export type Catalog = { relics: Relic[]; items: Record<string, Item>; tracked: string[] };
+export type Method = {
+	node: string;
+	mode: string;
+	objective: string;
+	rotation: string;
+	minutes: number;
+	drops: { key: string; chance: number; rotation: string }[];
+};
+export type Catalog = {
+	relics: Relic[];
+	items: Record<string, Item>;
+	tracked: string[];
+	methods?: Method[];
+};
 export type Point = { t: number; price: number; volume: number };
 export type Series = { hourly: Point[]; daily: Point[] };
-export type Quote = { t: number; ask?: number; bid?: number; sellers: number; buyers: number };
+export type Quote = {
+	t: number;
+	ask?: number;
+	bid?: number;
+	sellers: number;
+	buyers: number;
+	askUnits?: number;
+	bidUnits?: number;
+};
+export type Detail = { closed?: Entry<Series>; books: Quote[]; primeHistory?: Point[] };
+export type PatchNote = { version: string; at: number; topics: string[]; url: string };
+export type Riven = {
+	name: string;
+	rolled: boolean;
+	median: number;
+	low: number;
+	high: number;
+	pop: number;
+	avg: number;
+};
+export type Prime = { avg: number; today: number; previous: number };
 export type Market = { closed: Record<string, Entry<Series>>; books: Record<string, Quote[]> };
 export type Feed = {
 	catalog?: Entry<Catalog>;
 	visits?: Entry<Visit[]>;
 	world?: Entry<World>;
+	notes?: Entry<PatchNote[]>;
+	rivens?: Entry<Riven[]>;
+	primes?: Entry<Record<string, Prime>>;
+	preview?: boolean;
+	marketRetryAt?: number;
 	issues: string[];
 	market: Market;
 };
@@ -68,6 +115,12 @@ export function summarize(rows: Point[]) {
 export function delta(value: number, prev: number) {
 	return prev > 0 ? (value / prev - 1) * 100 : undefined;
 }
+// Sparse orders and a single expensive print can dominate an otherwise cheap reward.
+export function usable(rows: Point[], price: number) {
+	if (rows.length < 2 || rows.reduce((v, p) => v + p.volume, 0) < 5) return false;
+	const sorted = rows.map((p) => p.price).sort((a, b) => a - b);
+	return price <= Math.max(10, 3 * sorted[Math.floor((sorted.length - 1) / 2)]);
+}
 export function metrics(entry: Entry<Series>, days: WindowSize, now: number) {
 	const rows = period(entry.data, days, now);
 	const current = summarize(rows);
@@ -75,6 +128,7 @@ export function metrics(entry: Entry<Series>, days: WindowSize, now: number) {
 	const prev = summarize(period(entry.data, days, now, 1));
 	return {
 		...current,
+		usable: usable(rows, current.price),
 		rows,
 		at: entry.at,
 		stale: now - entry.at > 4 * HOUR,
@@ -131,8 +185,9 @@ export function farmSeries(
 		for (const r of relic.rewards) {
 			const entry = closed[r.key];
 			if (!entry || r.bound || end - entry.at > 4 * HOUR) continue;
-			const stat = summarize(period(entry.data, days, t + step));
-			if (stat) prices[r.key] = { price: stat.price, stale: false };
+			const rows = period(entry.data, days, t + step);
+			const stat = summarize(rows);
+			if (stat && usable(rows, stat.price)) prices[r.key] = { price: stat.price, stale: false };
 		}
 		const v = valueOfRelic(relic, rank, party, prices);
 		if (v && !v.missing) points.push({ t, price: (v.ev * 60) / minutes, volume: 0 });

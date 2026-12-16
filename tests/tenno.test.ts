@@ -112,7 +112,7 @@ test('incomplete periods stay separate and prices are volume weighted', () => {
 	assert.equal(metrics(entry, 7, t + 30 * DAY), undefined);
 });
 test('farm chart closes at current EV per hour and does not invent missing observations', () => {
-	const gold = { at: t, data: { hourly: [row(t - HOUR, 100)], daily: [] } };
+	const gold = { at: t, data: { hourly: [row(t - 2 * HOUR, 100, 4), row(t - HOUR, 100)], daily: [] } };
 	const history = farmSeries(r, 0, 1, 10, 1, t, { gold });
 	assert.equal(history.length, 1);
 	approx(history[0].price, 60);

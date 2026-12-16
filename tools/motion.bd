@@ -1,0 +1,6 @@
+// Isolated procedural test. The Blender character is exported separately.
+tester = biped_rig("Survey", res=32, stiffness=0.6, cor=true, mode="cor")
+walk = tester
+  | animate(name="deck_walk", duration=1.2, fps=24, loop=true)
+  | walk_cycle(speed=1.0, stride=0.60, step_height=0.085, bounce=0.025)
+  | lint(swept_collision=false, foot_slide=true, skin_collapse=true)

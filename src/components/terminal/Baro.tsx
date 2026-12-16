@@ -3,6 +3,7 @@ import { Store, CalendarDays, ChevronRight, Search, Hourglass } from 'lucide-rea
 import { DAY, impact } from '../../utils/tenno';
 import { date, num, itemUrl, type Model } from './model';
 import { Change, Head, Plat, Period, Outside } from './Atoms';
+import { quoteDiscount } from '../../utils/analysis';
 
 export function VisitTime({ m }: { m: Model }) {
 	const b = m.world?.trader;
@@ -26,6 +27,8 @@ export function VisitTime({ m }: { m: Model }) {
 export function Baro({ m }: { m: Model }) {
 	const [query, search] = useState('');
 	const [mods, filter] = useState(false);
+	const [budget, setBudget] = useState('');
+	const [efficiency, toggleEfficiency] = useState(false);
 	const visit = m.visits.find((v) => v.start === Number(m.id)) ?? m.visits[0];
 	const active = m.world?.trader.start && m.world.trader.start <= m.now && m.world.trader.end > m.now;
 	const offers =
@@ -44,7 +47,22 @@ export function Baro({ m }: { m: Model }) {
 					(!mods || o.item?.rank != null) &&
 					[o.name, o.item?.ru].join(' ').toLowerCase().includes(query.trim().toLowerCase())
 			)
-			.sort((a, b) => (b.stat?.price ?? 0) - (a.stat?.price ?? 0)) ?? [];
+			.filter((o) => !budget || o.ducats <= Number(budget))
+			.sort(
+				(a, b) =>
+					(b.stat?.price ?? 0) / (efficiency ? Math.max(1, b.ducats) : 1) -
+					(a.stat?.price ?? 0) / (efficiency ? Math.max(1, a.ducats) : 1)
+			) ?? [];
+	const ideas = [...new Set(m.visits.flatMap((v) => v.offers.map((o) => m.lookup(o.name))))]
+		.flatMap((key) => {
+			if (!key || m.catalog?.items[key]?.group !== 'mod') return [];
+			const entry = m.feed.market.closed[key];
+			if (!entry || m.now - entry.at > 14400000) return [];
+			const comparison = quoteDiscount(entry.data.daily, m.books[key]?.at(-1), m.now);
+			return comparison && comparison.discount <= -5 ? [{ key, ...comparison }] : [];
+		})
+		.sort((a, b) => a.discount - b.discount)
+		.slice(0, 6);
 	return (
 		<>
 			<div className="pageTitle">
@@ -62,6 +80,25 @@ export function Baro({ m }: { m: Model }) {
 						{!m.world?.trader.offers.length && (
 							<p className="help">Ассортимент появится после открытия магазина.</p>
 						)}
+					</section>
+					<section className="panel">
+						<Head icon={<Store />} label="Моды со скидкой" count={ideas.length} />
+						<p className="help">
+							Из всего архива. Предложение дешевле средней за неделю минимум на 5%. От пяти продавцов и
+							30 единиц объёма. Проверь цену перед обменом.
+						</p>
+						{ideas.map((x) => (
+							<a className="earnRow" href={itemUrl(x.key)} key={x.key}>
+								<div>
+									<b>{m.catalog?.items[x.key].ru}</b>
+									<small>
+										От {num(x.ask)} пл. · за неделю {num(x.avg)} пл.
+									</small>
+								</div>
+								<Change n={x.discount} />
+							</a>
+						))}
+						{!ideas.length && <p className="empty">Подходящих предложений сейчас нет.</p>}
 					</section>
 					<section className="panel">
 						<Head icon={<CalendarDays />} label="Визиты" count={m.visits.length} />
@@ -97,9 +134,31 @@ export function Baro({ m }: { m: Model }) {
 				<section className="panel offers">
 					<Head icon={<Store />} label={visit ? 'Предложения · ' + date(visit.start) : 'Ассортимент'} />
 					<p className="help">
-						Вверху самые дорогие предметы с данными рынка. Цена для модов дана без улучшения. Изменение
-						показывает разницу между тремя днями до визита и тремя после отъезда.
+						Моды без улучшения. Изменение показывает разницу между тремя днями до визита и тремя после
+						отъезда.
 					</p>
+					<div className="reportTools">
+						<label className="field">
+							<span>Запас дукатов</span>
+							<input
+								type="number"
+								value={budget}
+								min={0}
+								placeholder="Без ограничений"
+								onChange={(e) => setBudget(e.target.value)}
+							/>
+						</label>
+						<label className="field">
+							<span>Сортировка</span>
+							<select
+								value={efficiency ? 'ratio' : 'price'}
+								onChange={(e) => toggleEfficiency(e.target.value === 'ratio')}
+							>
+								<option value="price">Дорогие первыми</option>
+								<option value="ratio">Платина за 100 дукатов</option>
+							</select>
+						</label>
+					</div>
 					<div className="filters">
 						<label className="search">
 							<Search size={18} />
@@ -120,7 +179,7 @@ export function Baro({ m }: { m: Model }) {
 						<span>Предмет</span>
 						<span>Дукаты</span>
 						<span>Кредиты</span>
-						<span>Цена</span>
+						<span>{efficiency ? 'За 100' : 'Цена'}</span>
 						<span>После</span>
 					</div>
 					{offers.map((o) => {
@@ -133,7 +192,9 @@ export function Baro({ m }: { m: Model }) {
 								<span>{num(o.ducats)}</span>
 								<span>{num(o.credits)}</span>
 								<b>
-									{num(o.stat?.price)}
+									{num(
+										efficiency && o.ducats && o.stat ? (100 * o.stat.price) / o.ducats : o.stat?.price
+									)}
 									{o.stat && <Plat />}
 								</b>
 								<Change n={o.study?.price} />

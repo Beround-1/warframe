@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import sirv from 'sirv';
 import { worker } from './worker.ts';
 
-const port = Number(process.env.PORT ?? 4520);
+const port = Number(process.env.PORT ?? 4521);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
 if (!process.argv.includes('--dev') && !existsSync('dist/index.html')) {
 	throw Error('Сначала собери сайт командой npm run build');
@@ -20,7 +20,7 @@ const starting = (_req: unknown, res: import('node:http').ServerResponse) => {
 };
 local.on('request', starting);
 await new Promise<void>((done, fail) => local.once('error', fail).listen(port, '127.0.0.1', done));
-const { feed, revision, stop } = await worker(resolve('.tenno'));
+const { feed, revision, stop, detail } = await worker(resolve('.tenno'));
 local.removeListener('request', starting);
 let last = -1,
 	cached: Buffer | undefined;
@@ -29,6 +29,19 @@ local.on('request', async (req, res) => {
 	if (path?.startsWith('/api/tenno')) {
 		res.setHeader('Content-Type', 'application/json; charset=utf-8');
 		res.setHeader('Cache-Control', 'no-cache');
+		if (path.startsWith('/api/tenno/items/')) {
+			try {
+				const data = await detail(path.slice('/api/tenno/items/'.length));
+				if (!data) {
+					res.writeHead(404).end('{}');
+					return;
+				}
+				res.end(JSON.stringify(data));
+			} catch {
+				res.writeHead(503, { 'Retry-After': '5' }).end('{}');
+			}
+			return;
+		}
 		if (path === '/api/tenno/status') {
 			res.end(
 				JSON.stringify({

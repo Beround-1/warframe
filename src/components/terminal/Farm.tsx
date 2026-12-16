@@ -4,6 +4,7 @@ import { RELIC_TIERS, type Fissure } from '../../utils/fissures';
 import { fits, traces, refinements, farmSeries, HOUR, DAY, type Relic } from '../../utils/tenno';
 import { withBase } from '../../utils/url';
 import { damage, builds, buildFor } from '../../data/farmBuilds';
+import { Compare } from './Compare';
 import { Head, Plat, RelicIcon, Outside, Period, RowLink } from './Atoms';
 import { type Model, modes, minutes, route, countdown, available, num, itemUrl } from './model';
 
@@ -140,14 +141,17 @@ export function Fissures({ m, compact = false }: { m: Model; compact?: boolean }
 					<p className="empty">
 						{m.loading
 							? 'Получаем разломы…'
-							: m.routes.length
-								? 'Под эти условия нет разломов. Сними фильтр или выбери другую эру.'
-								: 'Активных разломов пока нет. Можно проверить реликвии из запаса.'}
+							: !m.world && (m.error || m.feed.issues.includes('world'))
+								? 'Не удалось проверить разломы. Повторим запрос автоматически.'
+								: m.routes.length
+									? 'Под эти условия нет разломов. Сними фильтр или выбери другую эру.'
+									: 'Активных разломов пока нет. Можно проверить реликвии из запаса.'}
 					</p>
 				)}
 			</div>
 			<p className="help">
-				Оценка за час · {m.options.party === 1 ? 'соло' : m.options.party + ' игрока'} ·{' '}
+				{m.reference ? 'WFInfo · ' : ''}Оценка за час ·{' '}
+				{m.options.party === 1 ? 'соло' : m.options.party + ' игрока'} ·{' '}
 				{tier === 'Requiem' ? 'Eterna без улучшений' : refinements[m.options.rank].toLowerCase()} ·{' '}
 				{m.options.run || 'по типу миссии'}
 				{m.options.run ? ' мин' : ''} · добыча {m.options.acquire} мин
@@ -230,6 +234,9 @@ function Guide({ f }: { f: Fissure }) {
 	return (
 		<section className="panel">
 			<Head icon={<Crosshair />} label="Сборка под миссию" />
+			<RowLink href={'#builds/' + (f.mission === 'Шпионаж' ? 'wukong' : frame)}>
+				Моды, цены и патчи
+			</RowLink>
 			<RowLink href={withBase('/warframes/' + frame + '/#farm-build')}>
 				<b>
 					{builds[frame].name} · {builds[frame].focus}
@@ -383,10 +390,12 @@ function Loot({ m, f, r, expired }: { m: Model; f?: Fissure; r: Relic; expired: 
 						дорогую награду.
 					</p>
 					<p>
-						Используем средневзвешенную цену закрытых ордеров. Непередаваемые предметы дают 0 пл. Делим
-						ожидание на {time + acquire} мин и умножаем на 60. Время забега{' '}
-						{run ? 'задано вручную' : 'оценено по типу миссии'}. Добычу, включая отголоски, задаёшь сам.
-						Время торговли и налоги не учтены. Продажа по этой цене не гарантирована.
+						{m.reference
+							? 'Используем отдельную сводку WFInfo по Прайм-предметам.'
+							: 'Используем средневзвешенную цену закрытых ордеров.'}{' '}
+						Непередаваемые предметы дают 0 пл. Делим ожидание на {time + acquire} мин и умножаем на 60.
+						Время забега {run ? 'задано вручную' : 'оценено по типу миссии'}. Добычу, включая отголоски,
+						задаёшь сам. Время торговли и налоги не учтены. Продажа по этой цене не гарантирована.
 					</p>
 				</details>
 				<div className="rewardRow labels">
@@ -399,7 +408,7 @@ function Loot({ m, f, r, expired }: { m: Model; f?: Fissure; r: Relic; expired: 
 					.sort((a, b) => a.chances[rank] - b.chances[rank])
 					.map((w) => {
 						const item = m.catalog!.items[w.key];
-						const p = m.prices[w.key];
+						const p = m.farmPrices[w.key];
 						const link = item.slug && !w.bound;
 						const cells = (
 							<>
@@ -423,13 +432,17 @@ function Loot({ m, f, r, expired }: { m: Model; f?: Fissure; r: Relic; expired: 
 						);
 					})}
 				<p className="help">
-					Шанс на одно открытие. Нажми на продаваемую награду, чтобы открыть её график.
+					Шанс на одно открытие.{' '}
+					{m.reference
+						? 'Берём оценки WFInfo с объёмом от пяти единиц за сегодня и вчера.'
+						: 'Для оценки нужны две точки и объём от пяти единиц. Выбросы исключаем.'}
+					Нажми на награду для графика.
 				</p>
 				<a className="backMobile" href="#farm">
 					К списку разломов
 				</a>
 			</section>
-			<Earnings r={r} m={m} rank={rank} duration={time + acquire} />
+			{!m.reference && <Earnings r={r} m={m} rank={rank} duration={time + acquire} />}
 			<Sources key={r.id} r={r} />
 			{f && <Guide f={f} />}
 		</div>
@@ -448,29 +461,59 @@ export function Farm({ m }: { m: Model }) {
 		<>
 			<div className="pageTitle">
 				<div>
-					<small>РЕЛИКВИИ · PC + CROSSPLAY</small>
+					<small>{m.id === 'compare' ? 'СРАВНЕНИЕ' : 'РЕЛИКВИИ'} · PC + CROSSPLAY</small>
 					<h1>Маршруты фарма</h1>
 				</div>
-				<Period m={m} long />
-			</div>
-			<div className="columns farmPage">
-				<div className="stack directory">
-					<Fissures m={m} />
-					<section className="panel">
-						<Head icon={<Layers3 />} label="Реликвии из запаса" />
-						<p className="help">Чтобы посмотреть шансы без действующего разлома, открой весь каталог.</p>
-						<a className="textLink" href="#farm/-/">
-							Все реликвии · {m.all.length}
-							<ChevronRight size={16} />
-						</a>
-					</section>
-				</div>
-				{r ? (
-					<Loot m={m} f={f} r={r} expired={expired} />
+				{m.reference ? (
+					<a href="#market/prime" className="textLink">
+						Оценки WFInfo
+					</a>
 				) : (
-					<p className="empty">Каталог загружается…</p>
+					<Period m={m} long />
 				)}
 			</div>
+			{m.reference && (
+				<p className="warning">
+					Мало свежих рыночных данных. Временный расчёт только по оценкам Прайм-предметов WFInfo. У
+					сводки свой период, переключение окон недоступно.
+				</p>
+			)}
+			<nav className="subnav" aria-label="Режим фарма">
+				<a href="#farm" aria-current={m.id !== 'compare' ? 'page' : undefined}>
+					Разломы и реликвии
+				</a>
+				<a href="#farm/compare" aria-current={m.id === 'compare' ? 'page' : undefined}>
+					Сравнить доход
+				</a>
+			</nav>
+			{m.id === 'compare' ? (
+				<Compare m={m} />
+			) : (
+				<div className="columns farmPage">
+					<div className="stack directory">
+						<Fissures m={m} />
+						<section className="panel">
+							<Head icon={<Layers3 />} label="Реликвии из запаса" />
+							<p className="help">
+								Чтобы посмотреть шансы без действующего разлома, открой весь каталог.
+							</p>
+							<a className="textLink" href="#farm/-/">
+								Все реликвии · {m.all.length}
+								<ChevronRight size={16} />
+							</a>
+						</section>
+					</div>
+					{r ? (
+						<Loot m={m} f={f} r={r} expired={expired} />
+					) : (
+						<p className="empty">
+							{m.error || m.feed.issues.includes('catalog')
+								? 'Каталог временно недоступен. Повторим запрос автоматически.'
+								: 'Каталог загружается…'}
+						</p>
+					)}
+				</div>
+			)}
 		</>
 	);
 }

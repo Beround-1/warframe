@@ -1,10 +1,14 @@
-"""Build the original Aster flight suit, its breathing rig and fallback poster in Blender 5."""
+"""Build an original flight suit, breathing rig and fallback poster in Blender 5."""
 import math
+import sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
 
 root = Path(__file__).resolve().parent.parent
+style = sys.argv[-1] if '--' in sys.argv else 'aster'
+if style not in ('aster', 'nadir', 'cirrus'):
+    raise ValueError('Unknown flight suit')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 bpy.ops.import_scene.gltf(filepath=str(root / '.tenno/dais.glb'))
@@ -29,6 +33,16 @@ gold=material('Electrum',(.8,.425,.12),.68,.25)
 red=material('Crimson',(.54,.009,.03),.31,.31)
 glass=material('Obsidian',(.004,.012,.03),.65,.12)
 led=material('Ruby',(1,.01,.035),0,.35,3)
+if style == 'nadir':
+    armor=material('Abyss',(.018,.046,.12),.61,.26)
+    gold=material('Nickel',(.55,.73,.89),.77,.22)
+    red=material('Azure',(.035,.32,.56),.46)
+    led=material('Polar',(.04,.83,1),0,.24,3)
+if style == 'cirrus':
+    armor=material('Alabaster',(.96,.93,.8),.28,.28)
+    gold=material('Brass',(.65,.39,.07),.77,.27)
+    red=material('Jade',(.01,.28,.24),.4)
+    led=material('Tidal',(.05,1,.65),0,.25,3)
 parts=[]
 joint='Root'
 
@@ -152,6 +166,36 @@ for s in (-1,1):
     disk('Receiver',gold,s*.113,.038,1.791,.009,.017,.079,s*.11)
 disk('Mask ridge',gold,0,-.141,1.692,.011,.008,.057)
 
+if style == 'nadir':
+    # Folded heat exchangers and a split panoramic faceplate.
+    for side in [-1,1]:
+        joint='Head'
+        disk('Eyepiece',glass,side*.052,-.129,1.707,.059,.023,.037,-side*.16)
+        disk('Tracker',led,side*.057,-.152,1.708,.023,.004,.01,-side*.16)
+        joint='Chest'
+        for i in range(3):
+            x=side*(.26-i*.045)
+            disk('Radiator',steel,x,.172,1.468+i*.035,.053,.032,.168,-side*.46)
+            disk('Radiator inlay',led,x,.136,1.468+i*.035,.009,.004,.123,-side*.46)
+        joint='Shoulder'+str(side)
+        for i in range(3):
+            disk('Shoulder band',gold,side*(.315+i*.007),.003,1.464-i*.032,.026,.114,.015,side*.1)
+if style == 'cirrus':
+    joint='Head'
+    for side in [-1,1]:
+        disk('Audio array',red,side*.127,.012,1.704,.016,.067,.064)
+        disk('Pulse',led,side*.146,.012,1.704,.006,.033,.033)
+        joint='Chest'
+        shell('Sensor fin',armor,[(1.16,.019,.041,side*.125,.149),
+            (1.408,.074,.052,side*.172,.154),(1.64,.053,.032,side*.298,.189),
+            (1.779,.01,.009,side*.353,.241)],12,.003,.66)
+        disk('Beacon',led,side*.314,.174,1.665,.012,.013,.075,side*.53)
+        for i in range(4):
+            disk('Chest seam',gold,side*(.065+i*.019),-.126+i*.005,1.449+i*.008,.005,.008,.025,side*.33)
+        joint='Root'
+        disk('Hip fairing',red,side*.201,.022,.906,.025,.078,.121,-side*.22)
+        joint='Head'
+
 bpy.ops.object.select_all(action='DESELECT')
 for ob in parts:
     bpy.context.view_layer.objects.active=ob
@@ -160,9 +204,9 @@ for ob in parts:
     ob.select_set(True)
 bpy.ops.object.join()
 actor=bpy.context.object
-actor.name='Aster'
+actor.name=style.title()
 rig=bpy.data.armatures.new('Suit skeleton')
-skeleton=bpy.data.objects.new('Aster Rig',rig)
+skeleton=bpy.data.objects.new(style.title()+' Rig',rig)
 scene.collection.objects.link(skeleton)
 bpy.context.view_layer.objects.active=skeleton
 skeleton.select_set(True)
@@ -194,13 +238,15 @@ for frame in range(1,146,6):
         b.rotation_euler=tuple(math.radians(a) for a in angles)
         b.keyframe_insert('rotation_euler',frame=frame)
     pose('Chest',(wave*1.3,-5+math.sin(t)*2,math.cos(t)*.7))
-    pose('Head',(-2+math.sin(t*2-.55)*1.5,12*math.sin(t+.3),math.sin(t)*1.6))
+    yaw={'aster':12,'nadir':7,'cirrus':16}[style]
+    pose('Head',(-2+math.sin(t*2-.55)*1.5,yaw*math.sin(t+.3),math.sin(t)*1.6))
     for s in [-1,1]:
         pose('Shoulder'+str(s),(wave*.9,0,s*math.sin(t*2-.2)*1.1))
-        pose('Elbow'+str(s),(math.sin(t*2-.6)*1.7,0,0))
+        focus=(1-math.cos(t))*.5 if style=='nadir' and s==1 else 0
+        pose('Elbow'+str(s),(math.sin(t*2-.6)*1.7-28*focus,0,4*focus))
 skeleton.animation_data.action.name='Idle'
 scene.frame_set(1)
-bpy.ops.export_scene.gltf(filepath=str(root/'public/models/aster.glb'),export_format='GLB',export_animations=True,export_frame_step=2,export_yup=True)
+bpy.ops.export_scene.gltf(filepath=str(root/'public/models'/(style+'.glb')),export_format='GLB',export_animations=True,export_frame_step=2,export_yup=True)
 
 def aim(ob,point):
     ob.rotation_euler=(Vector(point)-ob.location).to_track_quat('-Z','Y').to_euler()
@@ -223,5 +269,5 @@ scene.render.resolution_x=544
 scene.render.resolution_y=744
 scene.render.resolution_percentage=100
 scene.render.image_settings.file_format='PNG'
-scene.render.filepath=str(root/'.tenno/aster.png')
+scene.render.filepath=str(root/'.tenno'/(style+'.png'))
 bpy.ops.render.render(write_still=True)

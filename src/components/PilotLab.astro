@@ -7,20 +7,22 @@ interface Props {
 }
 const { frameId } = Astro.props;
 const build = builds[frameId];
+const pilot = { excalibur: 'Cirrus', mag: 'Nadir', volt: 'Aster' }[frameId];
+const asset = '/models/' + pilot.toLowerCase();
 ---
 
 <div id="farm-build" class="lab">
-	<div class="showcase" data-pilot data-url={withBase('/models/aster.glb')}>
+	<div class="showcase" data-pilot={pilot} data-url={withBase(asset + '.glb')}>
 		<div class="stage" data-stage>
 			<img
 				loading="lazy"
-				src={withBase('/models/aster.webp')}
-				alt="Авторский пилот Aster в белом бронированном костюме на подиуме"
+				src={withBase(asset + '.webp')}
+				alt={'Авторский пилот ' + pilot + ' на подиуме'}
 				width="544"
 				height="744"
 			/>
 		</div>
-		<span class="mark">ASTER &nbsp; / &nbsp; 01</span>
+		<span class="mark">{pilot.toUpperCase()}</span>
 		<div class="controls">
 			<button data-start>Открыть 3D</button>
 			<button data-play hidden>
@@ -31,7 +33,7 @@ const build = builds[frameId];
 			</button>
 		</div>
 		<p data-status aria-live="polite">
-			Тренировочная модель Aster · авторский дизайн
+			Тренировочная модель {pilot} · авторский дизайн
 		</p>
 	</div>
 	<div class="guide">

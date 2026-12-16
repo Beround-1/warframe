@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowUpRight, ShoppingBag, HandCoins } from 'lucide-react';
+import { ArrowUpRight, ShoppingBag, HandCoins, Timer } from 'lucide-react';
 import { HOUR, delta, metrics } from '../../utils/tenno';
 import { Change, Plat } from './Atoms';
 import { type Model, itemUrl, num, date } from './model';
@@ -14,6 +14,7 @@ export function Signals({ m }: { m: Model }) {
 			if (
 				!quote ||
 				!baseline ||
+				!baseline.usable ||
 				baseline.stale ||
 				hour * HOUR - quote.t >= 6 * HOUR ||
 				baseline.n < 5 ||
@@ -38,9 +39,24 @@ export function Signals({ m }: { m: Model }) {
 		return [b, s];
 	}, [market, hour]);
 
-	if (!m.catalog || (!buy && !sell)) return null;
+	if (!m.catalog) return null;
+	const alternative = !m.reference && m.catalog.methods?.length;
+	if (!alternative && !buy && !sell) return null;
 	return (
 		<div className="signals">
+			{!!alternative && (
+				<a className="signal" href="#farm/compare">
+					<div className="between">
+						<span className="kicker">
+							<Timer size={17} /> ПЛАН НА ЧАС
+						</span>
+						<ArrowUpRight size={18} />
+					</div>
+					<h3>Сравнить доход от миссий</h3>
+					<p>Разломы и ещё {alternative} узлов</p>
+					<p className="help">Задай своё время и выбери маршрут.</p>
+				</a>
+			)}
 			{[buy, sell].map((r, i) => {
 				if (!r) return null;
 				const { key, baseline, quote } = r;

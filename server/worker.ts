@@ -1,19 +1,38 @@
 import { setTimeout as wait } from 'node:timers/promises';
+import { existsSync } from 'node:fs';
 import { writeFile, rename, mkdir, readdir, unlink } from 'node:fs/promises';
 import { DAY, HOUR, type Catalog, type Feed, type Visit, type World } from '../src/utils/tenno.ts';
 import { readCatalog, readWorld, readVisits, readClosed, readBook } from './sources.ts';
-import { openStore } from './store.ts';
+import { openStore, storageKey } from './store.ts';
+import { marketPause } from './limits.ts';
+import {
+	communityUrls,
+	readPrimes,
+	readRivens,
+	readNotes,
+	samplePrimes,
+	primeSeries,
+	type PrimeLog,
+} from './community.ts';
 
 const marketUrl = 'https://api.warframe.market';
 const dropsUrl = 'https://drops.warframestat.us/data/';
 let nextRequest = 0;
+let turn = Promise.resolve();
+function reserveMarket() {
+	const slot = turn.then(async () => {
+		if (nextRequest > Date.now() + 1500) throw Error('Access limited');
+		await wait(Math.max(0, nextRequest - Date.now()));
+		if (nextRequest > Date.now() + 1500) throw Error('Access limited');
+		nextRequest = Date.now() + 750;
+	});
+	turn = slot.catch(() => {});
+	return slot;
+}
 async function request(url: string, language = 'en') {
 	const market = url.startsWith(marketUrl);
 	for (let attempt = 0; ; attempt++) {
-		if (market) {
-			await wait(Math.max(0, nextRequest - Date.now()));
-			nextRequest = Date.now() + 750;
-		}
+		if (market) await reserveMarket();
 		try {
 			const response = await fetch(url, {
 				signal: AbortSignal.timeout(18_000),
@@ -26,8 +45,7 @@ async function request(url: string, language = 'en') {
 			if (response.ok) return await response.text();
 			if (response.status === 429 || response.status === 403) {
 				if (market)
-					nextRequest =
-						Date.now() + Math.max(300, Number(response.headers.get('Retry-After')) || 0) * 1000;
+					nextRequest = marketPause(response.status, response.headers.get('Retry-After'), Date.now());
 				throw Error('Access limited');
 			}
 			throw Error('HTTP ' + response.status);
@@ -41,17 +59,25 @@ const json = async (url: string, lang?: string) => JSON.parse(await request(url,
 
 export async function worker(dir: string) {
 	await mkdir(dir, { recursive: true });
-	const store = await openStore(process.env.TENNO_DB || dir + '/postgres');
+	const store = await openStore(
+		process.env.TENNO_DB || (existsSync(dir + '/postgres-v3') ? dir + '/postgres-v3' : dir + '/postgres')
+	);
 	const feed: Feed = {
 		world: await store.load<World>('world'),
-		catalog: await store.load<Catalog>('catalog-v2'),
+		catalog: (await store.load<Catalog>('catalog-v3')) ?? (await store.load<Catalog>('catalog-v2')),
+		notes: await store.load('notes'),
+		primes: await store.load('primes'),
+		rivens: await store.load('rivens'),
 		visits: await store.load<Visit[]>('archive'),
 		issues: [],
 		market: { closed: {}, books: {} },
 	};
 	feed.market = await store.market(Date.now(), feed.catalog?.data.items ?? {});
+	let primeLog = (await store.load<PrimeLog>('prime-log'))?.data ?? [];
+	if (feed.primes) primeLog = samplePrimes(primeLog, feed.primes);
 	const issues = new Set<string>();
 	const failures = new Map<string, number>();
+	const emptyHistory = new Map<string, number>();
 	let revision = 0;
 	async function run(key: string, work: () => Promise<void>) {
 		if ((failures.get(key) ?? 0) > Date.now()) return;
@@ -81,6 +107,72 @@ export async function worker(dir: string) {
 		});
 		setTimeout(world, 90_000);
 	}
+	async function community() {
+		const now = Date.now();
+		if (!feed.notes || now - feed.notes.at > 2 * HOUR)
+			await run('notes', async () => {
+				const data = await readNotes(request, feed.notes?.data);
+				await store.save('notes', data, now);
+				feed.notes = { data, at: now };
+			});
+		if (!feed.rivens || now - feed.rivens.at > 12 * HOUR)
+			await run('rivens', async () => {
+				const data = readRivens(await request(communityUrls.rivens));
+				await store.save('rivens', data, now);
+				feed.rivens = { data, at: now };
+			});
+		const c = feed.catalog?.data;
+		if (c?.methods && (!feed.primes || now - feed.primes.at > 2 * HOUR))
+			await run('primes', async () => {
+				const data = readPrimes(await request(communityUrls.primes), c);
+				const log = samplePrimes(primeLog, { data, at: now });
+				await store.save('prime-log', log, now);
+				await store.save('primes', data, now);
+				primeLog = log;
+				feed.primes = { data, at: now };
+			});
+	}
+	const pending = new Map<string, Promise<void>>();
+	async function syncItem(slug: string) {
+		const item = feed.catalog?.data.items[slug];
+		if (!item?.slug || item.slug !== slug) return;
+		const { rank } = item,
+			identity = storageKey(slug, item);
+		const { closed, books } = feed.market;
+		if (
+			(!closed[slug] || Date.now() - closed[slug].at > 2 * HOUR) &&
+			(emptyHistory.get(identity) ?? 0) <= Date.now()
+		)
+			await run('market/' + slug, async () => {
+				const raw = await json(marketUrl + '/v1/items/' + slug + '/statistics');
+				try {
+					const data = readClosed(raw, rank, item);
+					const at = Date.now();
+					await store.savePrice(identity, rank, data, at);
+					closed[slug] = { data, at };
+				} catch (err) {
+					if (!(err instanceof Error) || err.message !== 'Empty history for this rank') throw err;
+					emptyHistory.set(identity, Date.now() + 2 * HOUR);
+				}
+			});
+		if (nextRequest - Date.now() > 1500) return;
+		if (!books[slug]?.length || Date.now() - books[slug].at(-1)!.t > 4 * HOUR)
+			await run('market-book/' + slug, async () => {
+				const data = readBook(await json(marketUrl + '/v2/orders/item/' + slug), Date.now(), rank, item);
+				await store.savePrice(identity, rank, data, Date.now());
+				books[slug] = [
+					...(books[slug] ?? []).filter((b) => b.t !== data.t && b.t > data.t - 31 * DAY),
+					data,
+				];
+			});
+	}
+	function ensure(slug: string) {
+		const existing = pending.get(slug);
+		if (existing) return existing;
+		const job = syncItem(slug).finally(() => pending.delete(slug));
+		pending.set(slug, job);
+		return job;
+	}
 	async function backup() {
 		const date = new Date().toISOString().slice(0, 10);
 		if ((await store.load<string>('backup'))?.data === date) return;
@@ -108,7 +200,11 @@ export async function worker(dir: string) {
 				await store.save('archive', data, at);
 				feed.visits = { at, data };
 			});
-		if (!feed.catalog || !feed.catalog.data.tracked.length || Date.now() - feed.catalog.at > 12 * HOUR)
+		if (
+			!feed.catalog?.data.methods ||
+			!feed.catalog.data.tracked.length ||
+			Date.now() - feed.catalog.at > 12 * HOUR
+		)
 			await run('catalog', async () => {
 				const [r, m] = await Promise.all([
 					json(dropsUrl + 'relics.json'),
@@ -122,35 +218,18 @@ export async function worker(dir: string) {
 				const data = readCatalog(r.relics, m.missionRewards, items?.data ?? [], offers);
 				if (!data.tracked.length && feed.catalog?.data.tracked.length) throw Error('Missing market IDs');
 				const at = Date.now();
-				await store.save('catalog-v2', data, at);
+				await store.save('catalog-v3', data, at);
 				feed.market = await store.market(at, data.items);
 				feed.catalog = { at, data };
 				console.log('Catalog', data.relics.length, 'tracked', data.tracked.length);
 				if (!data.tracked.length) throw Error('Market catalog unavailable');
 			});
 		const c = feed.catalog?.data;
+		await community();
 		if (c) {
 			for (const slug of c.tracked) {
 				if (nextRequest - Date.now() > 1000) break;
-				const rank = c.items[slug].rank;
-				const { closed, books } = feed.market;
-				if (!closed[slug] || Date.now() - closed[slug].at > 2 * HOUR)
-					await run('market/' + slug, async () => {
-						const data = readClosed(await json(marketUrl + '/v1/items/' + slug + '/statistics'), rank);
-						const at = Date.now();
-						await store.savePrice(slug, rank, data, at);
-						closed[slug] = { data, at };
-					});
-				if (nextRequest - Date.now() > 1000) break;
-				if (!books[slug]?.length || Date.now() - books[slug].at(-1)!.t > 4 * HOUR)
-					await run('market-book/' + slug, async () => {
-						const data = readBook(await json(marketUrl + '/v2/orders/item/' + slug), Date.now(), rank);
-						await store.savePrice(slug, rank, data, Date.now());
-						books[slug] = [
-							...(books[slug] ?? []).filter((b) => b.t !== data.t && b.t > data.t - 31 * DAY),
-							data,
-						];
-					});
+				await ensure(slug);
 			}
 			await run('backup', backup);
 		}
@@ -158,5 +237,19 @@ export async function worker(dir: string) {
 	}
 	void world();
 	void collect();
-	return { feed, revision: () => revision, stop: () => store.db.close() };
+	return {
+		feed,
+		revision: () => revision,
+		stop: () => store.db.close(),
+		async detail(slug: string) {
+			if (!/^[a-z0-9_]{1,150}$/.test(slug) || feed.catalog?.data.items[slug]?.slug !== slug) return;
+			if (!pending.has(slug) && pending.size >= 5) throw Error('Busy');
+			await ensure(slug);
+			return {
+				closed: feed.market.closed[slug],
+				books: feed.market.books[slug] ?? [],
+				primeHistory: primeSeries(primeLog, slug),
+			};
+		},
+	};
 }

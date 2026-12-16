@@ -13,6 +13,7 @@ export default memo(function PriceChart({
 	days,
 	end,
 	book,
+	prime = false,
 	farm = false,
 }: {
 	rows: Point[];
@@ -20,6 +21,7 @@ export default memo(function PriceChart({
 	days: WindowSize;
 	end: number;
 	book: boolean;
+	prime?: boolean;
 	farm?: boolean;
 }) {
 	const el = useRef<HTMLDivElement>(null);
@@ -66,7 +68,10 @@ export default memo(function PriceChart({
 									? num(p.price, 2) +
 										(farm
 											? ' пл./ч'
-											: ' пл.\n' + (book ? 'Предложения' : 'Объём') + '  ' + num(p.volume))
+											: ' пл.\n' +
+												(prime ? 'Объём за день' : book ? 'Предложения' : 'Объём') +
+												'  ' +
+												num(p.volume))
 									: 'Нет данных')
 							);
 						},
@@ -149,6 +154,6 @@ export default memo(function PriceChart({
 			window.removeEventListener('wf:settings-changed', draw);
 			chart.dispose();
 		};
-	}, [rows, events, days, end, book, farm]);
+	}, [rows, events, days, end, book, farm, prime]);
 	return <div className="chart" ref={el} aria-hidden="true" />;
 });

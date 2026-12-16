@@ -1,0 +1,351 @@
+.cycle,
+.buildGuide {
+	scroll-margin-top: 80px;
+}
+.terminal .reportTools .search {
+	flex: 1 1 220px;
+}
+.terminal .subnav {
+	display: flex;
+	gap: 26px;
+	border-bottom: 1px solid var(--line);
+	margin: -4px 0 22px;
+	overflow: auto;
+	scrollbar-width: thin;
+}
+.subnav a {
+	padding: 10px 0 12px;
+	border-bottom: 3px solid transparent;
+	color: var(--muted);
+	font-weight: 590;
+}
+.subnav a[aria-current],
+.subnav a:hover {
+	color: var(--ink);
+	border-color: var(--accent);
+}
+.directorySelect {
+	margin-bottom: 12px;
+	width: 100%;
+}
+.terminal select {
+	appearance: none;
+	padding-right: 34px;
+	background-image:
+		linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+		linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+	background-position:
+		calc(100% - 19px) center,
+		calc(100% - 14px) center;
+	background-size: 5px 5px;
+	background-repeat: no-repeat;
+}
+.terminal .directory .help,
+.terminal .cycle p,
+.terminal .outlook p,
+.terminal .buildGuide p {
+	margin-block: 12px;
+	line-height: 1.58;
+}
+.terminal .outlook strong {
+	font-size: 24px;
+	font-family: var(--display);
+}
+.forecastTrack,
+.meter {
+	position: relative;
+	display: block;
+}
+.forecastTrack {
+	height: 8px;
+	margin: 18px 0 12px;
+	background: linear-gradient(90deg, var(--loss), var(--line), var(--gain));
+	border-radius: 10px;
+}
+.forecastTrack i {
+	position: absolute;
+	top: -4px;
+	width: 4px;
+	height: 16px;
+	background: var(--ink);
+	border-radius: 4px;
+}
+.offerHint {
+	background: var(--soft);
+	border-radius: 10px;
+	padding: 16px;
+	margin-top: 18px;
+}
+.terminal .offerHint p {
+	margin: 6px 0;
+	color: var(--muted);
+}
+.reportTools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	margin: 12px 0;
+}
+.reportTools .field {
+	flex: 1 1 145px;
+	margin: 0;
+}
+.reportTools .directorySelect {
+	width: auto;
+	margin-bottom: 0;
+}
+.reportRow,
+.frameRank,
+.earnRow {
+	display: grid;
+	gap: 16px;
+	align-items: center;
+	min-width: 0;
+	padding: 14px 2px;
+	border-bottom: 1px solid var(--line);
+	font-variant-numeric: tabular-nums;
+}
+.reportRow {
+	grid-template-columns: minmax(0, 2.1fr) 0.6fr 1fr 0.7fr;
+	text-align: right;
+}
+.reportRow > :first-child {
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.reportRow .meter {
+	padding-bottom: 4px;
+}
+.meter i {
+	position: absolute;
+	background: var(--accent);
+	height: 3px;
+	bottom: 0;
+	left: 0;
+	border-radius: 3px;
+}
+.reportList {
+	max-height: 62vh;
+}
+.reportRow b,
+.earnRow b,
+.frameRank b {
+	font-weight: 600;
+}
+.reportRow small,
+.frameRank small,
+.earnRow small,
+.modsGrid small,
+.buildGrid small {
+	display: block;
+	color: var(--muted);
+	font-size: 13px;
+}
+.terminal a:is(.earnRow, .reportRow, .frameRank):hover,
+.earnRow[aria-current] {
+	background: var(--soft);
+}
+.earnRow {
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 10px;
+	padding-inline: 10px;
+}
+.earnRow .meter {
+	grid-column: 1/-1;
+	background: var(--line);
+	height: 3px;
+}
+.earnRow strong {
+	font-family: var(--display);
+	font-size: 19px;
+}
+.earnRow[aria-current] strong {
+	color: var(--accent);
+}
+.earnRow.leadEarn {
+	border-radius: 9px;
+	background: var(--soft);
+	margin: 18px 0 0;
+}
+.leadEarn .meter i {
+	background: var(--gain);
+}
+.earnList {
+	max-height: 680px;
+}
+.comparePage .help {
+	margin-top: 14px;
+}
+.comparePage .rowLink .vertical {
+	flex: 1;
+}
+.comparePage .cycle h3 {
+	font-size: 21px;
+}
+.buildGrid,
+.modsGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 9px;
+	margin: 18px 0 0;
+}
+.buildGrid a,
+.modsGrid > * {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	padding: 12px 14px;
+	gap: 3px;
+	border: 1px solid var(--line);
+	border-radius: 9px;
+	overflow-wrap: anywhere;
+}
+.buildGrid [aria-current],
+.buildGrid a:hover,
+.modsGrid a:hover {
+	border-color: var(--accent);
+	background: var(--soft);
+}
+.buildGrid [aria-current] b {
+	color: var(--accent);
+}
+.modsGrid > * {
+	background: var(--soft);
+	border-left: 3px solid var(--accent);
+	font-weight: 590;
+}
+.modsGrid .plat {
+	width: 14px;
+	height: 14px;
+}
+.terminal .buildGuide h2 {
+	margin-top: 9px;
+}
+.frameRank {
+	grid-template-columns: 22px minmax(0, 1.5fr) minmax(0, 1fr) 60px;
+	gap: 10px;
+}
+.frameRank b:last-child {
+	text-align: right;
+}
+.frameRank .meter,
+.frameRank .meter i {
+	height: 6px;
+	border-radius: 5px;
+}
+.frameRank .meter {
+	background: var(--line);
+}
+.frameList {
+	max-height: 550px;
+}
+.terminal .stack > *,
+.terminal .columns > * {
+	min-width: 0;
+}
+.terminal .marketPage .scrollList {
+	max-height: 760px;
+}
+.terminal .directory .scrollList button {
+	margin-block: 16px;
+}
+@media (min-width: 1101px) and (max-width: 1310px) {
+	.top nav {
+		gap: 14px;
+	}
+	.top nav a {
+		font-size: 13px;
+	}
+}
+@media (max-width: 1100px) {
+	.top nav {
+		gap: 14px;
+	}
+	.chips {
+		flex-wrap: wrap;
+	}
+}
+@media (max-width: 935px) {
+	.reportRow {
+		gap: 8px;
+		grid-template-columns: minmax(0, 1.6fr) 0.55fr 0.85fr 0.7fr;
+	}
+	.earnList,
+	.buildsPage .frameList {
+		max-height: 365px;
+	}
+	.terminal .subnav {
+		gap: 18px;
+		margin: 0 0 16px;
+	}
+	.terminal .buildsPage .heading {
+		flex-wrap: wrap;
+	}
+	.terminal .subnav a {
+		font-size: 13px;
+	}
+	.terminal .pageTitle {
+		flex-wrap: wrap;
+		gap: 12px;
+	}
+}
+@media (max-width: 560px) {
+	.reportRow {
+		gap: 6px;
+		font-size: 12px;
+		grid-template-columns: minmax(0, 1.7fr) 0.6fr 0.9fr 0.82fr;
+		overflow-wrap: anywhere;
+	}
+	.reportRow .plat {
+		display: none;
+	}
+	.reportRow small,
+	.earnRow small,
+	.frameRank small {
+		font-size: 11px;
+	}
+	.reports .labels {
+		font-size: 10px;
+		letter-spacing: 0;
+	}
+	.reportTools .directorySelect {
+		width: 100%;
+	}
+	.terminal .subnav {
+		gap: 12px;
+		justify-content: space-between;
+	}
+	.terminal .subnav a {
+		font-size: 12px;
+		display: flex;
+		align-items: center;
+	}
+	.buildGrid a,
+	.modsGrid > * {
+		padding: 10px;
+		font-size: 13px;
+	}
+	.buildGrid small,
+	.modsGrid small {
+		font-size: 12px;
+	}
+	.frameRank {
+		gap: 6px;
+		grid-template-columns: 19px minmax(0, 1.9fr) minmax(0, 1fr) 50px;
+		font-size: 13px;
+	}
+	.earnRow {
+		padding-inline: 4px;
+	}
+	.terminal .outlook strong {
+		font-size: 19px;
+	}
+	.terminal .outlook .between {
+		flex-wrap: wrap;
+		gap: 7px;
+	}
+	.terminal .signals .signal {
+		padding: 18px;
+	}
+}
