@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import sirv from 'sirv';
 import { worker } from './worker.ts';
+import { comparisonSummary } from '../src/utils/tenno.ts';
 
 const port = Number(process.env.PORT ?? 4521);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
@@ -20,7 +21,9 @@ const starting = (_req: unknown, res: import('node:http').ServerResponse) => {
 };
 local.on('request', starting);
 await new Promise<void>((done, fail) => local.once('error', fail).listen(port, '127.0.0.1', done));
-const { feed, revision, stop, detail, board } = await worker(resolve('.tenno'));
+const { feed, revision, stop, detail, board, pause, backups } = await worker(
+	resolve(process.env.TENNO_DATA_DIR || '.tenno')
+);
 local.removeListener('request', starting);
 let last = -1,
 	cached: Buffer | undefined;
@@ -69,6 +72,12 @@ local.on('request', async (req, res) => {
 					catalog: feed.catalog?.at,
 					relics: feed.catalog?.data.relics.length,
 					tracking: feed.catalog?.data.tracked.length,
+					summary: comparisonSummary(feed, Date.now()),
+					communityAt: feed.communityBuilds?.at,
+					communityCount: feed.communityBuilds?.data.length,
+					marketRetryAt: pause()?.until,
+					marketStatus: pause()?.status,
+					...backups(),
 					closed: Object.keys(feed.market.closed).length,
 					books: Object.keys(feed.market.books).length,
 					issues: feed.issues,

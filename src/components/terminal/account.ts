@@ -50,5 +50,10 @@ export function usePersonal() {
 		else delete stock[id];
 		save({ stock });
 	}
-	return { person, save, setStock, problem };
+	function applyPersonal(value: Personal) {
+		put(value);
+		lock(false);
+		warn('');
+	}
+	return { person, save, setStock, problem, applyPersonal };
 }

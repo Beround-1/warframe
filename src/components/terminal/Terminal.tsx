@@ -245,6 +245,15 @@ function Status({ m }: { m: Model }) {
 				</button>
 				<span>{feed.preview ? 'Превью · ' : ''}PC + Crossplay</span>
 			</div>
+			{m.priceFile && (
+				<p className="localNotice">
+					Позиций из файла цен · {m.offlineCount}
+					{m.offlineAt ? ' · последняя запись ' + date(m.offlineAt, true) : ''}{' '}
+					<button className="textLink" onClick={() => m.setPriceFile(undefined)}>
+						Отключить
+					</button>
+				</p>
+			)}
 			{fresh + fallback < total && !m.reference && (
 				<div className="coverage">
 					<progress aria-label="Свежие цены" max={total} value={fresh + fallback} />
@@ -291,8 +300,8 @@ function Status({ m }: { m: Model }) {
 						{summary.fresh24h}, 7 дн. — {summary.fresh7d}). Только объявления · {fallback}. Снимки
 						объявлений · {Object.keys(m.books).length}
 						{summary.latestClosedAt ? ' (закрытые до ' + date(summary.latestClosedAt, true) + ')' : ''}
-						{summary.latestBookAt ? ' (заявки до ' + date(summary.latestBookAt, true) + ')' : ''}.
-						Объём заявок не считается объёмом продаж. Время местное, ось графика в UTC.
+						{summary.latestBookAt ? ' (заявки до ' + date(summary.latestBookAt, true) + ')' : ''}. Объём
+						заявок не считается объёмом продаж. Время местное, ось графика в UTC.
 					</p>
 					{m.error && (
 						<p className="warning">Сервер временно недоступен. Повторим попытку автоматически.</p>
@@ -373,7 +382,7 @@ export default function Terminal({ art }: { art: string }) {
 					</Suspense>
 				) : m.tab === 'builds' ? (
 					<Suspense fallback={<p className="empty">Загружаем сборки…</p>}>
-						<Builds m={m} />
+						<Builds key={['pilots', 'frames', 'community'].includes(m.id) ? m.id : 'guides'} m={m} />
 					</Suspense>
 				) : (
 					<Baro m={m} />

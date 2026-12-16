@@ -4,10 +4,20 @@ import { writeFile, rename, mkdir, readdir, unlink, readFile } from 'node:fs/pro
 import { emptyBoard, downloadDaily, needsDay } from './daily.ts';
 import type { Board } from '../src/utils/daily.ts';
 import { DAY, HOUR, type Catalog, type Feed, type Visit, type World } from '../src/utils/tenno.ts';
-import { readCatalog, readWorld, readVisits, readClosed, readBook } from './sources.ts';
+import {
+	readCatalog,
+	readWorld,
+	readVisits,
+	readClosed,
+	readBook,
+	demandOrder,
+	expandTracking,
+} from './sources.ts';
 import { openStore, storageKey } from './store.ts';
-import { marketPause } from './limits.ts';
+import { marketGate, type Pause } from './market-gate.ts';
+import { mirrorBackup } from './snapshots.ts';
 import { supplement } from './void.ts';
+import { communitySeed, getCommunity } from './builds.ts';
 import {
 	communityUrls,
 	readPrimes,
@@ -20,45 +30,35 @@ import {
 
 const marketUrl = 'https://api.warframe.market';
 const dropsUrl = 'https://drops.warframestat.us/data/';
-let nextRequest = 0;
-let turn = Promise.resolve();
-function reserveMarket() {
-	const slot = turn.then(async () => {
-		if (nextRequest > Date.now() + 1500) throw Error('Access limited');
-		await wait(Math.max(0, nextRequest - Date.now()));
-		if (nextRequest > Date.now() + 1500) throw Error('Access limited');
-		nextRequest = Date.now() + 750;
-	});
-	turn = slot.catch(() => {});
-	return slot;
-}
-async function request(url: string, language = 'en') {
-	const market = url.startsWith(marketUrl);
-	for (let attempt = 0; ; attempt++) {
-		if (market) await reserveMarket();
-		try {
-			const response = await fetch(url, {
-				signal: AbortSignal.timeout(18_000),
-				headers: {
-					'User-Agent': 'TennoOS/0.1 (+https://github.com/Beround-1/warframe)',
-					Accept: 'application/json',
-					...(market ? { Platform: 'pc', Crossplay: 'true', Language: language } : {}),
-				},
-			});
-			if (response.ok) return await response.text();
-			if (response.status === 429 || response.status === 403) {
-				if (market)
-					nextRequest = marketPause(response.status, response.headers.get('Retry-After'), Date.now());
-				throw Error('Access limited');
+function client(gate: ReturnType<typeof marketGate>) {
+	async function request(url: string, language = 'en') {
+		const market = url.startsWith(marketUrl + '/');
+		for (let attempt = 0; ; attempt++) {
+			if (market) await gate.reserve();
+			try {
+				const response = await fetch(url, {
+					signal: AbortSignal.timeout(18_000),
+					headers: {
+						'User-Agent': 'TennoOS/0.1 (+https://github.com/Beround-1/warframe)',
+						Accept: 'application/json',
+						...(market ? { Platform: 'pc', Crossplay: 'true', Language: language } : {}),
+					},
+				});
+				if (response.ok) return await response.text();
+				if (response.status === 429 || response.status === 403) {
+					if (market) await gate.block(response.status, response.headers.get('Retry-After'));
+					throw Error('Access limited');
+				}
+				throw Error('HTTP ' + response.status);
+			} catch (e) {
+				if (attempt >= 2 || (e instanceof Error && /HTTP 4|Access limited/.test(e.message))) throw e;
+				await wait(1500 * 3 ** attempt);
 			}
-			throw Error('HTTP ' + response.status);
-		} catch (e) {
-			if (attempt >= 2 || (e instanceof Error && /HTTP 4|Access limited/.test(e.message))) throw e;
-			await wait(1500 * 3 ** attempt);
 		}
 	}
+	const json = async (url: string, lang?: string) => JSON.parse(await request(url, lang));
+	return { request, json };
 }
-const json = async (url: string, lang?: string) => JSON.parse(await request(url, lang));
 
 export async function worker(dir: string) {
 	await mkdir(dir, { recursive: true });
@@ -66,6 +66,7 @@ export async function worker(dir: string) {
 		process.env.TENNO_DB || (existsSync(dir + '/postgres-v3') ? dir + '/postgres-v3' : dir + '/postgres')
 	);
 	const feed: Feed = {
+		communityBuilds: await store.load('community-ranks'),
 		boardApi: true,
 		world: await store.load<World>('world'),
 		catalog: (await store.load<Catalog>('catalog-v3')) ?? (await store.load<Catalog>('catalog-v2')),
@@ -76,7 +77,21 @@ export async function worker(dir: string) {
 		issues: [],
 		market: { closed: {}, books: {} },
 	};
+	let revision = 0;
+	const gate = marketGate((await store.load<Pause>('market-pause'))?.data, async (pause) => {
+		feed.marketRetryAt = pause.until;
+		revision++;
+		await store.save('market-pause', pause, Date.now());
+	});
+	feed.marketRetryAt = gate.current()?.until;
+	const { request, json } = client(gate);
+	if (feed.catalog && feed.primes)
+		feed.catalog.data = expandTracking(feed.catalog.data, demandOrder(feed.primes.data));
 	feed.market = await store.market(Date.now(), feed.catalog?.data.items ?? {});
+	if (!feed.communityBuilds || feed.communityBuilds.at < communitySeed.at)
+		feed.communityBuilds = communitySeed;
+	let nextCommunity =
+		Math.max(feed.communityBuilds.at, (await store.load('community-attempt'))?.at ?? 0) + DAY;
 	const boardFile = dir + '/daily-board.json';
 	let board: Board = existsSync(boardFile)
 		? JSON.parse(await readFile(boardFile, 'utf8'))
@@ -87,8 +102,18 @@ export async function worker(dir: string) {
 	const issues = new Set<string>();
 	const failures = new Map<string, number>();
 	const emptyHistory = new Map<string, number>();
-	let revision = 0;
+	let stopped = false;
+	const timers = new Set<ReturnType<typeof setTimeout>>();
+	function schedule(task: () => Promise<void>, ms: number) {
+		if (stopped) return;
+		const timer = setTimeout(() => {
+			timers.delete(timer);
+			void task();
+		}, ms);
+		timers.add(timer);
+	}
 	async function run(key: string, work: () => Promise<void>) {
+		if (stopped) return;
 		if ((failures.get(key) ?? 0) > Date.now()) return;
 		try {
 			await work();
@@ -115,10 +140,20 @@ export async function worker(dir: string) {
 			feed.world = { data, at };
 		});
 		await run('fissures', () => supplement(feed, json));
-		setTimeout(world, 90_000);
+		feed.marketRetryAt = gate.current()?.until;
+		schedule(world, 90_000);
 	}
 	async function community() {
 		const now = Date.now();
+		if (now >= nextCommunity) {
+			nextCommunity = now + DAY;
+			await run('community', async () => {
+				await store.save('community-attempt', true, now);
+				const current = await getCommunity();
+				await store.save('community-ranks', current.data, current.at);
+				feed.communityBuilds = current;
+			});
+		}
 		const catalog = feed.catalog?.data;
 		if (catalog?.tracked.length && checkBoard <= now && needsDay(board, now)) {
 			checkBoard = now + HOUR;
@@ -151,10 +186,12 @@ export async function worker(dir: string) {
 				await store.save('primes', data, now);
 				primeLog = log;
 				feed.primes = { data, at: now };
+				if (feed.catalog) feed.catalog.data = expandTracking(feed.catalog.data, demandOrder(data));
 			});
 	}
 	const pending = new Map<string, Promise<void>>();
 	async function syncItem(slug: string) {
+		if (gate.current() || stopped) return;
 		const item = feed.catalog?.data.items[slug];
 		if (!item?.slug || item.slug !== slug) return;
 		const { rank } = item,
@@ -176,7 +213,7 @@ export async function worker(dir: string) {
 					emptyHistory.set(identity, Date.now() + 2 * HOUR);
 				}
 			});
-		if (nextRequest - Date.now() > 1500) return;
+		if (gate.current()) return;
 		if (!books[slug]?.length || Date.now() - books[slug].at(-1)!.t > 4 * HOUR)
 			await run('market-book/' + slug, async () => {
 				const data = readBook(await json(marketUrl + '/v2/orders/item/' + slug), Date.now(), rank, item);
@@ -194,18 +231,37 @@ export async function worker(dir: string) {
 		pending.set(slug, job);
 		return job;
 	}
+	let backupAt = (await store.load('backup'))?.at;
+	let mirrorAt: number | undefined;
 	async function backup() {
 		const date = new Date().toISOString().slice(0, 10);
-		if ((await store.load<string>('backup'))?.data === date) return;
 		const folder = dir + '/backups';
+		const path = folder + '/' + date + '.tgz';
+		if ((await store.load<string>('backup'))?.data === date && existsSync(path)) return;
 		await mkdir(folder, { recursive: true });
 		const dump = await store.db.dumpDataDir('gzip');
-		const path = folder + '/' + date + '.tgz';
-		await writeFile(path + '.tmp', new Uint8Array(await dump.arrayBuffer()));
+		await writeFile(path + '.tmp', new Uint8Array(await dump.arrayBuffer()), {
+			mode: 0o600,
+			flush: true,
+		});
 		await rename(path + '.tmp', path);
 		await store.save('backup', date, Date.now());
+		backupAt = Date.now();
 		const backups = (await readdir(folder)).filter((n) => /^\d{4}-\d{2}-\d{2}\.tgz$/.test(n)).sort();
 		for (const old of backups.slice(0, -7)) await unlink(folder + '/' + old);
+	}
+	async function maintain() {
+		if (feed.catalog?.data.tracked.length) {
+			await run('backup', backup);
+			const dest = process.env.TENNO_BACKUP_DIR;
+			const at = backupAt;
+			if (dest && at && at !== mirrorAt)
+				await run('backup-mirror', async () => {
+					await mirrorBackup(dir + '/backups/' + new Date(at).toISOString().slice(0, 10) + '.tgz', dest);
+					mirrorAt = at;
+				});
+		}
+		schedule(maintain, 5 * 60_000);
 	}
 	async function collect() {
 		if (!feed.visits || Date.now() - feed.visits.at > 6 * HOUR)
@@ -222,9 +278,10 @@ export async function worker(dir: string) {
 				feed.visits = { at, data };
 			});
 		if (
-			!feed.catalog?.data.methods ||
-			!feed.catalog.data.tracked.length ||
-			Date.now() - feed.catalog.at > 12 * HOUR
+			!gate.current() &&
+			(!feed.catalog?.data.methods ||
+				!feed.catalog.data.tracked.length ||
+				Date.now() - feed.catalog.at > 12 * HOUR)
 		)
 			await run('catalog', async () => {
 				const [r, m] = await Promise.all([
@@ -236,9 +293,7 @@ export async function worker(dir: string) {
 					...(feed.world?.data.trader.offers ?? []),
 					...(feed.visits?.data.flatMap((v) => v.offers) ?? []),
 				];
-				const demand = Object.entries(feed.primes?.data ?? {})
-					.sort((a, b) => b[1].today + b[1].previous - (a[1].today + a[1].previous))
-					.map(([slug]) => slug);
+				const demand = demandOrder(feed.primes?.data);
 				const data = readCatalog(r.relics, m.missionRewards, items?.data ?? [], offers, demand);
 				if (!data.tracked.length && feed.catalog?.data.tracked.length) throw Error('Missing market IDs');
 				const at = Date.now();
@@ -248,35 +303,35 @@ export async function worker(dir: string) {
 				console.log('Catalog', data.relics.length, 'tracked', data.tracked.length);
 				if (!data.tracked.length) throw Error('Market catalog unavailable');
 			});
-		const c = feed.catalog?.data;
 		await community();
+		const c = feed.catalog?.data;
 		if (c) {
 			const queue = [...c.tracked].sort((a, b) => {
-				const la = Math.min(
-					feed.market.closed[a]?.at ?? 0,
-					feed.market.books[a]?.at(-1)?.t ?? 0
-				);
-				const lb = Math.min(
-					feed.market.closed[b]?.at ?? 0,
-					feed.market.books[b]?.at(-1)?.t ?? 0
-				);
+				const la = Math.min(feed.market.closed[a]?.at ?? 0, feed.market.books[a]?.at(-1)?.t ?? 0);
+				const lb = Math.min(feed.market.closed[b]?.at ?? 0, feed.market.books[b]?.at(-1)?.t ?? 0);
 				return la - lb;
 			});
 			for (const slug of queue) {
-				if (nextRequest - Date.now() > 1000) break;
+				if (gate.current() || stopped) break;
 				await ensure(slug);
 			}
-			await run('backup', backup);
 		}
-		setTimeout(collect, 5 * 60_000);
+		schedule(collect, 5 * 60_000);
 	}
 	void world();
 	void collect();
+	void maintain();
 	return {
 		feed,
 		board: () => board,
 		revision: () => revision,
-		stop: () => store.db.close(),
+		pause: gate.current,
+		backups: () => ({ backupAt, mirrorAt, mirrorConfigured: !!process.env.TENNO_BACKUP_DIR }),
+		stop: async () => {
+			stopped = true;
+			for (const timer of timers) clearTimeout(timer);
+			await store.db.close();
+		},
 		async detail(slug: string) {
 			if (!/^[a-z0-9_]{1,150}$/.test(slug) || feed.catalog?.data.items[slug]?.slug !== slug) return;
 			if (!pending.has(slug) && pending.size >= 5) throw Error('Busy');

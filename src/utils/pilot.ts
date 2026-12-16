@@ -26,6 +26,7 @@ export async function mountPilot(panel: HTMLElement) {
 	const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
 	if (!context) throw Error('WebGL2 unavailable');
 	const gltf = await new GLTFLoader().loadAsync(panel.dataset.url!);
+	if (!panel.isConnected) return;
 	const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
 	renderer.toneMapping = ACESFilmicToneMapping;
 	renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
@@ -40,7 +41,12 @@ export async function mountPilot(panel: HTMLElement) {
 	const key = new DirectionalLight(0xffebd9, 2.6);
 	key.position.set(-2, 4, 3);
 	const rim = new DirectionalLight(
-		panel.dataset.pilot === 'Nadir' ? 0x55baff : panel.dataset.pilot === 'Cirrus' ? 0x4cffba : 0xff7585,
+		panel.dataset.light ??
+			(panel.dataset.pilot === 'Nadir'
+				? 0x55baff
+				: panel.dataset.pilot === 'Cirrus'
+					? 0x4cffba
+					: 0xff7585),
 		3.4
 	);
 	rim.position.set(2, 1, -2);
@@ -162,6 +168,8 @@ export async function mountPilot(panel: HTMLElement) {
 	function dispose() {
 		if (disposed) return;
 		disposed = true;
+		window.removeEventListener('pagehide', onHide);
+		play.onclick = spin.onclick = portrait.onclick = home.onclick = null;
 		cancelAnimationFrame(handle);
 		document.removeEventListener('visibilitychange', sync);
 		window.removeEventListener('wf:settings-changed', preferences);
@@ -186,12 +194,10 @@ export async function mountPilot(panel: HTMLElement) {
 		portrait.hidden = spin.hidden = home.hidden = play.hidden = true;
 		status.textContent = 'Графический контекст потерян. Можно повторить загрузку.';
 	});
-	window.addEventListener(
-		'pagehide',
-		(e) => {
-			if (!e.persisted) dispose();
-		},
-		{ once: true }
-	);
+	function onHide(e: PageTransitionEvent) {
+		if (!e.persisted) dispose();
+	}
+	window.addEventListener('pagehide', onHide);
 	sync();
+	return dispose;
 }

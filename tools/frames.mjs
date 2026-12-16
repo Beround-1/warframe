@@ -98,8 +98,10 @@ for (const m of mods) {
 		continue;
 	const key = m.name,
 		prior = found.get(key);
-	if (prior && prior.max >= m.fusionLimit) continue;
-	const kind = m.compatName === 'AURA' || m.baseDrain < 0 ? 'aura' : m.isExilus ? 'exilus' : 'normal';
+	// Some tiered entries share a name with a canonical mod but have a different cap and slot.
+	if (prior && (prior.max >= m.fusionLimit || /\/(Beginner|Intermediate|Expert)\//.test(m.uniqueName))) continue;
+	const kind = m.compatName === 'AURA' || m.baseDrain < 0 ? 'aura' :
+		m.isExilus || m.name==='Preparation' ? 'exilus' : 'normal';
 	const ranks = (m.levelStats ?? []).map((entry) => parseRankStats(entry.stats));
 	const hasStats = ranks.some((r) => Object.keys(r).length > 0);
 	const isUmbraSet = m.modSet?.endsWith('/UmbraSetMod') && Array.isArray(m.modSetValues);

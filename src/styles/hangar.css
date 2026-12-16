@@ -1,0 +1,382 @@
+/* Keep the frame dark across themes to match the model's studio lighting. */
+.terminal .pilotBay.panel {
+	display: grid;
+	grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr);
+	padding: 0;
+	overflow: hidden;
+}
+.pilotViewer {
+	display: flex;
+	flex-direction: column;
+	background: #0c1422;
+	color: #ecf5fb;
+	min-width: 0;
+}
+.pilotSpace {
+	position: relative;
+	isolation: isolate;
+	flex: 1;
+	min-height: clamp(390px, 48vh, 630px);
+	background:
+		radial-gradient(
+			ellipse at 50% 46%,
+			color-mix(in srgb, var(--pilot-light) 29%, #0c1422),
+			transparent 66%
+		),
+		linear-gradient(#162337, #0c1422);
+	overflow: hidden;
+}
+.pilotSpace:before,
+.pilotSpace:after {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	left: 50%;
+	top: 50%;
+	width: min(85%, 420px);
+	aspect-ratio: 1;
+	transform: translate(-50%, -50%);
+	border: 1px solid #e8f8ff26;
+	border-radius: 50%;
+}
+.pilotSpace:after {
+	width: min(80%, 390px);
+	border-style: dashed;
+	opacity: 0.6;
+}
+.pilotSerial {
+	position: absolute;
+	top: 19px;
+	left: 21px;
+	pointer-events: none;
+	font: 500 11px var(--mono);
+	color: var(--pilot-light);
+	letter-spacing: 0.09em;
+	z-index: 1;
+}
+.pilotViewer [data-stage] {
+	position: absolute;
+	inset: 0;
+}
+.pilotViewer [data-stage] :is(canvas, img) {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+.pilotViewer [data-stage] canvas {
+	display: block;
+	outline-offset: -4px;
+}
+.pilotViewer [data-stage] canvas:focus-visible {
+	outline: 2px solid var(--pilot-light);
+}
+.pilotViewer [hidden] {
+	display: none !important;
+}
+.terminal .pilotArrow {
+	display: grid;
+	place-items: center;
+	position: absolute;
+	top: 50%;
+	left: 14px;
+	background: #0c142299;
+	border: 1px solid #e8f8ff44;
+	border-radius: 50%;
+	width: 44px;
+	height: 44px;
+	transform: translateY(-50%);
+}
+.terminal .pilotArrow:last-child {
+	left: auto;
+	right: 14px;
+}
+.terminal .pilotArrow:hover {
+	border-color: var(--pilot-light);
+	color: var(--pilot-light);
+}
+.pilotControls {
+	display: flex;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 10px 12px;
+}
+.terminal .pilotControls button {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	border: 1px solid #fff3;
+	min-height: 42px;
+	border-radius: 9px;
+	padding: 7px 12px;
+	font-size: 13px;
+	font-weight: 560;
+}
+.terminal .pilotControls :is([data-start], [aria-pressed='true'], button:hover) {
+	background: var(--pilot-light);
+	color: #09121d;
+}
+.terminal .pilotControls [data-start] {
+	font-weight: 680;
+	padding: 10px 22px;
+	font-size: 15px;
+}
+.terminal .pilotControls :disabled {
+	opacity: 0.6;
+	cursor: progress;
+}
+.pilotViewer [data-status] {
+	font-size: 12px;
+	color: #b0c1d7;
+	padding: 0 16px 22px;
+	text-align: center;
+}
+.pilotFile {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	padding: clamp(18px, 2.4vw, 36px);
+	gap: 22px;
+	min-width: 0;
+}
+.pilotFile small {
+	color: var(--accent);
+	font: 650 12px var(--mono);
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+.terminal .pilotFile h2 {
+	font-size: clamp(38px, 4vw, 58px);
+	margin: 3px 0 8px;
+}
+.pilotFile p,
+.communityTools p,
+.buildRanking li p {
+	color: var(--muted);
+	line-height: 1.55;
+}
+.pilotGuide {
+	display: grid;
+	gap: 4px;
+}
+.pilotGuide a {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 34px;
+}
+.pilotGuide a:first-child {
+	font-size: 16px;
+}
+.pilotGuide a:nth-child(2),
+.pilotGuide a:hover,
+.rankLinks a:hover {
+	color: var(--accent);
+}
+.pilotRoster {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	gap: 10px 6px;
+}
+.terminal .pilotRoster a {
+	text-align: center;
+	color: var(--muted);
+	font-weight: 550;
+	font-size: 12px;
+}
+.pilotRoster span {
+	display: block;
+	position: relative;
+	aspect-ratio: 1;
+	overflow: hidden;
+	background: radial-gradient(ellipse at 50% 60%, #35465d, #101928);
+	border-radius: 9px;
+	margin-bottom: 5px;
+}
+.pilotRoster img {
+	position: absolute;
+	top: -7%;
+	left: -50%;
+	width: 200%;
+	height: 260%;
+	object-fit: cover;
+	object-position: 50% 5%;
+}
+.terminal .pilotRoster :is([aria-current], a:hover) {
+	color: var(--ink);
+}
+.pilotRoster [aria-current] span {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+.pilotRoster a:hover span {
+	background: #435369;
+}
+.pilotCredit {
+	font-size: 12px;
+}
+.terminal .communityTools {
+	display: grid;
+	gap: 12px;
+	margin-bottom: 16px;
+}
+.communityTools > div:first-child,
+.rankLinks,
+.rankHeading,
+.rankValues,
+.rankValues span {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.communityTools > div:first-child > span,
+.rankHeading div span {
+	font-size: 13px;
+	color: var(--muted);
+}
+.communityTools > div:first-child > a {
+	margin-left: auto;
+}
+.communityFilters {
+	display: grid;
+	grid-template-columns: 1.35fr 1fr 1fr;
+	gap: 12px;
+	margin-top: 4px;
+}
+.communityFilters label {
+	display: grid;
+	gap: 5px;
+	font-size: 13px;
+	font-weight: 550;
+}
+.terminal .communityFilters :is(input, select) {
+	width: 100%;
+	min-width: 0;
+	border: 1px solid var(--line);
+	color: var(--ink);
+	background: var(--soft);
+	border-radius: 8px;
+	padding: 10px;
+	min-height: 44px;
+	font-weight: 450;
+	font-size: 15px;
+}
+.communityTools > p,
+.buildRanking p {
+	font-size: 13px;
+}
+.buildRanking {
+	list-style: none;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 355px), 1fr));
+	gap: 14px;
+	margin: 0;
+	padding: 0;
+}
+.buildRanking li.panel {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 18px;
+}
+.rankHeading {
+	flex-wrap: nowrap;
+}
+.rankIndex {
+	font: 550 15px var(--mono);
+	color: var(--muted);
+}
+.rankHeading img {
+	width: 56px;
+	height: 56px;
+	object-fit: contain;
+	background: var(--soft);
+	border-radius: 10px;
+}
+.rankValues {
+	gap: 10px 17px;
+	font-size: 13px;
+	color: var(--muted);
+}
+.rankValues span {
+	gap: 6px;
+}
+.rankValues b {
+	color: var(--ink);
+	font: 600 16px var(--mono);
+}
+.rankValues .leading :is(svg, b) {
+	color: var(--accent);
+}
+.rankLinks {
+	margin-top: auto;
+	justify-content: space-between;
+	border-top: 1px solid var(--line);
+	padding-top: 10px;
+	font-size: 13px;
+}
+.rankLinks a {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	min-height: 34px;
+}
+@media (max-width: 980px) {
+	.terminal .pilotBay.panel {
+		grid-template-columns: 1fr;
+	}
+	.pilotFile {
+		gap: 15px;
+	}
+	.pilotRoster {
+		max-width: 540px;
+	}
+}
+@media (max-width: 700px) {
+	.pilotSpace {
+		min-height: clamp(282px, 43svh, 408px);
+	}
+	.pilotControls button:not([data-start]) {
+		justify-content: center;
+		width: 47%;
+		min-height: 44px;
+	}
+	.terminal .pilotArrow {
+		left: 7px;
+	}
+	.terminal .pilotArrow:last-child {
+		right: 7px;
+	}
+	.communityFilters {
+		grid-template-columns: 1fr 1fr;
+		gap: 9px;
+	}
+	.communityFilters label {
+		min-width: 0;
+	}
+	.terminal .communityFilters :is(input, select) {
+		font-size: 16px;
+		padding: 7px;
+	}
+	.communityFilters label:first-child {
+		grid-column: 1/-1;
+	}
+	.communityTools > div:first-child > a {
+		margin-left: 0;
+	}
+	.terminal .pilotRoster a {
+		font-size: 11px;
+	}
+	.rankLinks a {
+		min-height: 44px;
+	}
+}
+@media (max-width: 365px) {
+	.communityFilters {
+		grid-template-columns: 1fr;
+	}
+	.pilotRoster {
+		grid-template-columns: repeat(4, 1fr);
+	}
+}

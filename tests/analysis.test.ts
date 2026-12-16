@@ -161,17 +161,26 @@ test('patch feed only follows official numeric PC paths and handles double-digit
 	assert.deepEqual(notes[0].topics, ['Мэг', 'Реликвии']);
 	assert.ok(notes.every((n) => n.url.startsWith('https://www.warframe.com/en/patch-notes/pc/')));
 });
+import pilots from '../src/data/pilots.json' with { type: 'json' };
+import { createHash } from 'node:crypto';
 test('all pilot variants have their own mesh, rig, idle clip and WebP fallback', async () => {
-	const sizes = new Set<number>();
-	for (const id of ['aster', 'cirrus', 'nadir']) {
+	const meshes = new Set<string>();
+	for (const { name } of pilots) {
+		const id = name.toLowerCase();
 		const b = await readFile('public/models/' + id + '.glb');
-		sizes.add(b.length);
+		assert.equal(b.toString('ascii', 0, 4), 'glTF');
+		assert.equal(b.readUInt32LE(8), b.length);
+		meshes.add(
+			createHash('sha256')
+				.update(b.subarray(28 + b.readUInt32LE(12)))
+				.digest('hex')
+		);
 		const model = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)));
 		assert.equal(model.skins[0].joints.length, 7);
 		assert.equal(model.animations[0].name, 'Idle');
 		assert.equal((await readFile('public/models/' + id + '.webp')).toString('ascii', 8, 12), 'WEBP');
 	}
-	assert.equal(sizes.size, 3);
+	assert.equal(meshes.size, pilots.length);
 });
 
 import { basket } from '../src/utils/analysis.ts';
@@ -217,13 +226,20 @@ test('outlook compares against naive persistence, explains refusals, and models 
 	const visitStart2 = now - 10 * DAY;
 	const baroPoints: Point[] = [];
 	for (let d = -25; d <= -1; d++) {
-		const isAfter =
-			(d >= -17 && d <= -15) || (d >= -7 && d <= -5);
+		const isAfter = (d >= -17 && d <= -15) || (d >= -7 && d <= -5);
 		baroPoints.push({ t: now + d * DAY, price: isAfter ? 40 : 50, volume: isAfter ? 20 : 10 });
 	}
 	const visits = [
-		{ start: visitStart, end: visitStart + 2 * DAY, offers: [{ name: 'Mod', credits: 100, ducats: 100 }] },
-		{ start: visitStart2, end: visitStart2 + 2 * DAY, offers: [{ name: 'Mod', credits: 100, ducats: 100 }] },
+		{
+			start: visitStart,
+			end: visitStart + 2 * DAY,
+			offers: [{ name: 'Mod', credits: 100, ducats: 100 }],
+		},
+		{
+			start: visitStart2,
+			end: visitStart2 + 2 * DAY,
+			offers: [{ name: 'Mod', credits: 100, ducats: 100 }],
+		},
 	];
 	const scenario = baroRevisitScenario(baroPoints, visits, 50);
 	assert.equal(scenario.comparable, 2);
@@ -234,9 +250,13 @@ test('outlook compares against naive persistence, explains refusals, and models 
 	assert.equal(singleVisit.projected, undefined);
 	assert.ok(singleVisit.refusalReason?.includes('1 из мин. 2'));
 
-	const patches = itemPatchNotes(
-		{ name: 'Mag Prime Set', ru: 'Мэг Прайм: Набор', group: 'set' },
-		[{ version: '45.0.3', at: now, topics: ['Мэг'], url: 'https://www.warframe.com/en/patch-notes/pc/45-0-3' }]
-	);
+	const patches = itemPatchNotes({ name: 'Mag Prime Set', ru: 'Мэг Прайм: Набор', group: 'set' }, [
+		{
+			version: '45.0.3',
+			at: now,
+			topics: ['Мэг'],
+			url: 'https://www.warframe.com/en/patch-notes/pc/45-0-3',
+		},
+	]);
 	assert.equal(patches.length, 1);
 });

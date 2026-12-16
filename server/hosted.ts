@@ -1,5 +1,14 @@
-import { readWorld, readCatalog, readClosed, readBook, readVisits } from './sources.ts';
+import {
+	readWorld,
+	readCatalog,
+	readClosed,
+	readBook,
+	readVisits,
+	demandOrder,
+	expandTracking,
+} from './sources.ts';
 import { supplement } from './void.ts';
+import { communitySeed, getCommunity } from './builds.ts';
 import {
 	communityUrls,
 	readRivens,
@@ -12,7 +21,7 @@ import {
 import { marketPause } from './limits.ts';
 import { downloadDaily, emptyBoard, needsDay } from './daily.ts';
 import { type Board, dailyFile } from '../src/utils/daily.ts';
-import { type Feed, type Detail, type Item, DAY, HOUR } from '../src/utils/tenno.ts';
+import { type Feed, type Detail, type Item, DAY, HOUR, comparisonSummary } from '../src/utils/tenno.ts';
 
 // Sites supplies the static Astro client and an owner-private R2 cache. The local
 // collector and the hosted reader share parsers but never credentials or user data.
@@ -114,6 +123,7 @@ type State = Feed & {
 	checked?: Record<string, number>;
 	coolDown?: number;
 	lastWorld?: number;
+	lastCommunity?: number;
 	marketInfo?: string;
 	baseline?: number;
 };
@@ -137,6 +147,12 @@ async function refresh(f: State, b: Bucket, record: BlobRecord | null) {
 		} catch {
 			issues.add(name);
 		}
+	}
+	if (now - Math.max(f.lastCommunity ?? 0, f.communityBuilds?.at ?? 0) > DAY) {
+		f.lastCommunity = now;
+		await run('community', async () => {
+			f.communityBuilds = await getCommunity();
+		});
 	}
 	if (!f.visits || now - f.visits.at > 6 * HOUR)
 		await run('archive', async () => {
@@ -167,9 +183,7 @@ async function refresh(f: State, b: Bucket, record: BlobRecord | null) {
 				json(drops + 'missionRewards.json'),
 				json(api + '/v2/items'),
 			]);
-			const demand = Object.entries(f.primes?.data ?? {})
-				.sort((a, b) => b[1].today + b[1].previous - (a[1].today + a[1].previous))
-				.map(([slug]) => slug);
+			const demand = demandOrder(f.primes?.data);
 			const data = readCatalog(
 				r.relics,
 				m.missionRewards,
@@ -277,8 +291,14 @@ export default {
 		if (req.method !== 'GET') return new Response(null, { status: 405 });
 		if (url.pathname === '/api/tenno/board') return serveBoard(req, env, ctx);
 		const bucket = env.BUCKET;
-		const record = await bucket.get(key).catch(() => null);
+		// If storage cannot confirm the last pause, only serve the bundled history.
+		let cacheAvailable = true;
+		const record = await bucket.get(key).catch(() => {
+			cacheAvailable = false;
+			return null;
+		});
 		const f: State = record ? await record.json<State>() : await seed();
+		if (!cacheAvailable) f.issues.push('storage');
 		// A newer preview export can fill gaps without rolling the feed back.
 		if ((f.baseline ?? 0) < BUILD_AT) {
 			const fresh = record ? await seed() : f;
@@ -289,7 +309,7 @@ export default {
 			if ((fresh.rivens?.at ?? 0) > (f.rivens?.at ?? 0)) f.rivens = fresh.rivens;
 			if (f.primes) f.primeLog = samplePrimes(f.primeLog ?? [], f.primes);
 			// Older deployments only stored the short rate-limit delay on 403.
-			if (f.marketInfo?.endsWith('HTTP 403') && f.lastBatch)
+			if (f.marketInfo?.endsWith('HTTP 403') && f.lastBatch && !f.coolDown)
 				f.coolDown = Math.max(f.coolDown ?? 0, f.lastBatch + DAY);
 			for (const [slug, entry] of Object.entries(fresh.market.closed)) {
 				if ((f.market.closed[slug]?.at ?? 0) < entry.at) f.market.closed[slug] = entry;
@@ -302,6 +322,9 @@ export default {
 			f.lastBatch = 0;
 		}
 		f.preview = true;
+		if (f.catalog && f.primes && f.catalog.data.tracked.length < 750)
+			f.catalog.data = expandTracking(f.catalog.data, demandOrder(f.primes.data));
+		if (!f.communityBuilds || f.communityBuilds.at < communitySeed.at) f.communityBuilds = communitySeed;
 		const now = Date.now();
 		recordPause(f);
 		const itemPath = url.pathname.match(/^\/api\/tenno\/items\/([a-z0-9_]{1,150})$/);
@@ -310,7 +333,7 @@ export default {
 				item = f.catalog?.data.items[slug];
 			if (!item || item.slug !== slug) return new Response(null, { status: 404 });
 			const cacheKey = 'details/' + slug + '-' + (item.rank ?? '') + '-' + (item.subtype ?? '');
-			const cache = await bucket.get(cacheKey);
+			const cache = cacheAvailable ? await bucket.get(cacheKey).catch(() => null) : null;
 			const prev = await cache?.json<Detail & { at: number }>();
 			const prior = {
 				closed:
@@ -323,7 +346,7 @@ export default {
 						: (f.market.books[slug] ?? []),
 			};
 			const primeHistory = primeSeries(f.primeLog ?? [], slug);
-			if ((prev && now - prev.at < 2 * HOUR) || (f.coolDown ?? 0) > now)
+			if (!cacheAvailable || (prev && now - prev.at < 2 * HOUR) || (f.coolDown ?? 0) > now)
 				return Response.json({ ...prior, primeHistory });
 			const result = await detail(item, prior, now);
 			if (!result.problem) await bucket.put(cacheKey, JSON.stringify({ ...result, at: now }));
@@ -338,6 +361,9 @@ export default {
 				version: 'ev-1',
 				world: f.world?.at,
 				tracking: f.catalog?.data.tracked.length,
+				summary: comparisonSummary(f, now),
+				communityAt: f.communityBuilds?.at,
+				communityCount: f.communityBuilds?.data.length,
 				marketInfo: f.marketInfo,
 				marketRetryAt: (f.coolDown ?? 0) > now ? f.coolDown : undefined,
 				updated: f.lastBatch,
@@ -363,11 +389,24 @@ export default {
 				if (!f.issues.includes('fissures')) f.issues.push('fissures');
 			}
 		}
-		const { lastBatch, checked, coolDown, lastWorld, marketInfo, baseline, primeLog, ...publicFeed } = f;
+		const {
+			lastBatch,
+			checked,
+			coolDown,
+			lastWorld,
+			lastCommunity,
+			marketInfo,
+			baseline,
+			primeLog,
+			...publicFeed
+		} = f;
 		if (coolDown && coolDown > now) publicFeed.marketRetryAt = coolDown;
+		else delete publicFeed.marketRetryAt;
 		const response = Response.json(publicFeed, { headers: { 'Cache-Control': 'private, max-age=15' } });
-		if (!record || now - (lastBatch ?? 0) > 45000) ctx.waitUntil(refresh(f, bucket, record));
-		else if (lastWorld === now) ctx.waitUntil(persist(bucket, f, record));
+		if (cacheAvailable) {
+			if (!record || now - (lastBatch ?? 0) > 45000) ctx.waitUntil(refresh(f, bucket, record));
+			else if (lastWorld === now) ctx.waitUntil(persist(bucket, f, record));
+		}
 		return response;
 	},
 };

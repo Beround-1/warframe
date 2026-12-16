@@ -65,7 +65,17 @@ export type Riven = {
 };
 export type Prime = { avg: number; today: number; previous: number };
 export type Market = { closed: Record<string, Entry<Series>>; books: Record<string, Quote[]> };
+export type CommunityBuild = {
+	path: string;
+	frame: string;
+	points: number;
+	views: number;
+	date: string;
+	before?: string;
+	modes: string[];
+};
 export type Feed = {
+	communityBuilds?: Entry<CommunityBuild[]>;
 	direct?: Pick<World, 'stamp' | 'fissures'>;
 	catalog?: Entry<Catalog>;
 	visits?: Entry<Visit[]>;

@@ -685,3 +685,110 @@
 .terminal .basket .between b .plat {
 	margin: 0;
 }
+
+.runFilters {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	margin: 0 0 18px;
+}
+.runCompare {
+	padding: 16px 0 4px;
+	margin-top: 16px;
+	border-top: 1px solid var(--line);
+	display: grid;
+	gap: 6px;
+	overflow-wrap: anywhere;
+}
+.runCompare > small,
+.runCompare span {
+	color: var(--muted);
+}
+.runLegend span:first-child:before {
+	background: var(--muted);
+}
+.runLegend span + span:before {
+	background: var(--gain);
+}
+.runCompare > div {
+	display: grid;
+	grid-template-columns: 58px minmax(24px, 1fr) 90px;
+	align-items: center;
+	gap: 10px;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.runCompare i {
+	height: 9px;
+	background: var(--soft);
+	border-radius: 3px;
+	overflow: hidden;
+}
+.runCompare u {
+	display: block;
+	height: 100%;
+	background: var(--muted);
+	border-radius: inherit;
+}
+.runCompare div:last-child u {
+	background: var(--gain);
+}
+.runCompare div b {
+	text-align: right;
+}
+.runSales {
+	display: grid;
+	gap: 8px;
+	padding: 14px;
+	background: var(--soft);
+	margin-bottom: 12px;
+	border-radius: 9px;
+	max-height: 360px;
+	overflow: auto;
+}
+.terminal .runSales button,
+.terminal .ledgerRow .vertical button {
+	justify-self: start;
+	align-self: start;
+	min-height: 36px;
+	white-space: normal;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.runSales input {
+	min-width: 0;
+	width: 100%;
+}
+
+.priceTransfer {
+	margin: 0 0 18px;
+	color: var(--muted);
+	font-size: 13px;
+}
+.priceTransfer summary {
+	cursor: pointer;
+	font-weight: 560;
+	color: var(--ink);
+	padding: 8px 0;
+	width: fit-content;
+}
+.priceTransfer[open] {
+	padding: 8px 18px 14px;
+	border: 1px solid var(--line);
+	background: var(--surface);
+	border-radius: var(--radius);
+}
+.terminal .priceTransfer p,
+.terminal .localNotice {
+	margin: 7px 0;
+	max-width: 90ch;
+	line-height: 1.5;
+}
+.terminal .priceTransfer button {
+	min-height: 40px;
+}
+.terminal .localNotice button {
+	margin-left: 4px;
+}

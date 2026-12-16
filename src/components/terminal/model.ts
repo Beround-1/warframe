@@ -14,8 +14,9 @@ import {
 import { displayFissure, type Fissure } from '../../utils/fissures';
 import { withBase } from '../../utils/url';
 import { farmBaseline } from '../../utils/analysis';
-import { dailyPrices, pickPlan, readLimit, integer } from '../../utils/desk';
+import { dailyPrices, pickPlan, readLimit, integer, type PersonalBackup } from '../../utils/desk';
 import { usePersonal } from './account';
+import { mergedPrices, type PriceFile } from '../../utils/offline';
 import { dailyFile, type Board } from '../../utils/daily';
 
 export const modes = { normal: 'Обычный', 'steel-path': 'Стальной путь', storm: 'Буря Бездны' };
@@ -86,6 +87,7 @@ export function useTerminal() {
 	const account = usePersonal();
 	const { person } = account;
 	const [base, setFeed] = useState<Feed>(empty);
+	const [priceFile, setPriceFile] = useState<PriceFile>();
 	const [details, saveDetails] = useState<Record<string, Detail>>({});
 	const [fetching, setFetching] = useState('');
 	const [failedItem, setFailed] = useState('');
@@ -220,7 +222,9 @@ export function useTerminal() {
 	const target = tab === 'market' && id && base.catalog?.data.items[id]?.slug === id ? id : '';
 	const bookTime = base.market.books[target]?.at(-1)?.t ?? 0;
 	const needs =
-		!!target && (now - bookTime > 6 * HOUR || now - (base.market.closed[target]?.at ?? 0) > 4 * HOUR);
+		!!target &&
+		(base.marketRetryAt ?? 0) <= now &&
+		(now - bookTime > 6 * HOUR || now - (base.market.closed[target]?.at ?? 0) > 4 * HOUR);
 	const epoch = Math.floor(now / (2 * HOUR));
 	useEffect(() => {
 		if (!needs) return;
@@ -249,7 +253,7 @@ export function useTerminal() {
 			setFetching('');
 		};
 	}, [target, needs, request, epoch]);
-	const feed = useMemo(() => {
+	const api = useMemo(() => {
 		const closed = { ...base.market.closed },
 			books = { ...base.market.books };
 		for (const [key, extra] of Object.entries(details)) {
@@ -258,6 +262,14 @@ export function useTerminal() {
 		}
 		return { ...base, market: { closed, books } };
 	}, [base, details]);
+	const offline = useMemo(
+		() => mergedPrices(api.catalog?.data, api.market.closed, priceFile),
+		[api, priceFile]
+	);
+	const feed = useMemo(
+		() => (offline.used ? { ...api, market: { ...api.market, closed: offline.closed } } : api),
+		[api, offline]
+	);
 	useEffect(() => {
 		document.title = names[tab] + ' · Warframe — Tenno OS';
 	}, [tab]);
@@ -368,6 +380,21 @@ export function useTerminal() {
 		feed,
 		direct,
 		...account,
+		priceFile,
+		setPriceFile,
+		apiClosed: api.market.closed,
+		offlineCount: offline.used,
+		offlineAt: offline.latest,
+		save(delta: Parameters<typeof account.save>[0]) {
+			setNow(Date.now());
+			return account.save(delta);
+		},
+		applyBackup(copy: PersonalBackup) {
+			setNow(Date.now());
+			account.applyPersonal(copy.data);
+			if (copy.farm) setOptions(copy.farm);
+			if (copy.favorites) setFavorites(copy.favorites);
+		},
 		plan,
 		targets,
 		daily,

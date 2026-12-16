@@ -16,6 +16,7 @@ import { date, itemUrl, num, route, type Model } from './model';
 import { Forecast, MarketNav, Reports, Scenarios } from './Research';
 import { loadouts } from '../../data/loadouts';
 import { DailyPage, DailyChart } from './Daily';
+import { PriceTransfer } from './PriceTransfer';
 import { boardRow, recentBoard } from '../../utils/daily';
 
 const Chart = lazy(() => import('./PriceChart'));
@@ -241,7 +242,9 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 					{prime && referenceAt
 						? 'Осталась сводка WFInfo от ' + date(referenceAt, true) + '.'
 						: book && snapshots?.length
-							? 'Остались снимки объявлений от ' + date(snapshots.at(-1)!.t, true) + ' (не объём продаж).'
+							? 'Остались снимки объявлений от ' +
+								date(snapshots.at(-1)!.t, true) +
+								' (не объём продаж).'
 							: quote && m.board
 								? 'Остались дневные заявки Yumeo от ' + date(m.board.dates.at(-1)!, true) + '.'
 								: stat
@@ -495,8 +498,8 @@ function Related({ m, slug }: { m: Model; slug: string }) {
 						{scenario.priceDelta ? (
 							<>
 								<p>
-									Сопоставимых визитов: {scenario.comparable} из {scenario.totalVisits}. Цена менялась
-									от {num(scenario.priceDelta.min)}% до {num(scenario.priceDelta.max)}% (медиана{' '}
+									Сопоставимых визитов: {scenario.comparable} из {scenario.totalVisits}. Цена менялась от{' '}
+									{num(scenario.priceDelta.min)}% до {num(scenario.priceDelta.max)}% (медиана{' '}
 									{num(scenario.priceDelta.mid)}%).
 									{scenario.volumeDelta &&
 										` Объём: от ${num(scenario.volumeDelta.min)}% до ${num(scenario.volumeDelta.max)}% (медиана ${num(scenario.volumeDelta.mid)}%).`}
@@ -586,6 +589,7 @@ export function Market({ m }: { m: Model }) {
 				<Period m={m} long />
 			</div>
 			<MarketNav />
+			<PriceTransfer m={m} />
 			<div className="columns marketPage">
 				<section className="panel directory">
 					<Head icon={<TrendingUp />} label="Предметы" count={keys.length} />

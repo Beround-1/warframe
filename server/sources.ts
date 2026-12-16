@@ -8,6 +8,7 @@ import {
 	type Item,
 	type Method,
 	type Catalog,
+	type Prime,
 	type Relic,
 	type Series,
 	type Point,
@@ -245,11 +246,24 @@ export function readCatalog(
 	}
 	if (relics.length < 100 || !relics.some((r) => r.sources.length)) throw Error('Incomplete drops');
 	for (const method of methods) for (const w of method.drops) tracked.add(w.key);
+	return expandTracking({ relics, items, tracked: [...tracked], methods }, demand);
+}
+
+export function demandOrder(primes: Record<string, Prime> = {}) {
+	return Object.entries(primes)
+		.sort((a, b) => b[1].today + b[1].previous - (a[1].today + a[1].previous))
+		.map(([slug]) => slug);
+}
+
+// Fill unused slots from a cached price report even before the next catalog download.
+export function expandTracking(catalog: Catalog, demand: string[]) {
+	if (catalog.tracked.length >= 750) return catalog;
+	const tracked = new Set(catalog.tracked);
 	for (const slug of demand) {
 		if (tracked.size >= 750) break;
-		if (items[slug]?.slug) tracked.add(slug);
+		if (catalog.items[slug]?.slug === slug) tracked.add(slug);
 	}
-	return { relics, items, tracked: [...tracked], methods };
+	return tracked.size === catalog.tracked.length ? catalog : { ...catalog, tracked: [...tracked] };
 }
 
 type RawPoint = {

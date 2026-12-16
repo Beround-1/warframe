@@ -102,6 +102,28 @@ export function validKit(frame: Frame, k: Kit) {
 	}
 	return true;
 }
+// Older catalogs used the five-rank Intermediate variant for these eight mods.
+const legacyRanks = new Set([
+	'Aviator',
+	'Handspring',
+	'Master Thief',
+	'Rage',
+	'Retribution',
+	'Shock Absorbers',
+	'Sure Footed',
+	'Warm Coat',
+]);
+export function restoreKit(frame: Frame, raw: unknown): Kit | undefined {
+	const k = raw as Kit & { testedFor?: unknown };
+	if (!k || (k.testedFor !== undefined && (typeof k.testedFor !== 'string' || k.testedFor.length > 32)))
+		return;
+	if (validKit(frame, k)) return k;
+	if (!Array.isArray(k.parts) || k.parts.length > 8) return;
+	const adjust = (p: Part) =>
+		validPart(p) && legacyRanks.has(p.name) && (p.rank === 4 || p.rank === 5) ? { ...p, rank: 3 } : p;
+	const next = { ...k, parts: k.parts.map(adjust), ...(k.exilus ? { exilus: adjust(k.exilus) } : {}) };
+	return validKit(frame, next) ? next : undefined;
+}
 export function fitSlots(k: Kit, frame: Frame): Kit {
 	const parts = k.parts.map((p) => ({ ...p, slot: 'none' as Part['slot'] }));
 	const slots = [...frame.polarities];
@@ -153,7 +175,10 @@ export function starter(frame: Frame, mods: string[], auraName?: string, exilusN
 		)
 			parts.push({ name: n, rank: m.max, slot: 'none' });
 	}
-	return fitSlots({ parts, reactor: true, aura: 0, ...(auraMod ? { auraMod } : {}), ...(exilus ? { exilus } : {}) }, frame);
+	return fitSlots(
+		{ parts, reactor: true, aura: 0, ...(auraMod ? { auraMod } : {}), ...(exilus ? { exilus } : {}) },
+		frame
+	);
 }
 export function computeStats(frame: Frame, kit: Kit) {
 	const equipped = [

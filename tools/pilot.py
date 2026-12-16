@@ -1,5 +1,6 @@
 """Build an original flight suit, breathing rig and fallback poster in Blender 5."""
 import math
+import json
 import sys
 from pathlib import Path
 import bpy
@@ -7,8 +8,11 @@ from mathutils import Vector
 
 root = Path(__file__).resolve().parent.parent
 style = sys.argv[-1] if '--' in sys.argv else 'aster'
-if style not in ('aster', 'nadir', 'cirrus'):
+variants = json.loads((root/'src/data/pilots.json').read_text(encoding='utf-8'))
+config = next((x for x in variants if x['name'].lower() == style), None)
+if not config:
     raise ValueError('Unknown flight suit')
+extended = 'shell' in config
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 bpy.ops.import_scene.gltf(filepath=str(root / '.tenno/dais.glb'))
@@ -43,6 +47,13 @@ if style == 'cirrus':
     gold=material('Brass',(.65,.39,.07),.77,.27)
     red=material('Jade',(.01,.28,.24),.4)
     led=material('Tidal',(.05,1,.65),0,.25,3)
+if extended:
+    def color(name):
+        return tuple((v/255)**2.2 for v in bytes.fromhex(config[name][1:]))
+    armor=material('Enamel',color('shell'),.39,.3)
+    gold=material('Trim',color('trim'),.6,.25)
+    red=material('Accent',color('accent'),.35,.29)
+    led=material('Light',color('light'),0,.28,2.6)
 parts=[]
 joint='Root'
 
@@ -160,11 +171,14 @@ torso('Face',glass,[(1.577,.031,.026,-.087),(1.645,.078,.055,-.077),(1.739,.111,
 for s in (-1,1):
     disk('Temple',steel,s*.106,0,1.702,.021,.058,.059)
     disk('Comm',gold,s*.124,0,1.705,.009,.034,.035)
-    disk('Brow',red,s*.055,-.122,1.731,.061,.018,.016,-s*.22)
-    disk('Visor',led,s*.044,-.137,1.705,.044,.01,.005,-s*.21)
+    if not extended:
+        disk('Brow',red,s*.055,-.122,1.731,.061,.018,.016,-s*.22)
+        disk('Visor',led,s*.044,-.137,1.705,.044,.01,.005,-s*.21)
     disk('Jaw',armor,s*.064,-.098,1.622,.022,.024,.058,s*.34)
-    disk('Receiver',gold,s*.113,.038,1.791,.009,.017,.079,s*.11)
-disk('Mask ridge',gold,0,-.141,1.692,.011,.008,.057)
+    if not extended:
+        disk('Receiver',gold,s*.113,.038,1.791,.009,.017,.079,s*.11)
+if not extended:
+    disk('Mask ridge',gold,0,-.141,1.692,.011,.008,.057)
 
 if style == 'nadir':
     # Folded heat exchangers and a split panoramic faceplate.
@@ -195,6 +209,120 @@ if style == 'cirrus':
         joint='Root'
         disk('Hip fairing',red,side*.201,.022,.906,.025,.078,.121,-side*.22)
         joint='Head'
+
+if extended:
+    # A shared pressure suit carries different helmets, shoulder assemblies and packs.
+    def arc(name,mat,radius,start,end,width,depth,z=1.51,y=.211,x=0):
+        count=max(8,int(abs(end-start)/4))
+        verts=[]
+        faces=[]
+        for i in range(count+1):
+            a=math.radians(start+(end-start)*i/count)
+            for dr,dy in [(-width,-depth),(width,-depth),(width,depth),(-width,depth)]:
+                verts.append((x+math.sin(a)*(radius+dr),y+dy,z+math.cos(a)*(radius+dr)))
+        for i in range(count):
+            for j in range(4):
+                u=i*4+j
+                v=i*4+(j+1)%4
+                faces.append((u,v,v+4,u+4))
+        faces.extend([(3,2,1,0),tuple(range(4*count,4*count+4))])
+        mesh=bpy.data.meshes.new(name)
+        mesh.from_pydata(verts,[],faces)
+        mesh.update()
+        piece(mesh,mat,name)
+
+    # Differently cut visors, beacons and breathing assemblies.
+    joint='Head'
+    if style in ('vela','strato','solace'):
+        torso('Panorama',glass,[(1.653,.072,.037,-.094),(1.706,.124,.106,-.051),(1.766,.109,.089,-.054)])
+        disk('Optical band',led,0,-.157,1.706,.084,.005,.006)
+        for side in (-1,1):
+            disk('Glare shield',red,side*.058,-.134,1.76,.066,.016,.014,side*.04)
+            disk('Gasket',gold,side*.104,-.084,1.695,.018,.049,.048,side*.22)
+    elif style=='sable':
+        for i in (-1,0,1):
+            x=i*.059
+            z=1.701+abs(i)*.027
+            disk('Sensor mount',black,x,-.138,z,.034,.029,.035)
+            arc('Iris',gold,.025,0,360,.004,.006,z,-.167,x)
+            disk('Sensor',led,x,-.166,z,.013,.009,.014)
+        disk('Hood',armor,0,.025,1.776,.152,.162,.087)
+    elif style=='relay':
+        arc('Survey dial',gold,.067,0,360,.009,.012,1.701,-.143)
+        arc('Inner reticle',led,.044,0,360,.003,.006,1.701,-.147)
+        disk('Eye',glass,0,-.155,1.701,.036,.016,.036)
+        disk('Light',led,0,-.171,1.701,.012,.004,.012)
+    else:
+        disk('Hardened visor',steel,0,-.128,1.716,.12,.029,.043)
+        disk('Window',glass,0,-.156,1.716,.103,.018,.024)
+        for side in (-1,1):
+            disk('Light',led,side*.044,-.175,1.717,.042,.006,.006)
+            disk('Respirator',red,side*.066,-.13,1.631,.036,.036,.039,side*.33)
+            for n in range(3):
+                disk('Filter slit',black,side*.066,-.165,1.618+n*.013,.023,.004,.003)
+
+    for s in (-1,1):
+        joint='Chest'
+        if style=='vela':
+            for i in range(3):
+                x=s*(.199+.018*i)
+                end=s*(.55+.049*i)
+                z=1.86-.205*i
+                shell('Solar foil',armor if i!=1 else red,[(1.274-i*.015,.02,.021,x,.174),
+                    (1.407-i*.053,.061,.036,s*.311,.205),(z-.062,.035,.019,end-s*.03,.235),
+                    (z,.006,.01,end,.238)],12,.002,.63)
+                disk('Panel tracery',gold,s*(.423+.023*i),.177,1.57-.124*i,.009,.005,.134,s*(.5+i*.23))
+            disk('Arc harness',red,s*.166,-.084,1.443,.023,.028,.073,-s*.5)
+        elif style=='strato':
+            for i in range(2):
+                disk('Air intake',red,s*(.164+.079*i),.167,1.474,.046,.073,.23-i*.04,s*.26)
+                disk('Collector',steel,s*(.191+.079*i),.132,1.613-i*.04,.027,.045,.069,s*.26)
+            joint='Head'
+            disk('Helmet stripe',red,s*.017,0,1.819,.014,.095,.034)
+            joint='Elbow'+str(s)
+            disk('Stabilizer',red,s*.396,-.055,1.084,.02,.053,.141,s*.23)
+        elif style=='sable':
+            if s==1:
+                torso('Mantle',red,[(1.417,.22,.147,.022),(1.506,.263,.141,.027),(1.58,.176,.119,.028)])
+            disk('Cloak clasp',gold,s*.125,-.128,1.481,.027,.013,.022)
+            shell('Folded sail',armor,[(.6,.026,.028,s*.25,.215),(.84,.09,.031,s*.183,.204),
+                (1.26,.096,.042,s*.134,.153),(1.5,.072,.048,s*.161,.145)],12,.003,.57)
+        elif style=='quarry':
+            disk('Sampling cylinder',red,s*.168,.165,1.411,.082,.085,.237)
+            for h in [1.26,1.53,1.59]:
+                disk('Steel clamp',black,s*.168,.166,h,.085,.092,.018)
+            joint='Shoulder'+str(s)
+            for i in range(3):
+                disk('Shield plate',red if i==1 else armor,s*(.307-.01*i),.003,1.351+i*.064,.094,.159,.048,-s*.14)
+        elif style=='relay':
+            for i in range(3):
+                radius=.293+i*.069
+                arc('Receiver',gold if i==2 else red,radius,s*30,s*144,.013,.017,1.398)
+                arc('Signal',led,radius,s*57,s*78,.005,.005,1.398,.19)
+            disk('Array anchor',steel,s*.283,.198,1.389,.208,.022,.025)
+            joint='Head'
+            disk('Adapter',red,s*.128,.008,1.715,.021,.048,.08)
+        elif style=='solace':
+            arc('Rescue beacon',gold,.365,s*1,s*168,.017,.022)
+            arc('Marker',led,.336,s*4,s*166,.004,.009)
+            for n in range(6):
+                a=math.radians(s*(15+n*25))
+                disk('Beacon tab',red,.4*math.sin(a),.206,1.51+.4*math.cos(a),.013,.013,.028,a)
+            joint='Head'
+            disk('Pod',red,s*.123,-.004,1.705,.024,.063,.072)
+        elif style=='bastion':
+            disk('Raised collar',gold,s*.18,.054,1.528,.042,.13,.146,s*.47)
+            joint='Shoulder'+str(s)
+            shell('Plastron',armor,[(1.273,.06,.112,s*.313,0),(1.435,.146,.173,s*.271,0),
+                (1.546,.097,.129,s*.247,.013),(1.59,.052,.098,s*.235,.016)],12,.004,.53)
+            for n in range(3):
+                disk('Plastron edging',gold,s*.308,-.155,1.391+n*.034,.077,.014,.009,s*.18)
+        joint='Root'
+        for i in range(3):
+            disk('Cell',gold if i==1 else red,s*(.057+.029*i),-.097+i*.009,.985,.013,.019,.045,s*.11)
+        joint='Elbow'+str(s)
+        for i in range(3):
+            disk('Readout',led,s*.335,-.132,1.013+i*.019,.019,.004,.003,s*.2)
 
 bpy.ops.object.select_all(action='DESELECT')
 for ob in parts:
@@ -238,11 +366,13 @@ for frame in range(1,146,6):
         b.rotation_euler=tuple(math.radians(a) for a in angles)
         b.keyframe_insert('rotation_euler',frame=frame)
     pose('Chest',(wave*1.3,-5+math.sin(t)*2,math.cos(t)*.7))
-    yaw={'aster':12,'nadir':7,'cirrus':16}[style]
+    yaw={'aster':12,'nadir':7,'cirrus':16,'vela':14,'strato':9,'sable':21,'relay':15,'quarry':6,'solace':10,'bastion':7}[style]
     pose('Head',(-2+math.sin(t*2-.55)*1.5,yaw*math.sin(t+.3),math.sin(t)*1.6))
     for s in [-1,1]:
         pose('Shoulder'+str(s),(wave*.9,0,s*math.sin(t*2-.2)*1.1))
         focus=(1-math.cos(t))*.5 if style=='nadir' and s==1 else 0
+        if extended and s==(-1 if style in ('sable','quarry','strato') else 1):
+            focus=(1-math.cos(t))*.5*(.38 if style in ('bastion','quarry') else .83)
         pose('Elbow'+str(s),(math.sin(t*2-.6)*1.7-28*focus,0,4*focus))
 skeleton.animation_data.action.name='Idle'
 scene.frame_set(1)

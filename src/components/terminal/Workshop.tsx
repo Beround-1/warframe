@@ -3,7 +3,6 @@ import { Box, SlidersHorizontal, Search, Plus, Save, Trash2, BookOpen } from 'lu
 import { type Model, num, date, itemUrl } from './model';
 import { Head, Outside, Plat } from './Atoms';
 import { loadouts, testedVersion } from '../../data/loadouts';
-import { withBase } from '../../utils/url';
 import {
 	frames,
 	library,
@@ -16,6 +15,7 @@ import {
 	fitSlots,
 	fitRanks,
 	validKit,
+	restoreKit,
 	fitsMod,
 	family,
 	unitAsk,
@@ -33,7 +33,7 @@ function read(frame: Frame): StoredKit | undefined {
 		const s = localStorage.getItem(keyOf(frame));
 		if (!s) return;
 		const k = JSON.parse(s);
-		if (validKit(frame, k)) return k as StoredKit;
+		return restoreKit(frame, k) as StoredKit | undefined;
 	} catch {}
 }
 function Editor({ frame, m }: { frame: Frame; m: Model }) {
@@ -82,24 +82,37 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 			)
 			.sort((a, b) => Number(!a.frame) - Number(!b.frame) || a.ru.localeCompare(b.ru));
 	}, [q, kit, frame]);
-	const choices = kit.parts.map((p, i) => {
+	const pricedSlot = (p: Part, i: number) => {
 		const mod = library.find((y) => y.name === p.name)!;
 		const slug = m.lookup(p.name),
-			price = slug && recentBoard(m.board, m.now) ? unitAsk(slug, m.board, m.catalog) : undefined;
+			price =
+				slug && m.catalog?.items[slug]?.rank === 0 && recentBoard(m.board, m.now)
+					? unitAsk(slug, m.board, m.catalog)
+					: undefined;
 		return { p, i, mod, slug, price, drain: cost(mod, p) };
-	});
+	};
+	const choices = kit.parts.map(pricedSlot);
+	const priced = [
+		...choices,
+		...[kit.auraMod, kit.exilus].flatMap((p) => (p ? [pricedSlot(p, -1)] : [])),
+	];
 	const auraModDef = kit.auraMod ? library.find((y) => y.name === kit.auraMod!.name) : undefined;
 	const exilusModDef = kit.exilus ? library.find((y) => y.name === kit.exilus!.name) : undefined;
 	const drain = kitDrain(kit),
 		cap = kitCapacity(kit);
 	const stats = useMemo(() => computeStats(frame, kit), [frame, kit]);
 	const latestPatch = m.feed.notes?.data[0]?.version;
-	const needsPatchCheck =
-		latestPatch && (kit.testedFor ?? testedVersion) !== latestPatch;
-	const known = choices.filter((x) => x.price);
+	const needsPatchCheck = latestPatch && (kit.testedFor ?? testedVersion) !== latestPatch;
+	const known = priced.filter((x) => x.price);
 	const setMods = (parts: string[], auraName?: string, exilusName?: string) => {
 		const k = starter(frame, parts, auraName, exilusName);
-		update({ ...k, reactor: kit.reactor, testedFor: testedVersion });
+		update({
+			...k,
+			auraMod: k.auraMod,
+			exilus: k.exilus,
+			reactor: kit.reactor,
+			testedFor: testedVersion,
+		});
 	};
 	return (
 		<section className="panel builder">
@@ -123,10 +136,7 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 			{needsPatchCheck && (
 				<div className="warning">
 					Вышел патч {latestPatch} (сборка проверялась для {kit.testedFor ?? testedVersion}).{' '}
-					<button
-						className="textLink"
-						onClick={() => update({ testedFor: latestPatch })}
-					>
+					<button className="textLink" onClick={() => update({ testedFor: latestPatch })}>
 						Отметить как проверенную
 					</button>
 				</div>
@@ -200,9 +210,7 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 							<select
 								value={kit.auraMod.rank}
 								aria-label="Ранг ауры"
-								onChange={(e) =>
-									update({ auraMod: { ...kit.auraMod!, rank: +e.target.value } })
-								}
+								onChange={(e) => update({ auraMod: { ...kit.auraMod!, rank: +e.target.value } })}
 							>
 								{Array.from({ length: auraModDef.max + 1 }, (_, n) => (
 									<option key={n} value={n}>
@@ -262,9 +270,7 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 							<select
 								value={kit.exilus.rank}
 								aria-label="Ранг Эксилуса"
-								onChange={(e) =>
-									update({ exilus: { ...kit.exilus!, rank: +e.target.value } })
-								}
+								onChange={(e) => update({ exilus: { ...kit.exilus!, rank: +e.target.value } })}
 							>
 								{Array.from({ length: exilusModDef.max + 1 }, (_, n) => (
 									<option key={n} value={n}>
@@ -453,14 +459,23 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 			{known.length > 0 && m.board && (
 				<div className="offerHint">
 					<b>
-						{known.length < kit.parts.length ? 'От ' : ''}
-						{num(known.reduce((s, x) => s + x.price!, 0))} <Plat /> · {known.length} из{' '}
-						{kit.parts.length} модов
+						{known.length < priced.length ? 'От ' : ''}
+						{num(known.reduce((s, x) => s + x.price!, 0))} <Plat /> · {known.length} из {priced.length}{' '}
+						модов
 					</b>
 					<p>
 						Дневные предложения за нулевой ранг, {date(m.board.dates.at(-1)!, true)}. Эндо и кредиты на
 						улучшение в сумму не входят.
 					</p>
+					{known.length < priced.length && (
+						<p>
+							Без цены ·{' '}
+							{priced
+								.filter((x) => !x.price)
+								.map((x) => x.mod.ru)
+								.join(', ')}
+						</p>
+					)}
 				</div>
 			)}
 			<details>
@@ -468,10 +483,9 @@ function Editor({ frame, m }: { frame: Frame; m: Model }) {
 				<p className="help">
 					Аура даёт двойную прибавку при совпадении полярности и 80% с округлением вниз при несовпадении.
 					Эксилус и 8 основных ячеек расходуют вместимость (половина с округлением вверх при совпадении,
-					+25% с округлением при несовпадении). Несовместимые варианты одной семьи (например,
-					Усиление / Умбра / Архонт / Точное) и дубликаты между Эксилусом и основой блокируются.
-					Характеристики считаются от базы 30-го ранга с учётом набора Умбра и лимита энергоэффективности
-					175%.
+					+25% с округлением при несовпадении). Несовместимые варианты одной семьи (например, Усиление /
+					Умбра / Архонт / Точное) и дубликаты между Эксилусом и основой блокируются. Характеристики
+					считаются от базы 30-го ранга с учётом набора Умбра и лимита энергоэффективности 175%.
 				</p>
 				<Outside url="https://www.warframe.com/en/news/mods-guide">Правила Digital Extremes</Outside>
 			</details>
@@ -545,8 +559,8 @@ function Profile({ frame: f, m }: { frame: Frame; m: Model }) {
 						<BookOpen size={17} /> {guide.task}
 					</a>
 				)}
-				{guide && ['volt', 'mag', 'excalibur'].includes(guide.id) && (
-					<a className="frameLink" href={withBase('/warframes/' + guide.id + '/#farm-build')}>
+				{guide && (
+					<a className="frameLink" href={'#builds/pilots/' + guide.id}>
 						<Box size={17} /> Открыть 3D-пилота
 					</a>
 				)}

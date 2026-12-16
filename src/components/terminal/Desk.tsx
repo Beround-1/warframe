@@ -21,14 +21,14 @@ import {
 	integer,
 	bonusChance,
 	routePerformance,
-	sessionActualPlat,
 	exportBackup,
 	parseBackup,
 	type Deal,
 	type RunSession,
 	type PersonalBackup,
 } from '../../utils/desk';
-import { frames, validKit, type Kit } from '../../utils/workbench';
+import { frames, restoreKit, type Kit } from '../../utils/workbench';
+import { writeBackup } from '../../utils/backup';
 import { refinements, type WindowSize } from '../../utils/tenno';
 import { recentBoard } from '../../utils/daily';
 import { TradeForm, LimitForm } from './Trade';
@@ -100,7 +100,7 @@ function Week({ m }: { m: Model }) {
 			/>
 			<div className="between">
 				<span>{week.net >= goal ? 'Цель достигнута' : 'Осталось ' + num(goal - week.net) + ' пл.'}</span>
-				<small>{week.list.length} операций</small>
+				<small>Операций за неделю · {week.list.length}</small>
 			</div>
 			<p className="help">
 				В расчёте только записанные продажи за вычетом покупок за последние 168 часов.
@@ -470,107 +470,203 @@ function Stock({ m }: { m: Model }) {
 }
 
 function Runs({ m }: { m: Model }) {
+	const [period, viewPeriod] = useState<WindowSize>(7);
+	const [editing, setEditing] = useState('');
+	const [saleQuery, searchSale] = useState('');
+	const [order, sortRoutes] = useState<'actualPlat' | 'actualRate'>('actualRate');
 	const best = m.plan[0];
 	const [relicId, setRelicId] = useState(best?.r.id ?? '');
-	const [mission, setMission] = useState(
-		best ? `${best.f.mission} · ${best.f.node}` : ''
-	);
+	const [mission, setMission] = useState(best ? `${best.f.mission} · ${best.f.node}` : '');
 	const [runsCount, setRunsCount] = useState(String(best?.runs ?? 1));
-	const [expectedPlat, setExpectedPlat] = useState(
-		best ? String(Math.round(best.expected)) : ''
-	);
-	const [acquireMin, setAcquireMin] = useState(
-		String(best ? best.runs * m.options.acquire : 0)
-	);
-	const [openMin, setOpenMin] = useState(
-		String(best ? best.runs * best.duration : 10)
-	);
+	const [expectedPlat, setExpectedPlat] = useState(best ? String(Math.round(best.expected)) : '');
+	const [acquireMin, setAcquireMin] = useState(String(best ? best.runs * m.options.acquire : 0));
+	const [openMin, setOpenMin] = useState(String(best ? best.runs * best.duration : 10));
 	const [tradeMin, setTradeMin] = useState('5');
 	const [dropsText, setDropsText] = useState('');
 	const [actualPlat, setActualPlat] = useState('');
 	const [linkedIds, setLinkedIds] = useState<string[]>([]);
 	const [msg, say] = useState('');
 	const perf = useMemo(
-		() => routePerformance(m.person.runs ?? [], m.person.deals, 7, m.now),
-		[m.person.runs, m.person.deals, m.now]
+		() => routePerformance(m.person.runs ?? [], m.person.deals, period, m.now),
+		[m.person.runs, m.person.deals, m.now, period]
 	);
-	const recentSales = useMemo(
+	const availableSales = useMemo(
 		() =>
 			m.person.deals
-				.filter((d) => d.side === 'sell' && d.at > m.now - 7 * 86400_000)
-				.sort((a, b) => b.at - a.at)
-				.slice(0, 12),
-		[m.person.deals, m.now]
+				.filter((d) => d.side === 'sell' && d.at <= m.now && !perf.owners.has(d.id))
+				.sort((a, b) => b.at - a.at),
+		[m.person.deals, m.now, perf]
 	);
+	const recentSales = availableSales.filter((d) => d.at > m.now - 7 * 86400_000).slice(0, 12);
+	const filteredSales = availableSales.filter((d) =>
+		d.name.toLowerCase().includes(saleQuery.trim().toLowerCase())
+	);
+	const rows = [...perf.routes].sort((a, b) => b[order] - a[order]);
+	const expected = order === 'actualRate' ? 'expectedRate' : 'expectedPlat';
+	const max = Math.max(1, ...rows.flatMap((r) => [r[order], r[expected]]));
+	const units = order === 'actualRate' ? 'пл./ч' : 'пл.';
+	function toggleSale(session: RunSession, id: string) {
+		const prior = perf.owners.get(id);
+		if (prior && prior !== session.id) return;
+		const runs = m.person.runs?.map((r) => {
+			const ids = (r.dealIds ?? []).filter((i) => i !== id);
+			if (r.id === session.id && !prior) ids.push(id);
+			return { ...r, dealIds: ids };
+		});
+		if (m.save({ runs })) setLinkedIds((current) => current.filter((i) => i !== id));
+	}
 	return (
 		<div className="columns">
 			<div className="stack">
 				<section className="panel">
-					<Head icon={<Timer />} label="Итоги недели по маршрутам" count={perf.routes.length} />
-					<div className="cashLegend">
+					<Head icon={<Timer />} label="Доход по маршрутам" count={perf.routes.length} />
+					<div className="runFilters">
+						<div className="chips" role="group" aria-label="Период серий">
+							{([1, 7, 30] as const).map((p) => (
+								<button key={p} aria-pressed={period === p} onClick={() => viewPeriod(p)}>
+									{p === 1 ? '24 часа' : p === 7 ? '7 дней' : '30 дней'}
+								</button>
+							))}
+						</div>
+						<div className="chips" role="group" aria-label="Показатель графика">
+							<button aria-pressed={order === 'actualRate'} onClick={() => sortRoutes('actualRate')}>
+								За час
+							</button>
+							<button aria-pressed={order === 'actualPlat'} onClick={() => sortRoutes('actualPlat')}>
+								Всего
+							</button>
+						</div>
+					</div>
+					<div className="cashLegend runLegend">
 						<span>Ожидалось · {num(perf.totals.expectedPlat)} пл.</span>
 						<span>Получено · {num(perf.totals.actualPlat)} пл.</span>
 						<span>Факт · {num(perf.totals.actualRate)} пл./ч</span>
 					</div>
 					<p className="help">
-						За 7 дней: {perf.totals.sessions} серий ({perf.totals.runs} открытий), время{' '}
-						{perf.totals.totalMin} мин (добыча {perf.totals.acquireMin} · открытие{' '}
-						{perf.totals.openMin} · торговля {perf.totals.tradeMin} мин).
+						Серий · {perf.totals.sessions} / Открытий · {perf.totals.runs} / Время ·{' '}
+						{perf.totals.totalMin} мин (добыча {perf.totals.acquireMin} · открытие {perf.totals.openMin}{' '}
+						· торговля {perf.totals.tradeMin} мин).
 					</p>
-					{perf.routes.map((row) => (
-						<div className="ledgerRow" key={row.key}>
-							<span className="vertical">
-								<b>{row.key}</b>
-								<small>
-									{row.runs} откр. · {row.acquireMin}+{row.openMin}+{row.tradeMin} мин · Ожид.{' '}
-									{num(row.expectedPlat)} пл. ({num(row.expectedRate)}/ч)
-								</small>
-							</span>
-							<span className="vertical">
-								<strong>
-									{num(row.actualPlat)} <Plat />
-								</strong>
-								<small className={row.diffPlat >= 0 ? 'good' : 'spent'}>
-									Факт {num(row.actualRate)}/ч ({signed(row.diffPlat)} пл.)
-								</small>
-							</span>
+					{rows.length > 0 && (
+						<p className="help">
+							Серии сгруппированы по дате записи. Факт учитывает время торговли и все привязанные
+							продажи. Прогноз за час учитывает добычу и открытие.
+						</p>
+					)}
+					{perf.duplicates > 0 && (
+						<p className="help">
+							Повторные привязки в журнале ({perf.duplicates}) пропущены. Продажа учтена в самой ранней
+							серии.
+						</p>
+					)}
+					{rows.map((row) => (
+						<div className="runCompare" key={row.key}>
+							<b>{row.key}</b>
+							<small>
+								{row.runs} откр. · {row.totalMin} мин · разница {signed(row.diffPlat)} пл.
+							</small>
+							<div>
+								<span>Прогноз</span>
+								<i aria-hidden="true">
+									<u style={{ width: (row[expected] / max) * 100 + '%' }} />
+								</i>
+								<b>
+									{num(row[expected])} {units}
+								</b>
+							</div>
+							<div>
+								<span>Факт</span>
+								<i aria-hidden="true">
+									<u style={{ width: (row[order] / max) * 100 + '%' }} />
+								</i>
+								<b>
+									{num(row[order])} {units}
+								</b>
+							</div>
 						</div>
 					))}
 					{!perf.routes.length && (
 						<p className="empty">
-							Запиши серию забегов, чтобы сравнить ожидание маршрута с фактической платиной и
-							временем на добычу, открытие и торговлю.
+							Запиши серию забегов, чтобы сравнить ожидание маршрута с фактической платиной и временем на
+							добычу, открытие и торговлю.
 						</p>
 					)}
 				</section>
 				<section className="panel">
 					<Head icon={<ReceiptText />} label="Журнал серий" count={perf.recent.length} />
 					{perf.recent.map((s) => (
-						<div className="ledgerRow" key={s.id}>
-							<span className="vertical">
-								<b>
-									{s.relicId} × {s.runs} · {s.mission}
-								</b>
-								<small>
-									{date(s.at, true)} · {s.acquireMin}+{s.openMin}+{s.tradeMin} мин
-									{s.drops.length ? ' · ' + s.drops.join(', ') : ''}
-								</small>
-							</span>
-							<span className="vertical">
-								<strong>
-									{num(sessionActualPlat(s, m.person.deals))} <Plat />
-								</strong>
-								<small>Ожид. {num(s.expectedPlat)} пл.</small>
-							</span>
-							<button
-								className="iconBtn"
-								aria-label={'Удалить серию ' + s.relicId}
-								onClick={() =>
-									m.save({ runs: (m.person.runs ?? []).filter((r) => r.id !== s.id) })
-								}
-							>
-								<Trash2 size={16} />
-							</button>
+						<div key={s.id}>
+							<div className="ledgerRow">
+								<span className="vertical">
+									<b>
+										{s.relicId} × {s.runs} · {s.mission}
+									</b>
+									<small>
+										{date(s.at, true)} · {s.acquireMin}+{s.openMin}+{s.tradeMin} мин
+										{s.drops.length ? ' · ' + s.drops.join(', ') : ''}
+									</small>
+									<button
+										className="textLink"
+										aria-expanded={editing === s.id}
+										onClick={() => {
+											searchSale('');
+											setEditing(editing === s.id ? '' : s.id);
+										}}
+									>
+										Продажи · {perf.linkedByRun.get(s.id)?.length ?? 0}
+									</button>
+								</span>
+								<span className="vertical">
+									<strong>
+										{num(perf.actualByRun.get(s.id))} <Plat />
+									</strong>
+									<small>Ожид. {num(s.expectedPlat)} пл.</small>
+								</span>
+								<button
+									className="iconBtn"
+									aria-label={'Удалить серию ' + s.relicId}
+									onClick={() => m.save({ runs: (m.person.runs ?? []).filter((r) => r.id !== s.id) })}
+								>
+									<Trash2 size={16} />
+								</button>
+							</div>
+							{editing === s.id && (
+								<div className="runSales">
+									{perf.linkedByRun.get(s.id)?.map((d) => (
+										<button className="textLink" key={d.id} onClick={() => toggleSale(s, d.id)}>
+											Отвязать · {d.name} · {num(d.price * d.units)} пл. · {date(d.at, true)}
+										</button>
+									))}
+									{availableSales.length > 0 ? (
+										<>
+											<label className="field">
+												Найти продажу в журнале
+												<input
+													type="search"
+													value={saleQuery}
+													onChange={(e) => searchSale(e.target.value)}
+												/>
+											</label>
+											{filteredSales.slice(0, 30).map((d) => (
+												<button
+													className="textLink"
+													disabled={(s.dealIds?.length ?? 0) >= 200}
+													key={d.id}
+													onClick={() => toggleSale(s, d.id)}
+												>
+													Привязать · {d.name} · {num(d.price * d.units)} пл. · {date(d.at, true)}
+												</button>
+											))}
+											{filteredSales.length > 30 && (
+												<small>Показаны последние 30. Уточни название.</small>
+											)}
+											{!filteredSales.length && <small>Продаж с таким названием нет.</small>}
+										</>
+									) : (
+										<small>Нет свободных продаж. Добавь продажу в журнал, затем привяжи её здесь.</small>
+									)}
+								</div>
+							)}
 						</div>
 					))}
 				</section>
@@ -613,7 +709,9 @@ function Runs({ m }: { m: Model }) {
 								.filter(Boolean)
 								.slice(0, 50),
 							actualPlat: Number(actualPlat || 0),
-							...(linkedIds.length ? { dealIds: linkedIds } : {}),
+							...(linkedIds.length
+								? { dealIds: linkedIds.filter((id) => recentSales.some((d) => d.id === id)) }
+								: {}),
 						};
 						const nextRuns = [session, ...(m.person.runs ?? [])];
 						if (m.save({ runs: nextRuns })) {
@@ -701,7 +799,7 @@ function Runs({ m }: { m: Model }) {
 							/>
 						</label>
 						<label className="field">
-							<span>Прямая платина, пл.</span>
+							<span>Доход без привязанных продаж, пл.</span>
 							<input
 								type="number"
 								min="0"
@@ -723,7 +821,7 @@ function Runs({ m }: { m: Model }) {
 					</label>
 					{recentSales.length > 0 && (
 						<div className="stack">
-							<small>Привязать продажи из журнала:</small>
+							<small>Последние продажи за неделю · каждую можно учесть один раз</small>
 							<div className="chips">
 								{recentSales.map((d) => {
 									const active = linkedIds.includes(d.id);
@@ -733,9 +831,7 @@ function Runs({ m }: { m: Model }) {
 											key={d.id}
 											aria-pressed={active}
 											onClick={() =>
-												setLinkedIds(
-													active ? linkedIds.filter((x) => x !== d.id) : [...linkedIds, d.id]
-												)
+												setLinkedIds(active ? linkedIds.filter((x) => x !== d.id) : [...linkedIds, d.id])
 											}
 										>
 											{d.name} (+{d.price * d.units})
@@ -942,15 +1038,15 @@ function readSavedKits(): Record<string, Kit> {
 		try {
 			const raw = localStorage.getItem('tenno-kit-v1-' + frame.id);
 			if (!raw) continue;
-			const parsed = JSON.parse(raw);
-			if (validKit(frame, parsed)) out[frame.id] = parsed;
+			const kit = restoreKit(frame, JSON.parse(raw));
+			if (kit) out[frame.id] = kit;
 		} catch {}
 	}
 	return out;
 }
 function isFrameKitValid(frameId: string, kit: unknown) {
 	const frame = frames.find((f) => f.id === frameId);
-	return !!frame && validKit(frame, kit as Kit);
+	return !!frame && !!restoreKit(frame, kit);
 }
 function Backup({ m }: { m: Model }) {
 	const ref = useRef<HTMLInputElement>(null);
@@ -1013,32 +1109,28 @@ function Backup({ m }: { m: Model }) {
 			{pending && (
 				<>
 					<p>
-						В файле {pending.data.deals.length} операций, {pending.data.runs?.length ?? 0} серий,{' '}
-						{pending.data.limits.length} целей по цене и {Object.keys(pending.data.stock).length}{' '}
-						видов реликвий
+						Операций в файле — {pending.data.deals.length}, серий — {pending.data.runs?.length ?? 0},{' '}
+						ценовых целей — {pending.data.limits.length}, видов реликвий —{' '}
+						{Object.keys(pending.data.stock).length}
 						{pending.format === 'tenno-personal-2'
-							? `, ${pending.favorites?.length ?? 0} в избранном, ${Object.keys(pending.kits ?? {}).length} сборок`
+							? `, в избранном — ${pending.favorites?.length ?? 0}, сборок — ${Object.keys(pending.kits ?? {}).length}`
 							: ' (предыдущий формат)'}
 						. Текущие записи будут заменены.
 					</p>
 					<div className="chips">
 						<button
 							onClick={() => {
-								if (m.save(pending.data)) {
-									if (pending.favorites) m.replaceFavorites(pending.favorites);
-									if (pending.farm) m.update(pending.farm);
-									if (pending.kits) {
-										for (const frame of frames) {
-											const key = 'tenno-kit-v1-' + frame.id;
-											try {
-												if (pending.kits[frame.id])
-													localStorage.setItem(key, JSON.stringify(pending.kits[frame.id]));
-												else localStorage.removeItem(key);
-											} catch {}
-										}
-									}
+								try {
+									writeBackup(localStorage, pending);
+									m.applyBackup(pending);
 									say('Копия загружена.');
 									ask(undefined);
+								} catch (e) {
+									say(
+										e instanceof AggregateError
+											? 'Не удалось завершить импорт и откатить все записи. Сохрани копию данных из этой вкладки.'
+											: 'Не удалось записать копию. Исходные записи сохранены. Проверь свободное место и доступ к хранилищу.'
+									);
 								}
 							}}
 						>

@@ -1,0 +1,167 @@
+{
+  "at": 1797457410549,
+  "data": [
+    {
+      "frame": "nekros_prime",
+      "path": "/builds/d2IMHvo2bZUq-rays-nekros-prime",
+      "points": 3,
+      "views": 108,
+      "date": "2026-11-29",
+      "modes": [],
+      "before": "45.0"
+    },
+    {
+      "frame": "nezha_prime",
+      "path": "/builds/lqgNAZaY01U5-nezha-prime-hateversion",
+      "points": 2,
+      "views": 4,
+      "date": "2026-12-14",
+      "modes": []
+    },
+    {
+      "frame": "wisp_prime",
+      "path": "/builds/j1c6TGg3Uj_5-wisp-prime-lazy-speedrun-build-normal-path-and-daily-missions",
+      "points": 1,
+      "views": 16,
+      "date": "2026-12-10",
+      "modes": [
+        "Star Chart",
+        "Duviri / Circuit",
+        "Farming",
+        "Speedrun"
+      ]
+    },
+    {
+      "frame": "citrine_prime",
+      "path": "/builds/6Q2RFPwAN3K1-citrine-prime-steel-path-general-use-team-support-and-damage",
+      "points": 1,
+      "views": 10,
+      "date": "2026-12-10",
+      "modes": [
+        "All-round",
+        "Steel Path",
+        "Endurance"
+      ]
+    },
+    {
+      "frame": "ash_prime",
+      "path": "/builds/n-M9o7BAFfkX-ash-prime-levelcap-thrax-hunter",
+      "points": 1,
+      "views": 10,
+      "date": "2026-12-10",
+      "modes": [
+        "Steel Path",
+        "Endurance",
+        "Archon Hunt",
+        "Speedrun"
+      ]
+    },
+    {
+      "frame": "oraxia",
+      "path": "/builds/4qynxAN9JpFt-oraxia-komplett",
+      "points": 1,
+      "views": 14,
+      "date": "2026-12-03",
+      "modes": [],
+      "before": "45.0"
+    },
+    {
+      "frame": "lavos_prime",
+      "path": "/builds/u_chzy9XWHDb-lavos-prime-all-in-one-platform",
+      "points": 1,
+      "views": 15,
+      "date": "2026-12-02",
+      "modes": [
+        "All-round",
+        "Steel Path",
+        "Endurance",
+        "Farming"
+      ],
+      "before": "45.0"
+    },
+    {
+      "frame": "xaku_prime",
+      "path": "/builds/vgqv0WFyLn6x-xaku-full-build-killing-maschine",
+      "points": 1,
+      "views": 34,
+      "date": "2026-12-02",
+      "modes": [
+        "Steel Path",
+        "Farming"
+      ],
+      "before": "45.0"
+    },
+    {
+      "frame": "xaku_prime",
+      "path": "/builds/X_x9_EeY3aFM-xaku-prime-stealpath",
+      "points": 1,
+      "views": 24,
+      "date": "2026-11-15",
+      "modes": [
+        "Star Chart",
+        "Steel Path",
+        "Endurance",
+        "Speedrun"
+      ],
+      "before": "45.0"
+    },
+    {
+      "frame": "nekros_prime",
+      "path": "/builds/KEoBX0bdPdzp-nekros",
+      "points": 1,
+      "views": 21,
+      "date": "2026-11-11",
+      "modes": [],
+      "before": "45.0"
+    },
+    {
+      "frame": "dante",
+      "path": "/builds/1yEfiJBGk9lB-dante-sterben-ist-keine-option",
+      "points": 1,
+      "views": 55,
+      "date": "2026-11-01",
+      "modes": [
+        "Steel Path",
+        "Endurance",
+        "Archon Hunt"
+      ],
+      "before": "45.0"
+    },
+    {
+      "frame": "ember_prime",
+      "path": "/builds/Zt1qnzGVQA9c-rays-gloom-ember",
+      "points": 1,
+      "views": 41,
+      "date": "2026-10-31",
+      "modes": [
+        "All-round",
+        "Star Chart",
+        "Steel Path",
+        "Farming"
+      ],
+      "before": "45.0"
+    },
+    {
+      "frame": "saryn_prime",
+      "path": "/builds/2DAXqQqehb5N-saryn",
+      "points": 0,
+      "views": 7,
+      "date": "2026-12-14",
+      "modes": []
+    },
+    {
+      "frame": "mirage_prime",
+      "path": "/builds/HX5CItbjk250-noxs-mirage-prime-ultimate-damage-build",
+      "points": 0,
+      "views": 10,
+      "date": "2026-11-28",
+      "modes": [
+        "All-round",
+        "Steel Path",
+        "Endurance",
+        "Archon Hunt"
+      ],
+      "before": "45.0"
+    }
+  ]
+}

@@ -17,6 +17,8 @@
     "build": "astro build",
     "postbuild": "node tools/daily.ts",
     "archive": "node tools/daily.ts --history",
+    "health": "node tools/health.ts",
+    "verify:backup": "node tools/verify-backup.ts",
     "preview": "node server/main.ts",
     "check": "astro check",
     "astro": "astro"

@@ -162,6 +162,30 @@ export function sessionActualPlat(s: RunSession, deals: Deal[]) {
 }
 export function routePerformance(runs: RunSession[], deals: Deal[], days: WindowSize, now: number) {
 	const start = now - days * DAY;
+	// Resolve reused sales across the entire history before applying the period.
+	// In legacy backups the earliest linked session owns the sale.
+	const sales = new Map(deals.filter((d) => d.side === 'sell' && d.at <= now).map((d) => [d.id, d]));
+	const owners = new Map<string, string>();
+	const actualByRun = new Map<string, number>();
+	const linkedByRun = new Map<string, Deal[]>();
+	let duplicates = 0;
+	for (const s of runs
+		.filter((s) => s.at <= now)
+		.sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))) {
+		const linked: Deal[] = [];
+		for (const id of new Set(s.dealIds ?? [])) {
+			const sale = sales.get(id);
+			if (!sale) continue;
+			if (owners.has(id)) {
+				duplicates++;
+				continue;
+			}
+			owners.set(id, s.id);
+			linked.push(sale);
+		}
+		linkedByRun.set(s.id, linked);
+		actualByRun.set(s.id, s.actualPlat + linked.reduce((sum, d) => sum + d.price * d.units, 0));
+	}
 	const recent = runs.filter((r) => r.at > start && r.at <= now).sort((a, b) => b.at - a.at);
 	const byRoute = new Map<
 		string,
@@ -181,7 +205,7 @@ export function routePerformance(runs: RunSession[], deals: Deal[], days: Window
 	>();
 	for (const s of recent) {
 		const key = s.relicId + ' · ' + s.mission;
-		const actual = sessionActualPlat(s, deals);
+		const actual = actualByRun.get(s.id)!;
 		const row = byRoute.get(key) ?? {
 			key,
 			relicId: s.relicId,
@@ -237,6 +261,10 @@ export function routePerformance(runs: RunSession[], deals: Deal[], days: Window
 		}
 	);
 	return {
+		owners,
+		actualByRun,
+		linkedByRun,
+		duplicates,
 		recent,
 		routes,
 		totals: {

@@ -58,7 +58,7 @@ const leftMenuItems = [
 	{ id: 'roster', num: '01', label: 'ВЫБОР ФРЕЙМА', sub: 'Арсенал и досье' },
 	{ id: 'calculator', num: '02', label: 'СИМУЛЯТОР МОДОВ', sub: 'Расчёт EHP и силы' },
 	{ id: 'origins', num: '03', label: 'ГДЕ ДОБЫТЬ / МИРЫ', sub: 'Фарм и циклы планет' },
-	{ id: 'hangar', num: '04', label: '3D АНГАР LISET', sub: 'Осмотр корабля' },
+	{ id: 'hangar', num: '04', label: '3D АНГАР', sub: 'Liset и пилоты' },
 	{ id: 'settings', num: '05', label: 'НАСТРОЙКИ HUD', sub: 'Темы, цвета, звук' },
 ];
 
@@ -466,6 +466,9 @@ const simMods = [
 												<button type="button" class="os-inline-cta is-dark" data-open-liset>
 													Открыть 3D-ангар Liset
 												</button>
+												<a href={withBase('/#builds/pilots')} class="os-inline-cta">
+													Галерея пилотов →
+												</a>
 												<a href={withBase('/worlds/star-chart-and-open-worlds/')} class="os-inline-cta">
 													Звёздная карта →
 												</a>
