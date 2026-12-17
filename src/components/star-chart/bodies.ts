@@ -49,6 +49,25 @@ function ringSystem(textures: ReturnType<typeof atlasTextures>) {
 	return ring;
 }
 
+function iceRingSystem() {
+	const geo = new THREE.RingGeometry(1.26, 1.54, 112);
+	const ring = new THREE.Mesh(
+		geo,
+		new THREE.MeshBasicMaterial({
+			color: 0xa2e1ff,
+			side: THREE.DoubleSide,
+			transparent: true,
+			depthWrite: false,
+			opacity: 0.24,
+			forceSinglePass: true,
+		})
+	);
+	ring.rotation.order = 'ZXY';
+	ring.rotation.x = 1.48;
+	ring.rotation.z = 0.12;
+	return ring;
+}
+
 function surfaceGeometry(id?: string) {
 	const geometry = new THREE.SphereGeometry(1, 84, 56);
 	const strength: Record<string, number> = {
@@ -75,34 +94,31 @@ function surfaceGeometry(id?: string) {
 	return geometry;
 }
 
-// Broken plates, outlying fragments and industrial spires share a single draw.
-function fragments(fortress: boolean, seed: number, count: number) {
+// Shattered lunar plates cling close inside the Lua Orokin containment rings.
+function fragments(seed: number, count: number) {
 	const random = randomSequence(seed);
-	const geometry = fortress ? new THREE.BoxGeometry() : new THREE.DodecahedronGeometry();
+	const geometry = new THREE.DodecahedronGeometry();
 	const rock = new THREE.MeshStandardMaterial({
-		roughness: 0.74,
-		metalness: fortress ? 0.58 : 0.18,
+		roughness: 0.72,
+		metalness: 0.24,
 		flatShading: true,
 	});
 	const dust = new THREE.InstancedMesh(geometry, rock, count);
 	const item = new THREE.Object3D();
 	for (let i = 0; i < count; i++) {
 		const angle = random() * Math.PI * 2;
-		const dist = fortress ? 0.84 + random() * 0.26 : 1.03 + random() ** 2 * 0.53;
+		const dist = 0.99 + random() ** 1.7 * 0.15;
 		item.position
-			.set(Math.cos(angle), (random() - 0.5) * 1.24, Math.sin(angle))
+			.set(Math.cos(angle), (random() - 0.5) * 1.1, Math.sin(angle))
 			.normalize()
 			.multiplyScalar(dist);
-		const sz = 0.012 + random() ** 4 * (fortress ? 0.22 : 0.07);
-		item.scale.set(sz, sz * 1.4, sz * (fortress ? 2 : 0.72));
+		const sz = 0.008 + random() ** 3 * 0.032;
+		item.scale.set(sz, sz * 1.35, sz * 0.68);
 		item.lookAt(0, 0, 0);
 		item.rotateZ(random() * 0.47);
 		item.updateMatrix();
 		dust.setMatrixAt(i, item.matrix);
-		dust.setColorAt(
-			i,
-			new THREE.Color(fortress ? (i % 21 === 2 ? 0xff3127 : 0x504952) : i % 9 === 2 ? 0xe4b471 : 0xa4988b)
-		);
+		dust.setColorAt(i, new THREE.Color(i % 7 === 2 ? 0xe5be7a : 0xb2bcc8));
 	}
 	return dust;
 }
@@ -158,15 +174,25 @@ export function createBody(
 	const haze = halo(body?.rim ?? '#ffc76a', !body ? 'sol' : portal ? 'portal' : 'rim');
 	const skin = portal ? null : globeMaterial(body, textures);
 	root.add(haze, solid);
-	if (skin) solid.add(new THREE.Mesh(surfaceGeometry(id), skin));
+	if (skin) {
+		const core = new THREE.Mesh(surfaceGeometry(id), skin);
+		if (id === 'Kuva Fortress') core.scale.setScalar(0.84);
+		solid.add(core);
+	}
 	if (id === 'Saturn') solid.add(ringSystem(textures));
-	if (id === 'Lua' || id === 'Kuva Fortress') solid.add(fragments(id === 'Kuva Fortress', 353, 230));
+	if (id === 'Uranus') solid.add(iceRingSystem());
+	if (id === 'Lua') solid.add(fragments(353, 110));
 	const tendrils = id === 'Deimos' ? growths(solid) : null;
 	let disposed = false;
-	if (id === 'Zariman' || id === 'Duviri') {
-		const isShip = id === 'Zariman';
+	let moodMat: THREE.MeshStandardMaterial | null = null;
+	const attachModel = (
+		path: string,
+		scaleTarget: number,
+		rot: [number, number, number],
+		onMat?: (mat: THREE.MeshStandardMaterial) => void
+	) => {
 		modelLoader.load(
-			withBase('/models/' + id.toLowerCase() + '.glb'),
+			withBase(path),
 			({ scene }) => {
 				if (disposed) {
 					releaseScene(scene);
@@ -177,30 +203,77 @@ export function createBody(
 				scene.position.sub(box.getCenter(new THREE.Vector3()));
 				const hull = new THREE.Group();
 				hull.add(scene);
-				hull.scale.setScalar((isShip ? 2.6 : 2.17) / Math.max(size.x, size.y, size.z));
-				hull.rotation.set(0.18, isShip ? -0.95 : 0, isShip ? -0.88 : -0.14);
+				hull.scale.setScalar(scaleTarget / Math.max(size.x, size.y, size.z));
+				hull.rotation.set(rot[0], rot[1], rot[2]);
 				hull.traverse((mesh) => {
-					if (!(mesh instanceof THREE.Mesh)) return;
-					const mat = mesh.material;
-					if (mat.name === 'ZarimanStone' || mat.name === 'DuviriBronze') {
-						mat.color.set(0x66778b);
-						mat.metalness = 0.37;
-					}
-					if (mat.name === 'OrokinGold' || mat.name === 'DuviriGold') {
-						mat.color.set(0xe0b675);
-						mat.metalness = 0.52;
-					}
+					if (!(mesh instanceof THREE.Mesh) || !(mesh.material instanceof THREE.MeshStandardMaterial)) return;
+					onMat?.(mesh.material);
 				});
 				solid.add(hull);
 				refresh();
 			},
 			undefined,
 			() => {
-				/* The rift remains navigable if the mesh is offline. */
+				/* Keep the celestial node navigable if an optional mesh fails to load. */
 			}
 		);
+	};
+	if (id === 'Zariman') {
+		attachModel('/models/zariman.glb', 2.08, [0.16, -0.78, -0.46], (mat) => {
+			if (mat.name === 'ZarimanStone') {
+				mat.color.set(0x323e4d);
+				mat.metalness = 0.56;
+				mat.roughness = 0.38;
+			} else if (mat.name === 'OrokinGold') {
+				mat.color.set(0xd9b368);
+				mat.metalness = 0.78;
+				mat.roughness = 0.24;
+			} else if (mat.name === 'OrokinSteel') {
+				mat.color.set(0x7c8c9e);
+				mat.metalness = 0.72;
+				mat.roughness = 0.28;
+			}
+		});
+	} else if (id === 'Duviri') {
+		attachModel('/models/duviri.glb', 1.9, [0.34, -0.45, -0.08], (mat) => {
+			if (mat.name === 'DuviriBronze') {
+				mat.color.set(0x28323b);
+				mat.metalness = 0.38;
+				mat.roughness = 0.62;
+			} else if (mat.name === 'DuviriMarble') {
+				mat.color.set(0xd6dce2);
+				mat.roughness = 0.42;
+			} else if (mat.name === 'DuviriGold') {
+				mat.color.set(0xe4b86a);
+				mat.metalness = 0.78;
+				mat.roughness = 0.24;
+			} else if (mat.name === 'DuviriSpiral') {
+				moodMat = mat;
+			}
+		});
+	} else if (id === 'Void') {
+		attachModel('/models/void_tower.glb', 1.78, [0.22, -0.42, -0.14], (mat) => {
+			if (mat.name === 'OrokinWhite') {
+				mat.color.set(0xe0e6ec);
+				mat.roughness = 0.36;
+			} else if (mat.name === 'OrokinGold') {
+				mat.color.set(0xe0b76a);
+				mat.metalness = 0.82;
+				mat.roughness = 0.22;
+			}
+		});
+	} else if (id === 'Kuva Fortress') {
+		attachModel('/models/kuva_bastion.glb', 2.02, [0.16, -0.25, -0.18], (mat) => {
+			if (mat.name === 'GrineerIron') {
+				mat.color.set(0x3a3e44);
+				mat.metalness = 0.74;
+				mat.roughness = 0.42;
+			}
+		});
+	} else if (id === 'Lua') {
+		attachModel('/models/lua_rings.glb', 2.24, [0.18, 0.25, -0.12]);
 	}
-	if (id === 'Void') haze.scale.set(3.5, 1.7, 1);
+	if (id === 'Void') haze.scale.set(2.1, 1.35, 1);
 	if (id === 'Deimos') {
 		solid.rotation.z = -0.48;
 		haze.scale.setScalar(1.39);
@@ -235,6 +308,10 @@ export function createBody(
 					tint.value = displayColor(phaseColor);
 					lastColor = phaseColor;
 					tendrils?.color.set(phaseColor);
+					if (moodMat) {
+						moodMat.color.set(phaseColor);
+						moodMat.emissive.set(phaseColor);
+					}
 					if (skin) skin.uniforms.rim.value = tint.value;
 				}
 			}

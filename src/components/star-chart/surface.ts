@@ -66,17 +66,28 @@ const surface = /* glsl */ `
 			albedo=mix(albedo+spec*sea*vec3(.49,.55,.62),vec3(1.,.99,.97),min(1.,cloud*1.26));
 			glow=texture2D(night,tex).rgb*(1.-smoothstep(-.48,.16,sun))*.92;
 			glow+=vec3(.02,.14,.26)*pow(limb,1.35);
+		#elif defined(VENUS)
+			float swirl=noise(vec3(pos.x*5.5+time*.015,pos.y*12.,pos.z*5.5-time*.012));
+			float wisp=noise(vec3(pos.x*14.+swirl*2.4,pos.y*22.,pos.z*14.));
+			albedo=mix(albedo*vec3(.92,.85,.74),vec3(.98,.92,.80)*albedo*1.12,smoothstep(.25,.82,wisp));
+			float polar=smoothstep(.68,.95,abs(pos.y));
+			glow=mix(vec3(0.),vec3(.34,.74,.92)*polar*.34,polar);
+		#elif defined(MARS)
+			float canyon=abs(noise(pos*14.)-.5);
+			float frost=smoothstep(.82,.97,abs(pos.y)+noise(pos*9.)*.06);
+			albedo*=mix(.74,1.12,smoothstep(.04,.28,canyon));
+			albedo=mix(albedo,vec3(.88,.91,.96),frost*.48);
 		#elif defined(INFESTED) || defined(FRAGMENT)
 			vec3 p=pos*4.8;
 			float veins=noise(p*2.)*.29+noise(p*3.8)*.13+noise(p*9.)*.05;
 			float cracks=abs(noise(p+veins*1.8)-.48+veins*.13);
 			float seam=1.-smoothstep(.004,.029,cracks);
 			#ifdef INFESTED
-				albedo=albedo*vec3(.97,.5,.35)*(.28+veins*3.);
+				albedo=albedo*vec3(.92,.54,.44)*(.30+veins*2.8);
 				float molten=1.-smoothstep(.01,.12,cracks);
-				glow = rim*(seam*.86+molten*.48)*(.4+veins*1.9) + rim*pow(veins*2.,5.)*.86;
+				glow = rim*(seam*.88+molten*.48)*(.4+veins*1.9) + rim*pow(veins*2.,5.)*.82;
 			#else
-				glow=vec3(1.,.72,.34)*seam*.72;
+				glow=rim*(seam*.85+pow(seam,2.)*.35);
 				albedo*=smoothstep(.0,.065,cracks)*.85+.15;
 			#endif
 		#elif defined(GIANT)
@@ -112,16 +123,17 @@ const corona = /* glsl */ `
 			float flare=exp(-abs(p.y)*210.)*pow(1.-abs(p.x),1.9);
 			vec3 c=vec3(1.,.45,.11)*plasma+vec3(1.,.75,.36)*(flare*.85+exp(-d*53.));
 		#elif defined(PORTAL)
+			float portalFade=1.-smoothstep(.46,.96,r);
 			float phase=a*3.+r*12.-time*.38;
 			float dust=sin(phase)+.5*sin(phase*3.+p.y*7.)+.28*cos(77.*r-a*7.+time*.4);
 			float twist=phase+1.4*sin(phase*1.7+time*.18)+r*18.;
 			float filaments=.5+.5*cos(twist*7.+dust*6.);
-			float silk=pow(filaments,5.)*exp(-r*3.);
-			float ripple=exp(-abs(r-.35-.034*dust)*11.);
+			float silk=pow(filaments,5.)*exp(-r*3.4);
+			float ripple=exp(-abs(r-.34-.03*dust)*12.);
 			float wisps=.48+.35*sin(phase+.1)+.16*sin(18.*a+8.*r-time*.31);
-			float core=exp(-r*6.);
-			float streak=exp(-abs(p.y)*96.)*pow(1.-abs(p.x),2.);
-			vec3 c=tint*(ripple*(.34+.68*wisps)+silk*.65+core*.98+exp(-r*3.)*.32)+vec3(.82,.95,1.)*(streak+core*.64+ripple*.45*wisps);
+			float core=exp(-r*6.8);
+			float streak=exp(-abs(p.y)*110.)*pow(1.-abs(p.x),2.6)*.52;
+			vec3 c=(tint*(ripple*(.32+.62*wisps)+silk*.58+core*.85+exp(-r*3.2)*.26)+vec3(.82,.95,1.)*(streak+core*.54+ripple*.38*wisps))*portalFade;
 		#else
 			float d=max(0.,r-.739);
 			vec3 c=tint*(exp(-d*50.)*.44+exp(-d*14.)*.14)*(.64+.24*p.y);
@@ -148,7 +160,7 @@ export function halo(color: string, kind: 'sol' | 'portal' | 'rim') {
 	});
 	const plane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
 	plane.position.z = -1.08;
-	plane.scale.setScalar(kind === 'sol' ? 8.5 : kind === 'portal' ? 2.7 : 1.35);
+	plane.scale.setScalar(kind === 'sol' ? 8.5 : kind === 'portal' ? 2.15 : 1.35);
 	return plane;
 }
 
@@ -207,8 +219,12 @@ export function globeMaterial(body: Destination | null, textures: ReturnType<typ
 		: ((
 				{
 					Earth: 'EARTH',
+					Venus: 'VENUS',
+					Mars: 'MARS',
 					Deimos: 'INFESTED',
+					Eris: 'INFESTED',
 					Lua: 'FRAGMENT',
+					'Kuva Fortress': 'FRAGMENT',
 					Jupiter: 'GIANT',
 					Neptune: 'GIANT',
 					Uranus: 'GIANT',

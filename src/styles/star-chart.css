@@ -454,13 +454,17 @@
 	bottom: 0;
 	width: var(--side);
 	padding: 12px var(--gutter) 16px clamp(18px, 1.8vw, 32px);
-	overflow: auto;
+	overflow-x: hidden;
+	overflow-y: auto;
 	scrollbar-width: thin;
 	scrollbar-color: #8db2cf50 transparent;
 	background: linear-gradient(113deg, #0b1b2be6, #051020a8);
 	border-left: 1px solid var(--wire);
 	box-shadow: -15px 0 52px -10px #030c1b75;
 	overscroll-behavior: contain;
+}
+.scInspector > * {
+	min-width: 0;
 }
 .scTitle {
 	justify-content: space-between;
@@ -469,6 +473,8 @@
 .scTitle h1 {
 	font-size: clamp(23px, 2.5vw, 43px);
 	color: var(--gold);
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 .scMission {
 	gap: 10px;
@@ -648,10 +654,10 @@
 		0 0 7px black;
 }
 .scRail.left .scStation {
-	right: calc(38% + var(--bend));
+	right: calc(43% + var(--bend));
 }
 .scRail.right .scStation {
-	left: calc(38% + var(--bend));
+	left: calc(43% + var(--bend));
 	flex-direction: row-reverse;
 	text-align: left;
 }

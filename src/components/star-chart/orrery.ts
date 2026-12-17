@@ -62,6 +62,90 @@ function makeGuides() {
 	return guides;
 }
 
+const solarRails: readonly [BodyId, BodyId][] = [
+	['Earth', 'Venus'],
+	['Venus', 'Mercury'],
+	['Earth', 'Mars'],
+	['Mars', 'Phobos'],
+	['Phobos', 'Ceres'],
+	['Ceres', 'Jupiter'],
+	['Jupiter', 'Europa'],
+	['Europa', 'Saturn'],
+	['Saturn', 'Uranus'],
+	['Uranus', 'Neptune'],
+	['Neptune', 'Pluto'],
+	['Pluto', 'Sedna'],
+	['Pluto', 'Eris'],
+	['Earth', 'Lua'],
+	['Mars', 'Deimos'],
+	['Phobos', 'Void'],
+	['Europa', 'Void'],
+	['Neptune', 'Void'],
+	['Sedna', 'Void'],
+	['Earth', 'Zariman'],
+	['Void', 'Duviri'],
+	['Sedna', 'Kuva Fortress'],
+];
+
+function makeJunctions() {
+	const positions = new Float32Array(solarRails.length * 6);
+	const geometry = new THREE.BufferGeometry();
+	geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+	const material = new THREE.LineDashedMaterial({
+		color: 0xaedbff,
+		dashSize: 9,
+		gapSize: 7,
+		transparent: true,
+		opacity: 0.28,
+		depthWrite: false,
+	});
+	const links = new THREE.LineSegments(geometry, material);
+	links.position.z = -260;
+	const byId = new Map(destinations.map((d) => [d.id, d]));
+	let lastNarrow: boolean | null = null;
+	let lastCos = Number.NaN,
+		lastSin = Number.NaN;
+	let lastGx = 0,
+		lastGy = 0;
+	function sync(narrow: boolean, cos: number, sin: number, gx: number, gy: number, offsetX: number, offsetY: number, opacity: number) {
+		links.position.set(offsetX, offsetY, -260);
+		material.opacity = opacity;
+		links.visible = opacity > 0.01;
+		if (!links.visible) return;
+		if (
+			lastNarrow === narrow &&
+			Math.abs(lastCos - cos) < 1e-5 &&
+			Math.abs(lastSin - sin) < 1e-5 &&
+			Math.abs(lastGx - gx) < 0.2 &&
+			Math.abs(lastGy - gy) < 0.2
+		) {
+			return;
+		}
+		lastNarrow = narrow;
+		lastCos = cos;
+		lastSin = sin;
+		lastGx = gx;
+		lastGy = gy;
+		let ptr = 0;
+		for (const [fromId, toId] of solarRails) {
+			const a = byId.get(fromId),
+				b = byId.get(toId);
+			if (!a || !b) continue;
+			for (const d of [a, b]) {
+				const [px, py] = narrow ? d.tall : d.wide;
+				const x = px * 0.02 - 1,
+					y = 1 - py * 0.02;
+				positions[ptr++] = gx * (x * cos - y * sin);
+				positions[ptr++] = gy * (y * cos + x * sin);
+				positions[ptr++] = 0;
+			}
+		}
+		geometry.attributes.position.needsUpdate = true;
+		links.computeLineDistances();
+	}
+	return { links, sync };
+}
+
 function makeStars() {
 	const rng = randomSequence(1703);
 	const group = new THREE.Group();
@@ -149,9 +233,10 @@ export function mountOrrery(
 	const back = new THREE.DirectionalLight(0x75d6ff, 3.5);
 	back.position.set(4, 2, -3);
 	const guides = makeGuides(),
+		junctions = makeJunctions(),
 		stars = makeStars(),
 		belt = makeBelt();
-	scene.add(guides, stars, belt, key, back, new THREE.HemisphereLight(0xdbeaff, 0x614835, 1.1));
+	scene.add(guides, junctions.links, stars, belt, key, back, new THREE.HemisphereLight(0xdbeaff, 0x614835, 1.1));
 	let dirty = true,
 		disposed = false;
 	function refresh() {
@@ -232,6 +317,7 @@ export function mountOrrery(
 			(child as THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>).material.opacity =
 				(i ? 0.25 : 0.125) * disk;
 		});
+		junctions.sync(narrow, cos, sin, gx, gy, offsetX, offsetY, 0.28 * disk);
 		belt.scale.set(gx, gy, Math.min(gx, gy));
 		belt.position.set(offsetX, offsetY, -300);
 		belt.visible = expanded < 0.65;
@@ -249,7 +335,13 @@ export function mountOrrery(
 			const fx = selected ? 1 : 0;
 			w.progress = lerp(w.progress, fx, speed);
 			const size =
-				body.id === 'Saturn' ? 0.134 : body.id === 'Deimos' ? 0.162 : body.id === 'Zariman' ? 0.17 : 0.205;
+				body.id === 'Saturn'
+					? 0.134
+					: body.id === 'Deimos' || body.id === 'Lua' || body.id === 'Kuva Fortress' || body.id === 'Uranus'
+						? 0.162
+						: body.id === 'Zariman' || body.id === 'Duviri' || body.id === 'Void'
+							? 0.172
+							: 0.195;
 			const detailRadius = Math.min(detailWidth * size, detailHeight * size * 1.62);
 			const targetX = selected
 				? (detailWidth - width) / 2 - (body.id === 'Deimos' ? 0.18 * detailRadius : 0)
