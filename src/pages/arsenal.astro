@@ -266,7 +266,7 @@ const simMods = [
 						<!-- ЦЕНТРАЛЬНАЯ СЦЕНА: 3D-СТЕНД ВАРФРЕЙМА + ФЭШН-ФРЕЙМ + ПЕРЕКЛЮЧАТЕЛЬ -->
 						<section class="os-center-stage" id="os-center-stage" aria-label="3D-предпросмотр варфрейма">
 							<div class="os-model-glow" aria-hidden="true"></div>
-							<div class="os-3d-host" id="os-3d-host" aria-label="Интерактивный 3D-стенд варфрейма"></div>
+							<div class="os-3d-host" id="os-3d-host" style={`--backdrop:url("${withBase('/textures/origin/veil.webp')}")`} aria-label="Интерактивный 3D-стенд варфрейма"></div>
 
 							<div class="os-model-layer" id="os-model-layer">
 								<Image
@@ -295,6 +295,10 @@ const simMods = [
 								/>
 							</div>
 
+							<div class="os-view-modes">
+								<button type="button" id="os-show-art" aria-pressed="false">Арт</button>
+								<button type="button" id="os-portrait" aria-pressed="false">Крупный план</button>
+							</div>
 							<div class="os-fashion-bar" id="os-fashion-bar" aria-label="Палитра Фэшн-фрейма и камера 3D">
 								<div class="os-fashion-presets" role="group" aria-label="Пресеты окраса">
 									<button type="button" class="os-fashion-chip is-active" data-fashion-preset="classic">
@@ -315,14 +319,22 @@ const simMods = [
 										<input type="color" id="os-pick-primary" value="#c4cad2" />
 										<span>Корпус</span>
 									</label>
+									<label class="os-color-chip" title="Второй цвет брони">
+										<input type="color" id="os-pick-secondary" value="#262d38" />
+										<span>Основа</span>
+									</label>
+									<label class="os-color-chip" title="Металлическая отделка">
+										<input type="color" id="os-pick-trim" value="#8d99a6" />
+										<span>Кант</span>
+									</label>
 									<label class="os-color-chip" title="Цвет энергии и свечения">
 										<input type="color" id="os-pick-energy" value="#4be3ff" />
 										<span>Энергия</span>
 									</label>
-									<button type="button" class="os-stage-btn is-active" id="os-3d-spin" title="Автовращение 3D-модели" aria-pressed="true">
+									<button type="button" class="os-stage-btn" id="os-3d-spin" title="Автовращение 3D-модели" aria-label="Автовращение" aria-pressed="false">
 										↻
 									</button>
-									<button type="button" class="os-stage-btn" id="os-3d-reset" title="Сброс ракурса камеры">
+									<button type="button" class="os-stage-btn" id="os-3d-reset" aria-label="Сброс ракурса" title="Сброс ракурса камеры">
 										⌖
 									</button>
 								</div>
@@ -615,18 +627,24 @@ const simMods = [
 			let activeMods = new Set<string>();
 			let activePresetId = 'classic';
 			let currentPalette: FashionPalette = { ...FRAME_DEFAULT_PALETTES.excalibur };
-			let autoSpinEnabled = true;
+			let autoSpinEnabled = false;
 			let liveFeed: Feed | null = null;
 
 			const centerStage = document.getElementById('os-center-stage');
 			const stageHost = document.getElementById('os-3d-host');
 			const pickPrimary = document.getElementById('os-pick-primary') as HTMLInputElement | null;
+			const pickSecondary = document.getElementById('os-pick-secondary') as HTMLInputElement | null;
+			const pickTrim = document.getElementById('os-pick-trim') as HTMLInputElement | null;
+			const portrait = document.getElementById('os-portrait');
+			const showArt = document.getElementById('os-show-art');
 			const pickEnergy = document.getElementById('os-pick-energy') as HTMLInputElement | null;
 			const spinBtn = document.getElementById('os-3d-spin');
 			const resetCamBtn = document.getElementById('os-3d-reset');
 
 			function syncColorInputs(pal: FashionPalette) {
 				if (pickPrimary) pickPrimary.value = pal.primary;
+				if (pickSecondary) pickSecondary.value = pal.secondary;
+				if (pickTrim) pickTrim.value = pal.trim;
 				if (pickEnergy) pickEnergy.value = pal.energy;
 			}
 
@@ -645,6 +663,7 @@ const simMods = [
 						host: stageHost,
 						baseUrl: shell?.dataset.base || '/',
 						initialFrame: 'excalibur',
+						onFrameLoaded: () => centerStage?.classList.add('has-3d'),
 						onFallback: () => {
 							centerStage?.classList.remove('has-3d');
 						},
@@ -652,8 +671,10 @@ const simMods = [
 				: null;
 
 			if (stage3d) {
-				centerStage?.classList.add('has-3d');
 				syncColorInputs(currentPalette);
+				window.addEventListener('pagehide', (event) => {
+					if (!event.persisted) stage3d.dispose();
+				});
 			}
 
 			function updateLiveMetadata(frameId: ArsenalFrameId) {
@@ -935,6 +956,8 @@ const simMods = [
 				currentPalette = {
 					...currentPalette,
 					primary: pickPrimary?.value || currentPalette.primary,
+					secondary: pickSecondary?.value || currentPalette.secondary,
+					trim: pickTrim?.value || currentPalette.trim,
 					energy: pickEnergy?.value || currentPalette.energy,
 				};
 				stage3d?.setColors(currentPalette);
@@ -942,6 +965,18 @@ const simMods = [
 
 			pickPrimary?.addEventListener('input', applyCustomPick);
 			pickEnergy?.addEventListener('input', applyCustomPick);
+			pickSecondary?.addEventListener('input', applyCustomPick);
+			pickTrim?.addEventListener('input', applyCustomPick);
+			portrait?.addEventListener('click', () => {
+				const zoom = portrait.getAttribute('aria-pressed') !== 'true';
+				portrait.setAttribute('aria-pressed', String(zoom));
+				stage3d?.setPortrait(zoom);
+			});
+			showArt?.addEventListener('click', () => {
+				const art = centerStage?.classList.toggle('show-art') ?? false;
+				showArt.setAttribute('aria-pressed', String(art));
+				showArt.textContent = art ? '3D-модель' : 'Арт';
+			});
 
 			spinBtn?.addEventListener('click', () => {
 				autoSpinEnabled = !autoSpinEnabled;
@@ -952,6 +987,7 @@ const simMods = [
 			});
 
 			resetCamBtn?.addEventListener('click', () => {
+				portrait?.setAttribute('aria-pressed', 'false');
 				stage3d?.resetCamera();
 				playHudTone('click');
 			});
@@ -1600,7 +1636,7 @@ const simMods = [
 				flex-direction: column;
 				justify-content: flex-end;
 				align-items: center;
-				min-height: 560px;
+				min-height: 600px;
 			}
 
 			.os-model-glow {
@@ -1616,25 +1652,33 @@ const simMods = [
 			}
 
 			.os-3d-host {
-				position: absolute;
-				inset: -14px -26px 102px;
+				position: relative;
+				width: 100%;
+				flex: 1;
+				min-height: 340px;
+				margin-bottom: 10px;
+				background:
+					radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--signal, #65d1ff) 23%, transparent), transparent 67%),
+					linear-gradient(180deg,#06111ce6 0%,#0a192aea 70%,#060c15f5),
+					var(--backdrop) center/cover;
+				overflow: hidden;
 				z-index: 2;
 				opacity: 0;
 				pointer-events: none;
 				transition: opacity 0.25s ease;
 			}
 
-			.os-center-stage.has-3d .os-3d-host {
+			.os-center-stage.has-3d:not(.show-art) .os-3d-host {
 				opacity: 1;
 				pointer-events: auto;
 				cursor: grab;
 			}
 
-			.os-center-stage.has-3d .os-3d-host:active {
+			.os-center-stage.has-3d:not(.show-art) .os-3d-host:active {
 				cursor: grabbing;
 			}
 
-			.os-center-stage.has-3d .os-model-layer {
+			.os-center-stage.has-3d:not(.show-art) .os-model-layer {
 				opacity: 0;
 				pointer-events: none;
 			}
@@ -1650,12 +1694,65 @@ const simMods = [
 				transition: transform 0.18s ease-out, opacity 0.25s ease;
 			}
 
+			/* Переключение между иллюстрацией из досье и интерактивной моделью */
+			.os-view-modes {
+				position: absolute;
+				z-index: 4;
+				inset: 10px 10px auto;
+				display: flex;
+				justify-content: space-between;
+				pointer-events: none;
+			}
+			.os-view-modes button {
+				pointer-events: auto;
+				background: #091320b3;
+				color: #e2f2ff;
+				border: 1px solid #cbe4ff57;
+				padding: 6px 10px;
+				font: 600 12px var(--os-font-display);
+				cursor: pointer;
+			}
+			.os-view-modes button:hover, .os-view-modes button[aria-pressed=true] {
+				background: #f2dfbc;
+				color: #141b26;
+			}
+			.os-center-stage:not(.has-3d) :is(.os-view-modes,.os-fashion-bar),
+			.os-center-stage.show-art :is(.os-3d-host, #os-portrait,.os-fashion-bar) {
+				display:none;
+			}
+			.os-center-stage:not(.has-3d) .os-3d-host {
+				visibility: hidden;
+				display: block;
+			}
+			.os-center-stage { container-type: inline-size; }
+			@container (width < 394px) {
+				.os-color-chip span {
+					position:absolute;
+					clip-path:inset(50%);
+					width:1px;
+					height:1px;
+					overflow:hidden;
+				}
+				.os-color-chip input[type='color'] {width: 22px; height: 22px;}
+				.os-fashion-tools .os-color-chip {padding: 1px;}
+				.os-fashion-tools .os-stage-btn {width: 28px; height: 28px;}
+				.os-fashion-presets .os-fashion-chip {padding-inline:4px;}
+				.os-frame-switcher .os-frame-chip {padding-inline:4px;justify-content:center;}
+				.os-frame-chip .os-chip-info small, .os-frame-chip .os-chip-num {display:none;}
+			}
+			@container (width < 320px) {
+				.os-frame-chip .os-chip-thumb {display:none;}
+				.os-fashion-presets .os-fashion-chip {padding-inline: 2px;font-size:9px;}
+				.os-fashion-presets{justify-content:center;}
+			}
+
 			/* Фэшн-фрейм панель окраса и 3D-управления */
 			.os-fashion-bar {
 				position: relative;
 				z-index: 4;
 				width: 100%;
-				max-width: 470px;
+				max-width: 540px;
+				flex-direction: column;
 				margin-bottom: 0.42rem;
 				padding: 0.32rem 0.45rem;
 				border: 1px solid var(--os-border);
@@ -2300,7 +2397,7 @@ const simMods = [
 			/* Адаптив */
 			@media (max-width: 1120px) {
 				.os-grid {
-					grid-template-columns: 260px minmax(0, 1fr);
+					grid-template-columns: 240px minmax(0, 1fr);
 				}
 
 				.os-right-col {
@@ -2330,12 +2427,10 @@ const simMods = [
 
 				.os-center-stage {
 					order: -1;
-					min-height: 490px;
+					min-height: 565px;
 				}
 
-				.os-3d-host {
-					inset: 0 0 148px;
-				}
+				.os-3d-host { min-height: 360px; }
 
 				.os-model-layer {
 					inset: 0 0 102px;
@@ -2351,6 +2446,11 @@ const simMods = [
 			}
 
 			@media (max-width: 520px) {
+				.os-shell { padding: 3px; }
+				.os-bezel { padding: 6px; border-radius: 16px; }
+				.os-bezel-top { display: none; }
+				.os-screen { padding: 10px; border-radius: 12px; border-width: 3px; }
+				.os-grid { padding-top: 10px; }
 				.os-frame-chip {
 					flex-direction: column;
 					align-items: center;

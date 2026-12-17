@@ -1,7 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef, type CSSProperties } from 'react';
 import {
 	ArrowRight,
-	Compass,
+	ChevronLeft,
+	ChevronRight,
+	ChevronDown,
+	ArrowLeft,
+	Maximize,
+	Minimize,
+	Crosshair,
+	MapPin,
+	Waypoints,
 	Flame,
 	Moon,
 	Orbit,
@@ -26,9 +34,19 @@ import { withBase } from '../../utils/url';
 import { Outside } from '../terminal/Atoms';
 import { SiteHeader } from '../terminal/SiteHeader';
 import { clock, countdown, date } from '../terminal/model';
-import { StarChartMap3D, type MapWorldInput } from './StarChartMap3D';
-
-type WorldId = 'cetus' | 'earth' | 'vallis' | 'cambion' | 'duviri' | 'zariman';
+import { StarChartMap3D } from './StarChartMap3D';
+import { DestinationSearch } from './DestinationSearch';
+import {
+	destinations,
+	nameOf,
+	missions,
+	bodies,
+	worldBody,
+	type BodyId,
+	type WorldId,
+	type Destination,
+} from './origin';
+import { displayFissure, type Fissure } from '../../utils/fissures';
 
 type PhaseMeta = {
 	label: string;
@@ -43,8 +61,6 @@ type WorldDescriptor = {
 	hub: string;
 	syndicate: string;
 	cadence: string;
-	pos: { x: number; y: number };
-	orbitR: number;
 	wikiUrl: string;
 	phases: Record<string, PhaseMeta>;
 };
@@ -57,8 +73,6 @@ const WORLDS: readonly WorldDescriptor[] = [
 		hub: 'Цетус',
 		syndicate: 'Острон · Перья',
 		cadence: '100 мин день / 50 мин ночь',
-		pos: { x: 48, y: 50 },
-		orbitR: 22,
 		wikiUrl: '/worlds/star-chart-and-open-worlds/',
 		phases: {
 			day: {
@@ -79,9 +93,7 @@ const WORLDS: readonly WorldDescriptor[] = [
 		planet: 'Земля',
 		hub: 'Роща',
 		syndicate: 'Новая Лока · Сканирование',
-		cadence: '4 ч день / 4 ч ночь',
-		pos: { x: 35, y: 31 },
-		orbitR: 22,
+		cadence: '100 мин день / 50 мин ночь',
 		wikiUrl: '/worlds/planet-rotations/',
 		phases: {
 			day: {
@@ -103,8 +115,6 @@ const WORLDS: readonly WorldDescriptor[] = [
 		hub: 'Фортуна',
 		syndicate: 'Солярис · Глас Солярис',
 		cadence: '6м 40с тепло / 20 мин холод',
-		pos: { x: 25, y: 66 },
-		orbitR: 32,
 		wikiUrl: '/worlds/star-chart-and-open-worlds/',
 		phases: {
 			warm: {
@@ -126,8 +136,6 @@ const WORLDS: readonly WorldDescriptor[] = [
 		hub: 'Некралиск',
 		syndicate: 'Энтрати · Некралоид',
 		cadence: '100 мин Фэз / 50 мин Воум',
-		pos: { x: 74, y: 34 },
-		orbitR: 39,
 		wikiUrl: '/worlds/star-chart-and-open-worlds/',
 		phases: {
 			fass: {
@@ -149,8 +157,6 @@ const WORLDS: readonly WorldDescriptor[] = [
 		hub: 'Дормизон',
 		syndicate: 'Спирали · Цепь',
 		cadence: '2 ч на каждую из 5 спиралей',
-		pos: { x: 78, y: 72 },
-		orbitR: 47,
 		wikiUrl: '/worlds/planet-rotations/',
 		phases: {
 			joy: {
@@ -187,8 +193,6 @@ const WORLDS: readonly WorldDescriptor[] = [
 		hub: 'Кризалит',
 		syndicate: 'Неукротимые · Перья Бездны',
 		cadence: '2 ч 30 мин на фракцию',
-		pos: { x: 52, y: 18 },
-		orbitR: 47,
 		wikiUrl: '/worlds/star-chart-and-open-worlds/',
 		phases: {
 			grineer: {
@@ -211,7 +215,8 @@ function cycleFor(
 	now: number
 ): (WorldCycle<string> & { choices?: DuviriChoice[] }) | undefined {
 	if (!cycles) return undefined;
-	if (id === 'cetus') {
+	// Since 38.5 Grineer Forest follows the Plains, even if an API also returns the old 4h anchor.
+	if (id === 'cetus' || id === 'earth') {
 		const raw = cycles.cetus;
 		if (!raw) return undefined;
 		return projectCycle(
@@ -229,7 +234,10 @@ function cycleFor(
 
 function upcomingPhases(id: WorldId, current: WorldCycle<string> | undefined, count = 3) {
 	if (!current) return [];
-	const seq = CYCLE_SEQUENCES[id] as readonly { readonly state: string; readonly duration: number }[];
+	const seq = CYCLE_SEQUENCES[id === 'earth' ? 'cetus' : id] as readonly {
+		readonly state: string;
+		readonly duration: number;
+	}[];
 	let idx = seq.findIndex((item) => item.state === current.state);
 	if (idx < 0) return [];
 	const out: { state: string; at: number }[] = [];
@@ -251,11 +259,36 @@ function PhaseIcon({ id, state, size = 16 }: { id: WorldId; state: string; size?
 	return <Shield size={size} />;
 }
 
+const spiralColors: Record<string, string> = {
+	joy: '#ffd84a',
+	anger: '#fc664b',
+	envy: '#3dffbc',
+	sorrow: '#616dff',
+	fear: '#d786ff',
+};
+const hubs: Partial<Record<WorldId, string>> = {
+	cetus: 'Cetus',
+	earth: 'E Prime',
+	vallis: 'Fortuna',
+	cambion: 'Necralisk',
+	duviri: 'The Duviri Experience',
+	zariman: 'Chrysalith',
+};
+function phaseProgress(c: WorldCycle<string> | undefined, now: number) {
+	return c && c.expiry > c.activation
+		? Math.min(100, Math.max(0, (100 * (now - c.activation)) / (c.expiry - c.activation))) + '%'
+		: '0%';
+}
+
 export default function StarChart() {
 	const [feed, setFeed] = useState<Feed>({ issues: [], market: { closed: {}, books: {} } });
 	const [fallbackCycles, setFallbackCycles] = useState<WorldCycles>();
 	const [now, setNow] = useState(() => Date.now());
 	const [selected, setSelected] = useState<WorldId>('cetus');
+	const [focus, setFocus] = useState<BodyId | null>(null);
+	const [node, setNode] = useState('');
+	const [expanded, setExpanded] = useState(false);
+	const stage = useRef<HTMLElement>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState(false);
 	const [refreshKey, setRefreshKey] = useState(0);
@@ -288,7 +321,13 @@ export default function StarChart() {
 				setFeed(data);
 				setError(false);
 				const world = data.world?.data;
-				if (!world?.cycles?.earth || !world.cycles.vallis || !world.cycles.duviri) {
+				if (
+					!(world?.cycles?.cetus ?? world?.cetus) ||
+					!world?.cycles?.vallis ||
+					!world.cycles.duviri ||
+					!world.cycles.cambion ||
+					!world.cycles.zariman
+				) {
 					fetch('https://api.warframestat.us/pc', {
 						signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(10_000)]),
 					})
@@ -333,44 +372,83 @@ export default function StarChart() {
 		};
 	}, [world, fallbackCycles]);
 
-	const activeFissures = useMemo(
-		() => live((feed.direct?.fissures ?? world?.fissures) ?? [], now).length,
-		[feed.direct, world, now]
-	);
-
-	const activeDescriptor = WORLDS.find((w) => w.id === selected) ?? WORLDS[0];
-	const activeCycle = cycleFor(activeDescriptor.id, cycles, now);
-	const activePhase = activeCycle ? activeDescriptor.phases[activeCycle.state] : undefined;
-	const activeProgress =
-		activeCycle && activeCycle.expiry > activeCycle.activation
-			? Math.min(
-					100,
-					Math.max(
-						0,
-						((now - activeCycle.activation) / (activeCycle.expiry - activeCycle.activation)) * 100
-					)
-				)
-			: 0;
-	const nextSteps = upcomingPhases(activeDescriptor.id, activeCycle, 3);
+	const active = live(feed.direct?.fissures ?? world?.fissures ?? [], now).map(displayFissure);
+	const byBody = new Map<BodyId, Fissure[]>();
+	for (const fissure of active) {
+		const id = fissure.node.match(/\(([^()]+)\)$/)?.[1] as BodyId;
+		if (!bodies.has(id)) continue;
+		if (!byBody.has(id)) byBody.set(id, []);
+		byBody.get(id)!.push(fissure);
+	}
+	const destination = focus ? bodies.get(focus) : undefined;
+	const locations = focus ? missions(focus, byBody.get(focus) ?? []) : [];
+	const currentNode = locations.find((item) => item.name === node);
+	const clocks = WORLDS.map((info) => {
+		const cycle = cycleFor(info.id, cycles, now);
+		return { info, cycle, phase: cycle ? info.phases[cycle.state] : undefined };
+	});
+	const current = destination?.world ? clocks.find((item) => item.info.id === selected) : undefined;
 	const trader = world?.trader;
 	const traderLive = !!trader && trader.start <= now && now < trader.end;
-	const mapWorlds: MapWorldInput[] = useMemo(
-		() =>
-			WORLDS.map((w) => {
-				const c = cycleFor(w.id, cycles, now);
-				const phase = c ? w.phases[c.state] : undefined;
-				return {
-					id: w.id,
-					hub: w.hub,
-					planet: w.planet,
-					phaseLabel: phase?.label ?? '…',
-					tone: phase?.tone ?? 'cool',
-					state: c?.state ?? '',
-					expiry: c?.expiry,
-				};
-			}),
-		[cycles, Math.floor(now / 1000)]
-	);
+
+	function choose(body: Destination, id = body.world) {
+		setFocus(body.id);
+		if (id) setSelected(id);
+		setNode('');
+	}
+	function chooseNode(name: string, body = focus) {
+		setNode(name);
+		if (body === 'Earth') setSelected(name === 'Cetus' || name === 'Plains of Eidolon' ? 'cetus' : 'earth');
+	}
+	function step(delta: number) {
+		const position = destinations.findIndex((d) => d.id === focus);
+		choose(destinations[(position + delta + destinations.length) % destinations.length]);
+	}
+	useEffect(() => {
+		const full = () => setExpanded(document.fullscreenElement === stage.current);
+		document.addEventListener('fullscreenchange', full);
+		return () => document.removeEventListener('fullscreenchange', full);
+	}, []);
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if (document.querySelector('dialog[open]') || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey)
+				return;
+			if (e.key === 'Escape') {
+				if (focus) setFocus(null);
+				else if (!document.fullscreenElement) setExpanded(false);
+			}
+			if (!focus || !stage.current?.contains(e.target as Node) || e.target instanceof HTMLSelectElement)
+				return;
+			if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+				e.preventDefault();
+				step(e.key === 'ArrowLeft' ? -1 : 1);
+			}
+		};
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, [focus]);
+	useEffect(() => {
+		if (!focus) return;
+		stage.current?.querySelector<HTMLButtonElement>('.scBack')?.focus({ preventScroll: true });
+	}, [focus]);
+	async function maximize() {
+		if (document.fullscreenElement) await document.exitFullscreen();
+		else if (expanded) setExpanded(false);
+		else if (stage.current?.requestFullscreen && document.fullscreenEnabled) {
+			try {
+				await stage.current.requestFullscreen();
+			} catch {
+				setExpanded(true);
+			}
+		} else setExpanded(true);
+	}
+
+	const preferred = current?.info.id ? hubs[current.info.id] : undefined;
+	const picked =
+		currentNode ??
+		locations.find((item) => item.name === preferred) ??
+		locations.find((item) => item.fissures.length) ??
+		locations[0];
 
 	return (
 		<>
@@ -378,211 +456,325 @@ export default function StarChart() {
 				Перейти к содержанию
 			</a>
 			<SiteHeader active="star-chart" rootBase />
-			<main id="content" className="shell scPage">
-				<div className="system">
-					<div className="between">
-						<span>
-							<span className={error ? 'dot offline' : 'dot'} />
-							{loading
-								? 'Синхронизация карты…'
-								: error
-									? 'Ошибка обновления API'
-									: 'Навигация Системы Источника'}
-							{world && <span> · {clock(world.stamp)}</span>}
-						</span>
+			<main
+				id="content"
+				className={'scViewport' + (expanded ? ' is-expanded' : '') + (focus ? ' has-focus' : '')}
+				ref={stage}
+			>
+				<div
+					className="scSky"
+					aria-hidden="true"
+					style={{ '--sky': 'url("' + withBase('/textures/origin/veil.webp') + '")' } as CSSProperties}
+				/>
+				<div className="scHead">
+					{destination ? (
+						<button className="scBack" type="button" onClick={() => setFocus(null)}>
+							<ArrowLeft />
+							Обзор системы
+						</button>
+					) : (
+						<h1>Звёздная карта</h1>
+					)}
+					<div className="scQuick">
+						<a href={withBase('/#farm')} title="Активные разломы Бездны">
+							<Orbit />
+							<span>Разломы</span>
+							<b>{world || feed.direct ? active.length : '—'}</b>
+						</a>
+						<a href={withBase('/#baro')} title="Баро Ки’Тиир">
+							<Store />
+							<span>Баро</span>
+							<b>{trader ? (traderLive ? 'на реле' : date(trader.start)) : '—'}</b>
+						</a>
+						<DestinationSearch
+							active={byBody}
+							onPick={(body, location) => {
+								choose(body);
+								if (location) chooseNode(location, body.id);
+							}}
+						/>
 						<button
 							type="button"
-							className="textLink"
-							onClick={() => {
-								setLoading(true);
-								setRefreshKey((k) => k + 1);
-							}}
+							onClick={maximize}
+							aria-label={expanded ? 'Выйти из полного экрана' : 'На весь экран'}
+							title={expanded ? 'Выйти из полного экрана' : 'На весь экран'}
 						>
-							<RotateCw size={14} /> Обновить
+							{expanded ? <Minimize /> : <Maximize />}
 						</button>
 					</div>
 				</div>
-
-				<div className="scHead">
-					<div>
-						<div className="kicker">
-							<Compass size={16} /> НАВИГАЦИЯ · ЦИКЛЫ ОТКРЫТЫХ МИРОВ
-						</div>
-						<h1>Звёздная карта Системы Источника</h1>
-						<p className="scSub">
-							Живые таймеры смены суток, погоды, червей Деймоса, спиралей Дувири и ротаций Заримана в
-							одном окне.
-						</p>
-					</div>
-					<div className="scQuickStats">
-						<a className="scStatPill" href={withBase('/#farm')}>
-							<Orbit size={16} />
-							<span>
-								Разломы Бездны: <b>{activeFissures || '—'}</b>
-							</span>
-						</a>
-						<a className="scStatPill" href={withBase('/#baro')}>
-							<Store size={16} />
-							<span>
-								Баро Ки’Тиир:{' '}
-								<b>
-									{trader
-										? traderLive
-											? 'на реле'
-											: date(trader.start)
-										: '—'}
-								</b>
-							</span>
-						</a>
-						<a className="scStatPill is-accent" href={withBase('/arsenal/')}>
-							<Shield size={16} />
-							<span>Арсенал</span>
-						</a>
-					</div>
-				</div>
-
-				<section className="scStage" aria-label="Интерактивная звёздная карта и выбранный мир">
+				<section className="scSpace" aria-label="Звёздная карта Системы Источника">
 					<StarChartMap3D
-						worlds={mapWorlds}
-						selected={selected}
-						now={now}
-						onSelect={setSelected}
+						view={{
+							focus,
+							deimos:
+								clocks.find((item) => item.info.id === 'cambion')?.cycle?.state === 'vome'
+									? '#48dcff'
+									: '#ff5516',
+							duviri:
+								spiralColors[clocks.find((item) => item.info.id === 'duviri')?.cycle?.state ?? ''] ??
+								'#b889ff',
+						}}
+						counts={new Map(Array.from(byBody, ([key, items]) => [key, items.length]))}
+						onSelect={choose}
 					/>
-
-					<aside className="scInspector panel" aria-live="polite">
-						<div className="scInspHead">
-							<span className="kicker">
-								{activeDescriptor.planet} · {activeDescriptor.hub}
-							</span>
-							{activePhase && (
-								<span className={'scBadge tone-' + activePhase.tone}>
-									<PhaseIcon id={activeDescriptor.id} state={activeCycle!.state} size={14} />
-									{activePhase.label}
-								</span>
-							)}
-						</div>
-
-						<h2>{activeDescriptor.name}</h2>
-						<p className="scSyndicate">{activeDescriptor.syndicate}</p>
-
-						{activeCycle && activePhase ? (
-							<>
-								<div className="scTimerBox">
+					{destination && (
+						<>
+							<div
+								className="scNodeOrbit"
+								key={destination.id}
+								role="group"
+								aria-label={'Узлы миссий · ' + destination.name}
+							>
+								{[0, 1].map((side) => {
+									const column = locations.filter((_, i) => i % 2 === side);
+									return (
+										<div className={'scRail ' + (side ? 'right' : 'left')} key={side}>
+											{column.map((place, i) => {
+												const t = (i + 1) / (column.length + 1);
+												return (
+													<button
+														type="button"
+														key={place.name}
+														className={'scStation' + (place.fissures.length ? ' fissure' : '')}
+														style={
+															{
+																'--bend': (Math.sin(Math.PI * t) * 11).toFixed(2) + '%',
+																'--row': t * 100 + '%',
+															} as CSSProperties
+														}
+														title={place.mode}
+														onClick={() => chooseNode(place.name)}
+														aria-pressed={picked === place}
+													>
+														<span>{nameOf[place.name] ?? place.name}</span>
+														<i aria-hidden="true" />
+													</button>
+												);
+											})}
+										</div>
+									);
+								})}
+							</div>
+							<aside
+								className="scInspector"
+								key={'details-' + focus}
+								aria-label={'Сведения · ' + destination.name}
+							>
+								<div className="scTitle">
+									<h1>{destination.name}</h1>
 									<div>
-										<small>До следующей смены</small>
-										<strong>{countdown(activeCycle.expiry, now)}</strong>
-									</div>
-									<div className="scTimerRight">
-										<small>Переключение</small>
-										<b>{clock(activeCycle.expiry)}</b>
+										<button type="button" aria-label="Предыдущая планета" onClick={() => step(-1)}>
+											<ChevronLeft />
+										</button>
+										<button type="button" aria-label="Следующая планета" onClick={() => step(1)}>
+											<ChevronRight />
+										</button>
 									</div>
 								</div>
-
-								<div className="scBar" aria-label="Прогресс текущей фазы">
-									<span
-										className={'tone-' + activePhase.tone}
-										style={{ width: activeProgress.toFixed(1) + '%' }}
-									/>
-								</div>
-
-								<p className="scSummary">{activePhase.summary}</p>
-
-								<div className="scTimeline">
-									<span className="scTimelineLabel">Расписание далее ({activeDescriptor.cadence})</span>
-									{nextSteps.map((step, idx) => {
-										const meta = activeDescriptor.phases[step.state];
-										return (
-											<div key={idx} className="scNextRow">
-												<span className={'scDot tone-' + (meta?.tone ?? 'cool')} />
-												<b>{meta?.label ?? step.state}</b>
-												<time>{clock(step.at)}</time>
+								{picked && (
+									<div className="scMission">
+										<MapPin size={18} />
+										<div aria-live="polite">
+											<strong>{nameOf[picked.name] ?? picked.name}</strong>
+											<span>{picked.mode}</span>
+										</div>
+										<label className="scPick">
+											<Waypoints size={16} /> {locations.length} <ChevronDown size={14} />
+											<select
+												aria-label="Выбрать узел"
+												value={picked.name}
+												onChange={(e) => chooseNode(e.target.value)}
+											>
+												{locations.map((place) => (
+													<option key={place.name} value={place.name}>
+														{nameOf[place.name] ?? place.name} · {place.mode}
+													</option>
+												))}
+											</select>
+										</label>
+									</div>
+								)}
+								{current && (
+									<div className={'scDetails tone-' + current.phase?.tone}>
+										{destination.id === 'Earth' && (
+											<div className="scTabs">
+												{clocks.slice(0, 2).map(({ info }) => (
+													<button
+														type="button"
+														key={info.id}
+														aria-pressed={selected === info.id}
+														onClick={() => choose(destination, info.id)}
+													>
+														{info.hub}
+													</button>
+												))}
 											</div>
-										);
-									})}
-								</div>
-
-								{activeDescriptor.id === 'duviri' && activeCycle.choices?.length ? (
-									<div className="scChoices">
-										<span className="scTimelineLabel">Ротация Цепи на этой неделе</span>
-										{activeCycle.choices.map((group) => (
-											<div key={group.category} className="scChoiceGroup">
-												<small>
-													{group.category === 'normal'
-														? 'Обычная Цепь'
-														: group.category === 'hard'
-															? 'Стальной Путь'
-															: group.category}
-												</small>
-												<div>{group.choices.join(' · ')}</div>
-											</div>
-										))}
-									</div>
-								) : null}
-							</>
-						) : (
-							<p className="empty">Синхронизация цикла времени…</p>
-						)}
-
-						<div className="scInspActions">
-							<a className="primary" href={withBase(activeDescriptor.wikiUrl)}>
-								Гайд по миру <ArrowRight size={17} />
-							</a>
-							<a className="textLink" href={withBase('/worlds/planet-rotations/')}>
-								Все ротации →
-							</a>
-						</div>
-					</aside>
-				</section>
-
-				<section className="scGridSection" aria-label="Все миры и текущие циклы">
-					<div className="between scGridHead">
-						<h2>Все миры Системы</h2>
-						<span className="muted">Нажмите на карточку, чтобы выделить мир на карте</span>
-					</div>
-
-					<div className="scGrid">
-						{WORLDS.map((w) => {
-							const c = cycleFor(w.id, cycles, now);
-							const phase = c ? w.phases[c.state] : undefined;
-							const progress =
-								c && c.expiry > c.activation
-									? Math.min(100, Math.max(0, ((now - c.activation) / (c.expiry - c.activation)) * 100))
-									: 0;
-							const isSelected = w.id === selected;
-							return (
-								<button
-									key={w.id}
-									type="button"
-									className={'panel scCard' + (isSelected ? ' is-selected' : '')}
-									onClick={() => setSelected(w.id)}
-								>
-									<div className="between">
-										<span className="kicker">
-											{w.planet} · {w.hub}
-										</span>
-										{phase && (
-											<span className={'scBadge tone-' + phase.tone}>
-												<PhaseIcon id={w.id} state={c!.state} size={13} />
-												{phase.label}
-											</span>
+										)}
+										<h2>{current.info.name}</h2>
+										<p>{current.info.syndicate}</p>
+										{current.cycle && current.phase ? (
+											<>
+												<div className="scPhase">
+													<PhaseIcon id={current.info.id} state={current.cycle.state} size={22} />
+													{current.phase.label}
+													<time title="До смены фазы">{countdown(current.cycle.expiry, now)}</time>
+												</div>
+												<div className="scTrack">
+													<i style={{ width: phaseProgress(current.cycle, now) }} />
+												</div>
+												<p className="scSummary">{current.phase.summary}</p>
+												<div className="scNext">
+													{upcomingPhases(current.info.id, current.cycle).map((step) => (
+														<span key={step.at}>
+															{current.info.phases[step.state]?.label}
+															<time>{clock(step.at)}</time>
+														</span>
+													))}
+												</div>
+												<p>{current.info.cadence}</p>
+												{current.info.id === 'duviri' &&
+													current.cycle.choices?.map((group) => (
+														<p key={group.category}>
+															<b>
+																{group.category === 'normal'
+																	? 'Обычная Цепь'
+																	: group.category === 'hard'
+																		? 'Стальной Путь'
+																		: group.category}
+															</b>{' '}
+															· {group.choices.join(' · ')}
+														</p>
+													))}
+											</>
+										) : (
+											<p>{loading ? 'Загрузка цикла…' : 'Нет данных о текущей фазе'}</p>
 										)}
 									</div>
-									<h3>{w.name}</h3>
-									<div className="scCardTimer">
-										<strong>{c ? countdown(c.expiry, now) : '--:--:--'}</strong>
-										<small>{c ? 'Смена в ' + clock(c.expiry) : 'Ожидание данных'}</small>
+								)}
+								<section className="scRifts">
+									<h2>Разломы Бездны</h2>
+									{locations
+										.filter((loc) => loc.fissures.length)
+										.map((loc) =>
+											loc.fissures.map((f) => (
+												<button
+													key={f.id}
+													type="button"
+													onClick={() => chooseNode(loc.name)}
+													aria-pressed={picked === loc}
+												>
+													<Orbit size={17} />
+													<span>
+														{loc.name} · {f.tier}
+														<small>
+															{f.mission}
+															{f.mode === 'steel-path'
+																? ' · Стальной путь'
+																: f.mode === 'storm'
+																	? ' · Шторм'
+																	: ''}
+														</small>
+													</span>
+													<time>{countdown(f.expiresAt, now)}</time>
+												</button>
+											))
+										)}
+									{!byBody.has(destination.id) && (
+										<p>
+											{loading
+												? 'Загрузка…'
+												: !feed.direct && !world
+													? 'Нет данных о разломах'
+													: 'Активных разломов здесь нет'}
+										</p>
+									)}
+								</section>
+								{!current && (
+									<div className="scCatalog">
+										{locations.map((place) => (
+											<button
+												type="button"
+												key={place.name}
+												onClick={() => chooseNode(place.name)}
+												aria-pressed={picked === place}
+											>
+												{nameOf[place.name] ?? place.name}
+												<span>{place.mode}</span>
+											</button>
+										))}
 									</div>
-									<div className="scBar">
-										<span
-											className={phase ? 'tone-' + phase.tone : ''}
-											style={{ width: progress.toFixed(1) + '%' }}
-										/>
-									</div>
-									<p className="scCardNote">{phase?.summary ?? w.cadence}</p>
-								</button>
-							);
-						})}
-					</div>
+								)}
+								<div className="scGuides">
+									<a href={withBase(current?.info.wikiUrl ?? '/worlds/star-chart-and-open-worlds/')}>
+										Гайд по миру <ArrowRight size={15} />
+									</a>
+									<a href={withBase('/worlds/planet-rotations/')}>Все ротации</a>
+								</div>
+							</aside>
+						</>
+					)}
+				</section>
+
+				<div className="scFoot">
+					<button
+						className="scRefresh"
+						type="button"
+						disabled={loading}
+						onClick={() => {
+							setLoading(true);
+							setRefreshKey((k) => k + 1);
+						}}
+						title="Обновить данные"
+						aria-label="Обновить данные"
+					>
+						<RotateCw size={14} />
+						{loading
+							? 'Синхронизация…'
+							: error
+								? 'Повторить обновление'
+								: world
+									? 'Данные на ' + clock(world.stamp)
+									: 'Обновить'}
+					</button>
+					{!focus ? (
+						<span className="scLegend">
+							<i />
+							Разлом Бездны
+						</span>
+					) : (
+						<span className="scLegend">
+							<Crosshair size={15} />
+							Выберите узел
+						</span>
+					)}
+					<span className="scHint">
+						{focus ? 'Вращайте модель' : 'Тяните для обзора'} · Колесо для масштаба
+					</span>
+				</div>
+				<section className="scClocks" aria-label="Циклы миров">
+					{clocks.map(({ info, cycle, phase }) => (
+						<button
+							type="button"
+							key={info.id}
+							className={'scClock tone-' + phase?.tone}
+							title={info.name + (cycle ? ' · Смена в ' + clock(cycle.expiry) : '')}
+							aria-pressed={!!current && selected === info.id}
+							onClick={() => choose(bodies.get(worldBody[info.id])!, info.id)}
+						>
+							<div className="scClockIcon">
+								<PhaseIcon id={info.id} state={cycle?.state ?? ''} size={22} />
+							</div>
+							<div>
+								<b>{info.hub}</b>
+								<small>{phase?.label ?? '—'}</small>
+							</div>
+							<time>{cycle ? countdown(cycle.expiry, now) : '—'}</time>
+							<div className="scTrack">
+								<i style={{ width: phaseProgress(cycle, now) }} />
+							</div>
+						</button>
+					))}
 				</section>
 			</main>
 			<footer className="shell bottom">
@@ -593,6 +785,7 @@ export default function StarChart() {
 					<Outside url="https://warframestat.us/">WFCD</Outside>
 					<Outside url="https://warframe.market/">Warframe.market</Outside>
 					<Outside url="https://wiki.warframe.com/">Warframe Wiki</Outside>
+					<a href={withBase('/textures/origin/credits.txt')}>Текстуры и данные</a>
 				</div>
 			</footer>
 		</>
