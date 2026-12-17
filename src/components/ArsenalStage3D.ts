@@ -537,6 +537,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		camera.aspect = rect.width / rect.height;
 		camera.updateProjectionMatrix();
 		renderer.setSize(rect.width, rect.height);
+		renderer.render(scene, camera);
 	});
 	resizeObserver.observe(host);
 
