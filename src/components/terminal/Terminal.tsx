@@ -250,7 +250,7 @@ function Hero({ m, art }: { m: Model; art: string }) {
 								<div className="heroMetric">
 									<strong>{countdown(cetus.expiry, m.now)}</strong>
 									<span>
-										{cetus.isDay ? 'До ночи' : 'До рассвета'} · 100 мин день / 50 мин ночь
+										{cetus.isDay ? 'До ночи' : 'До рассвета'} · 100/50 мин
 									</span>
 								</div>
 							)}
