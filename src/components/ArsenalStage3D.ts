@@ -546,7 +546,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		activeModel.updateMatrixWorld(true);
 
 		const box = new THREE.Box3().setFromObject(activeModel);
-		const heightVal = Math.max(box.max.y - box.min.y, 0.5);
+		const heightVal = Math.max(box.max.y - box.min.y, 0.001);
 		const normScale = 1.85 / heightVal;
 		activeModel.scale.setScalar(normScale);
 		activeModel.updateMatrixWorld(true);
