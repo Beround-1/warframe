@@ -26,6 +26,7 @@ import { withBase } from '../../utils/url';
 import { Outside } from '../terminal/Atoms';
 import { SiteHeader } from '../terminal/SiteHeader';
 import { clock, countdown, date } from '../terminal/model';
+import { StarChartMap3D, type MapWorldInput } from './StarChartMap3D';
 
 type WorldId = 'cetus' | 'earth' | 'vallis' | 'cambion' | 'duviri' | 'zariman';
 
@@ -353,6 +354,23 @@ export default function StarChart() {
 	const nextSteps = upcomingPhases(activeDescriptor.id, activeCycle, 3);
 	const trader = world?.trader;
 	const traderLive = !!trader && trader.start <= now && now < trader.end;
+	const mapWorlds: MapWorldInput[] = useMemo(
+		() =>
+			WORLDS.map((w) => {
+				const c = cycleFor(w.id, cycles, now);
+				const phase = c ? w.phases[c.state] : undefined;
+				return {
+					id: w.id,
+					hub: w.hub,
+					planet: w.planet,
+					phaseLabel: phase?.label ?? '…',
+					tone: phase?.tone ?? 'cool',
+					state: c?.state ?? '',
+					expiry: c?.expiry,
+				};
+			}),
+		[cycles, Math.floor(now / 1000)]
+	);
 
 	return (
 		<>
@@ -424,58 +442,12 @@ export default function StarChart() {
 				</div>
 
 				<section className="scStage" aria-label="Интерактивная звёздная карта и выбранный мир">
-					<div className="scMap" role="region" aria-label="Карта планет Системы Источника">
-						<svg className="scOrbits" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-							<defs>
-								<radialGradient id="scSunGlow" cx="50%" cy="50%" r="50%">
-									<stop offset="0%" stopColor="#ffbe55" stopOpacity="0.85" />
-									<stop offset="45%" stopColor="#ff5364" stopOpacity="0.22" />
-									<stop offset="100%" stopColor="#09111d" stopOpacity="0" />
-								</radialGradient>
-							</defs>
-							<circle cx="50" cy="50" r="14" fill="url(#scSunGlow)" />
-							<circle cx="50" cy="50" r="3.2" fill="#ffd991" />
-							<circle cx="50" cy="50" r="22" className="scOrbitRing" />
-							<circle cx="50" cy="50" r="32" className="scOrbitRing" />
-							<circle cx="50" cy="50" r="39" className="scOrbitRing" />
-							<circle cx="50" cy="50" r="47" className="scOrbitRing is-void" />
-						</svg>
-
-						<div className="scMapTitle">
-							<span>ORIGIN SYSTEM</span>
-							<small>Нажмите на мир для деталей</small>
-						</div>
-
-						{WORLDS.map((w) => {
-							const c = cycleFor(w.id, cycles, now);
-							const phase = c ? w.phases[c.state] : undefined;
-							const isSelected = w.id === selected;
-							return (
-								<button
-									key={w.id}
-									type="button"
-									className={
-										'scNode' +
-										(isSelected ? ' is-selected' : '') +
-										(phase ? ' tone-' + phase.tone : '')
-									}
-									style={{ left: w.pos.x + '%', top: w.pos.y + '%' }}
-									aria-pressed={isSelected}
-									onClick={() => setSelected(w.id)}
-								>
-									<span className="scNodeDot">
-										<PhaseIcon id={w.id} state={c?.state ?? ''} size={14} />
-									</span>
-									<span className="scNodeMeta">
-										<b>{w.hub}</b>
-										<small>
-											{phase ? phase.label : '…'} · {c ? countdown(c.expiry, now) : '--:--:--'}
-										</small>
-									</span>
-								</button>
-							);
-						})}
-					</div>
+					<StarChartMap3D
+						worlds={mapWorlds}
+						selected={selected}
+						now={now}
+						onSelect={setSelected}
+					/>
 
 					<aside className="scInspector panel" aria-live="polite">
 						<div className="scInspHead">

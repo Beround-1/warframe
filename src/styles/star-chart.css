@@ -59,28 +59,27 @@
 .scMap {
 	position: relative;
 	overflow: hidden;
-	min-height: 450px;
+	min-height: 490px;
 	border-radius: var(--radius);
-	border: 1px solid #26354d;
+	border: 1px solid #22384c;
 	background:
-		radial-gradient(circle at 50% 50%, #182840 0%, #0b1322 58%, #060b14 100%);
+		radial-gradient(ellipse at 50% 48%, #102b3b 0%, #07131e 58%, #030810 100%);
 	color: #eef4fc;
 }
-.scOrbits {
+.scCanvasHost {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
-	pointer-events: none;
 }
-.scOrbitRing {
-	fill: none;
-	stroke: #7fb4e830;
-	stroke-width: 0.25;
+.scCanvasHost canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	cursor: grab;
 }
-.scOrbitRing.is-void {
-	stroke: #6ee7ff45;
-	stroke-dasharray: 1.2 1.2;
+.scCanvasHost canvas:active {
+	cursor: grabbing;
 }
 .scMapTitle {
 	position: absolute;
@@ -90,80 +89,113 @@
 	flex-direction: column;
 	gap: 3px;
 	pointer-events: none;
+	z-index: 3;
 }
 .scMapTitle span {
 	font: 700 12px/1 var(--mono);
 	letter-spacing: 0.14em;
-	color: #9ec0e6;
+	color: #a6d6ee;
 }
 .scMapTitle small {
-	color: #7d96b6;
+	color: #84a4c0;
 	font-size: 11px;
 }
-
-.terminal .scNode {
+.terminal .scResetCam {
 	position: absolute;
-	transform: translate(-50%, -50%);
-	display: flex;
+	top: 14px;
+	right: 16px;
+	z-index: 3;
+	display: inline-flex;
 	align-items: center;
-	gap: 9px;
-	padding: 6px 11px 6px 6px;
+	gap: 6px;
+	padding: 6px 11px;
 	border-radius: 999px;
 	border: 1px solid #ffffff30;
-	background: #0d1727d8;
+	background: #0a1522bd;
 	backdrop-filter: blur(8px);
-	color: #f3f7fd;
-	text-align: left;
-	z-index: 2;
+	color: #d6e7f7;
+	font-size: 11px;
+	font-weight: 600;
 }
-.terminal .scNode:hover {
-	border-color: #ffffff80;
-	transform: translate(-50%, -50%) scale(1.03);
-}
-.terminal .scNode.is-selected {
-	border-color: #ff4263;
-	box-shadow: 0 0 0 3px #ff426338, 0 8px 24px #02081490;
-}
-.scNodeDot {
-	width: 28px;
-	height: 28px;
-	border-radius: 50%;
-	display: grid;
-	place-items: center;
-	flex: none;
-	background: #1d2e46;
+.terminal .scResetCam:hover {
+	border-color: #7ee8ff;
 	color: #fff;
 }
-.scNode.tone-warm .scNodeDot {
-	background: linear-gradient(135deg, #f59e0b, #ea580c);
+.scPinLayer {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	z-index: 2;
 }
-.scNode.tone-cool .scNodeDot {
-	background: linear-gradient(135deg, #0284c7, #1e40af);
+.terminal .scPin {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	padding: 4px 9px 4px 6px;
+	border-radius: 6px;
+	border: 1px solid #ffffff2b;
+	background: #081320d4;
+	backdrop-filter: blur(6px);
+	color: #f3f8fe;
+	text-align: left;
+	white-space: nowrap;
+	transition:
+		opacity 0.16s ease,
+		border-color 0.16s ease,
+		box-shadow 0.16s ease;
 }
-.scNode.tone-crimson .scNodeDot {
-	background: linear-gradient(135deg, #e11d48, #9f1239);
+.terminal .scPin:hover {
+	border-color: #ffffff8c;
 }
-.scNode.tone-gold .scNodeDot {
-	background: linear-gradient(135deg, #eab308, #ca8a04);
-	color: #111827;
+.terminal .scPin.is-selected {
+	border-color: #ff4263;
+	box-shadow: 0 0 0 2px #ff426344, 0 8px 20px #020814b0;
 }
-.scNode.tone-void .scNodeDot {
-	background: linear-gradient(135deg, #14b8a6, #0f766e);
+.scDiamond {
+	width: 9px;
+	height: 9px;
+	transform: rotate(45deg);
+	border: 1.5px solid #e2effd;
+	background: #1c3147;
+	flex: none;
 }
-.scNodeMeta {
+.scPin.tone-warm .scDiamond {
+	border-color: #fbbf24;
+	background: #f59e0b;
+}
+.scPin.tone-cool .scDiamond {
+	border-color: #7dd3fc;
+	background: #0284c7;
+}
+.scPin.tone-crimson .scDiamond {
+	border-color: #fda4af;
+	background: #e11d48;
+}
+.scPin.tone-gold .scDiamond {
+	border-color: #fef08a;
+	background: #eab308;
+}
+.scPin.tone-void .scDiamond {
+	border-color: #5eead4;
+	background: #14b8a6;
+}
+.scPinText {
 	display: flex;
 	flex-direction: column;
-	line-height: 1.2;
-	white-space: nowrap;
+	line-height: 1.15;
 }
-.scNodeMeta b {
-	font-size: 12px;
-	font-weight: 650;
+.scPinText b {
+	font-size: 11px;
+	font-weight: 660;
+	letter-spacing: 0.02em;
 }
-.scNodeMeta small {
-	font: 500 11px var(--mono);
+.scPinText small {
+	font: 500 10px var(--mono);
 	font-variant-numeric: tabular-nums;
-	color: #b7c9e0;
+	color: #b7cde2;
 }
 
 .scInspector {
@@ -434,21 +466,24 @@
 }
 @media (max-width: 650px) {
 	.scMap {
-		min-height: 330px;
+		min-height: 360px;
 	}
-	.terminal .scNode {
-		padding: 4px 8px 4px 4px;
-		gap: 6px;
+	.scMapTitle small {
+		display: none;
 	}
-	.scNodeDot {
-		width: 22px;
-		height: 22px;
+	.terminal .scPin {
+		padding: 3px 6px 3px 5px;
+		gap: 5px;
 	}
-	.scNodeMeta b {
-		font-size: 10px;
+	.scDiamond {
+		width: 7px;
+		height: 7px;
 	}
-	.scNodeMeta small {
+	.scPinText b {
 		font-size: 9px;
+	}
+	.scPinText small {
+		font-size: 8px;
 	}
 	.scGrid {
 		grid-template-columns: 1fr;
