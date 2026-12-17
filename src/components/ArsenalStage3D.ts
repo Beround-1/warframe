@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-export type ArsenalFrameId = 'excalibur' | 'mag' | 'volt';
+export type ArsenalFrameId = string;
 
 export interface FashionPalette {
 	primary: string;
 	secondary: string;
-	trim: string;
-	energy: string;
+	tertiary: string;
+	accents: string;
+	emissive: string;
+	tintStrength: number; // 0 = raw original DE PBR, 1 = 4-channel TintMask Fashion Frame
 }
 
 export interface ArsenalPreset extends FashionPalette {
@@ -17,64 +20,97 @@ export interface ArsenalPreset extends FashionPalette {
 	label: string;
 }
 
-export const FRAME_DEFAULT_PALETTES: Record<ArsenalFrameId, FashionPalette> = {
+export const FRAME_DEFAULT_PALETTES: Record<string, FashionPalette> = {
 	excalibur: {
-		primary: '#c4cad2',
-		secondary: '#262d38',
-		trim: '#8d99a6',
-		energy: '#4be3ff',
+		primary: '#c9cfd8',
+		secondary: '#252c38',
+		tertiary: '#6e7b8b',
+		accents: '#9ea8b6',
+		emissive: '#38d9f5',
+		tintStrength: 0,
 	},
 	mag: {
-		primary: '#356c8c',
-		secondary: '#1c2430',
-		trim: '#bfd0df',
-		energy: '#42e8ff',
+		primary: '#3c718f',
+		secondary: '#1d2633',
+		tertiary: '#596e82',
+		accents: '#c5d4e2',
+		emissive: '#42e8ff',
+		tintStrength: 0,
 	},
 	volt: {
-		primary: '#263a6e',
-		secondary: '#d0d6e0',
-		trim: '#9aa8ba',
-		energy: '#4dc2ff',
+		primary: '#273d70',
+		secondary: '#cfd6e2',
+		tertiary: '#455168',
+		accents: '#a4b2c4',
+		emissive: '#4dc2ff',
+		tintStrength: 0,
 	},
+};
+
+export const FALLBACK_SCULPT_PALETTE: FashionPalette = {
+	primary: '#8f9aa8',
+	secondary: '#242b36',
+	tertiary: '#4d5868',
+	accents: '#d1b060',
+	emissive: '#4be3ff',
+	tintStrength: 0.92,
 };
 
 export const FASHION_PRESETS: ArsenalPreset[] = [
 	{
-		id: 'classic',
-		label: 'Классика',
-		primary: '#c4cad2',
-		secondary: '#262d38',
-		trim: '#8d99a6',
-		energy: '#4be3ff',
+		id: 'original',
+		label: 'Оригинал',
+		primary: '#c9cfd8',
+		secondary: '#252c38',
+		tertiary: '#6e7b8b',
+		accents: '#b4c0ce',
+		emissive: '#4be3ff',
+		tintStrength: 0,
 	},
 	{
 		id: 'orokin-prime',
 		label: 'Орокин Прайм',
-		primary: '#e8e4dc',
-		secondary: '#1c202b',
-		trim: '#d4af37',
-		energy: '#5ce1ff',
+		primary: '#ece8df',
+		secondary: '#1e232d',
+		tertiary: '#7e8999',
+		accents: '#d9b44a',
+		emissive: '#5ce1ff',
+		tintStrength: 1,
 	},
 	{
 		id: 'umbra',
 		label: 'Умбра',
-		primary: '#1e222b',
+		primary: '#1f232c',
 		secondary: '#11141a',
-		trim: '#c9a34a',
-		energy: '#ff5268',
+		tertiary: '#3a4250',
+		accents: '#cca44b',
+		emissive: '#ff4d6d',
+		tintStrength: 1,
 	},
 	{
 		id: 'void',
 		label: 'Бездна',
-		primary: '#274352',
-		secondary: '#0f1821',
-		trim: '#92f0dc',
-		energy: '#6bf7cf',
+		primary: '#274657',
+		secondary: '#101b24',
+		tertiary: '#4c6f82',
+		accents: '#86f3d8',
+		emissive: '#6bf7cf',
+		tintStrength: 1,
+	},
+	{
+		id: 'grineer',
+		label: 'Гринир',
+		primary: '#596146',
+		secondary: '#242821',
+		tertiary: '#7d563c',
+		accents: '#bf8e46',
+		emissive: '#ff7b29',
+		tintStrength: 1,
 	},
 ];
 
 export interface ArsenalStageHandle {
-	setFrame: (id: ArsenalFrameId) => void;
+	setFrame: (slug: string, options?: { preferRawPbr?: boolean }) => void;
 	setColors: (palette: FashionPalette) => void;
 	setAutoSpin: (enabled: boolean) => void;
 	resetCamera: () => void;
@@ -84,17 +120,20 @@ export interface ArsenalStageHandle {
 export interface MountArsenalStageOptions {
 	host: HTMLElement;
 	baseUrl: string;
-	initialFrame: ArsenalFrameId;
-	onFrameLoaded?: (id: ArsenalFrameId) => void;
+	initialFrame: string;
+	onFrameLoaded?: (slug: string) => void;
+	onLoadProgress?: (pct: number | null) => void;
 	onError?: (err: unknown) => void;
 	onFallback?: () => void;
 }
 
-const FRAME_PATHS: Record<ArsenalFrameId, string> = {
-	excalibur: 'models/frame_excalibur.glb',
-	mag: 'models/frame_mag.glb',
-	volt: 'models/frame_volt.glb',
-};
+interface FashionUniformBlock {
+	wfTint0: { value: THREE.Color };
+	wfTint1: { value: THREE.Color };
+	wfTint2: { value: THREE.Color };
+	wfTint3: { value: THREE.Color };
+	wfTintMix: { value: number };
+}
 
 function joinBase(baseUrl: string, path: string): string {
 	const b = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
@@ -105,6 +144,11 @@ function prefersReducedMotion(): boolean {
 	if (typeof window === 'undefined') return false;
 	if (document.documentElement.dataset.wfMotion === 'off') return true;
 	return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
+
+function isCompactViewport(): boolean {
+	if (typeof window === 'undefined') return false;
+	return window.innerWidth <= 820 || (navigator.maxTouchPoints > 0 && window.innerWidth <= 1024);
 }
 
 function createSoftGlowTexture(): THREE.CanvasTexture {
@@ -125,28 +169,95 @@ function createSoftGlowTexture(): THREE.CanvasTexture {
 	return tex;
 }
 
-function applyPaletteToModel(root: THREE.Object3D, palette: FashionPalette): void {
+function installTintShader(mat: THREE.MeshStandardMaterial, shared: FashionUniformBlock): void {
+	const tintMap = mat.userData?.wfTintMap as THREE.Texture | undefined;
+	if (!tintMap || mat.userData.__wfShaderPatched) return;
+	mat.userData.__wfShaderPatched = true;
+	mat.customProgramCacheKey = () => 'wf-tennogen-tint-v1';
+
+	mat.onBeforeCompile = (shader) => {
+		shader.uniforms.wfTintMap = { value: tintMap };
+		shader.uniforms.wfTint0 = shared.wfTint0;
+		shader.uniforms.wfTint1 = shared.wfTint1;
+		shader.uniforms.wfTint2 = shared.wfTint2;
+		shader.uniforms.wfTint3 = shared.wfTint3;
+		shader.uniforms.wfTintMix = shared.wfTintMix;
+
+		shader.fragmentShader =
+			`
+			uniform sampler2D wfTintMap;
+			uniform vec3 wfTint0;
+			uniform vec3 wfTint1;
+			uniform vec3 wfTint2;
+			uniform vec3 wfTint3;
+			uniform float wfTintMix;
+			` + shader.fragmentShader;
+
+		shader.fragmentShader = shader.fragmentShader.replace(
+			'#include <map_fragment>',
+			`
+			#include <map_fragment>
+			#ifdef USE_MAP
+				vec4 wfTm = texture2D(wfTintMap, vMapUv);
+				vec3 wfTintCol = vec3(1.0);
+				wfTintCol = mix(wfTintCol, wfTint0, wfTm.r);
+				wfTintCol = mix(wfTintCol, wfTint1, wfTm.g);
+				wfTintCol = mix(wfTintCol, wfTint2, wfTm.b);
+				wfTintCol = mix(wfTintCol, wfTint3, wfTm.a);
+				float wfMaskCov = clamp(wfTm.r + wfTm.g + wfTm.b + wfTm.a, 0.0, 1.0);
+				// Compensate Warframe DE neutral ~0.55 base albedo luminance for tinted plates
+				vec3 wfBoosted = mix(vec3(1.0), wfTintCol * 1.48, wfMaskCov);
+				diffuseColor.rgb *= mix(vec3(1.0), wfBoosted, wfTintMix);
+			#endif
+			`
+		);
+	};
+	mat.needsUpdate = true;
+}
+
+function applyPaletteToModel(
+	root: THREE.Object3D,
+	palette: FashionPalette,
+	shared: FashionUniformBlock
+): void {
+	shared.wfTint0.value.set(palette.primary);
+	shared.wfTint1.value.set(palette.secondary);
+	shared.wfTint2.value.set(palette.tertiary);
+	shared.wfTint3.value.set(palette.accents);
+	shared.wfTintMix.value = palette.tintStrength;
+
+	const energy = new THREE.Color(palette.emissive);
 	const primary = new THREE.Color(palette.primary);
 	const secondary = new THREE.Color(palette.secondary);
-	const trim = new THREE.Color(palette.trim);
-	const energy = new THREE.Color(palette.energy);
+	const trim = new THREE.Color(palette.accents);
 
 	root.traverse((obj) => {
 		if (!(obj instanceof THREE.Mesh)) return;
 		const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
 		for (const mat of mats) {
 			if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+
+			// TennoGen PBR materials with embedded TintMask
+			if (mat.userData?.wfTintMap) {
+				if (mat.emissiveMap) {
+					mat.emissive.copy(energy);
+					mat.emissiveIntensity = 1.95;
+				}
+				continue;
+			}
+
+			// Fallback / procedural material slot names
 			const key = mat.name.toLowerCase();
-			if (key.includes('primary')) {
-				mat.color.copy(primary);
-			} else if (key.includes('secondary')) {
-				mat.color.copy(secondary);
-			} else if (key.includes('trim')) {
-				mat.color.copy(trim);
-			} else if (key.includes('energy')) {
+			if (key.includes('primary')) mat.color.copy(primary);
+			else if (key.includes('secondary')) mat.color.copy(secondary);
+			else if (key.includes('trim')) mat.color.copy(trim);
+			else if (key.includes('energy')) {
 				mat.color.copy(energy);
 				mat.emissive.copy(energy);
 				mat.emissiveIntensity = 1.65;
+			} else if (mat.emissiveMap) {
+				mat.emissive.copy(energy);
+				mat.emissiveIntensity = 1.85;
 			}
 		}
 	});
@@ -171,29 +282,33 @@ function applyEnergyTintToPedestal(root: THREE.Object3D, energyHex: string): voi
 	});
 }
 
-function cloneMaterials(root: THREE.Object3D): void {
-	root.traverse((obj) => {
-		if (!(obj instanceof THREE.Mesh)) return;
-		if (Array.isArray(obj.material)) {
-			obj.material = obj.material.map((m) => m.clone());
-		} else if (obj.material) {
-			obj.material = obj.material.clone();
-		}
-		obj.castShadow = true;
-		obj.receiveShadow = true;
-	});
-}
-
 function disposeObject(root: THREE.Object3D): void {
+	const seenMats = new Set<THREE.Material>();
+	const seenTex = new Set<THREE.Texture>();
+	const collectTex = (t: unknown) => {
+		if (t instanceof THREE.Texture) seenTex.add(t);
+	};
+
 	root.traverse((obj) => {
 		if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Line) {
-			obj.geometry.dispose();
+			obj.geometry?.dispose();
 			const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
 			for (const m of mats) {
-				m?.dispose();
+				if (!m || seenMats.has(m)) continue;
+				seenMats.add(m);
+				if (m instanceof THREE.MeshStandardMaterial) {
+					collectTex(m.map);
+					collectTex(m.normalMap);
+					collectTex(m.roughnessMap);
+					collectTex(m.metalnessMap);
+					collectTex(m.emissiveMap);
+					collectTex(m.userData?.wfTintMap);
+				}
+				m.dispose();
 			}
 		}
 	});
+	seenTex.forEach((t) => t.dispose());
 }
 
 export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageHandle | null {
@@ -205,6 +320,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		return null;
 	}
 
+	const compact = isCompactViewport();
 	const width = Math.max(host.clientWidth || 520, 260);
 	const height = Math.max(host.clientHeight || 560, 320);
 
@@ -213,10 +329,10 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		alpha: true,
 		powerPreference: 'high-performance',
 	});
-	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 2));
 	renderer.setSize(width, height);
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
-	renderer.toneMappingExposure = 1.15;
+	renderer.toneMappingExposure = 1.18;
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -232,34 +348,35 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	const pmrem = new THREE.PMREMGenerator(renderer);
 	const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
 	scene.environment = envRT.texture;
-	scene.environmentIntensity = 0.85;
+	scene.environmentIntensity = 0.92;
 
-	const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
-	const defaultCamPos = new THREE.Vector3(0.42, 1.44, 3.35);
-	const defaultTarget = new THREE.Vector3(0, 1.06, 0);
+	const camera = new THREE.PerspectiveCamera(33, width / height, 0.1, 40);
+	const defaultCamPos = new THREE.Vector3(0.45, 1.46, 3.32);
+	const defaultTarget = new THREE.Vector3(0, 1.08, 0);
 	camera.position.copy(defaultCamPos);
 
 	const controls = new OrbitControls(camera, renderer.domElement);
 	controls.enableDamping = true;
 	controls.dampingFactor = 0.07;
 	controls.enablePan = false;
-	controls.minDistance = 2.05;
-	controls.maxDistance = 4.65;
-	controls.minPolarAngle = Math.PI * 0.22;
-	controls.maxPolarAngle = Math.PI * 0.56;
+	controls.minDistance = 1.55;
+	controls.maxDistance = 4.8;
+	controls.minPolarAngle = Math.PI * 0.18;
+	controls.maxPolarAngle = Math.PI * 0.57;
 	controls.target.copy(defaultTarget);
 	controls.autoRotate = !prefersReducedMotion();
-	controls.autoRotateSpeed = 0.72;
+	controls.autoRotateSpeed = 0.68;
 	controls.update();
 
-	// Heroic 3-point + Orokin Void floor rim lighting
-	const hemi = new THREE.HemisphereLight(0xd9ebff, 0x1a2030, 0.65);
+	// 3-point Orokin Studio + Void floor illumination
+	const hemi = new THREE.HemisphereLight(0xe4f1ff, 0x1a2030, 0.72);
 	scene.add(hemi);
 
-	const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.15);
-	keyLight.position.set(2.4, 4.2, 3.0);
+	const shadowSize = compact ? 512 : 1024;
+	const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.25);
+	keyLight.position.set(2.4, 4.2, 3.1);
 	keyLight.castShadow = true;
-	keyLight.shadow.mapSize.set(1024, 1024);
+	keyLight.shadow.mapSize.set(shadowSize, shadowSize);
 	keyLight.shadow.camera.near = 0.5;
 	keyLight.shadow.camera.far = 12;
 	keyLight.shadow.camera.left = -2.2;
@@ -269,12 +386,16 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	keyLight.shadow.bias = -0.0005;
 	scene.add(keyLight);
 
-	const rimLight = new THREE.DirectionalLight(0x78d7ff, 1.45);
-	rimLight.position.set(-2.6, 2.4, -2.5);
+	const fillLight = new THREE.DirectionalLight(0xcfe4ff, 0.85);
+	fillLight.position.set(-2.5, 1.9, 2.2);
+	scene.add(fillLight);
+
+	const rimLight = new THREE.DirectionalLight(0x78d7ff, 1.6);
+	rimLight.position.set(-2.4, 2.6, -2.6);
 	scene.add(rimLight);
 
-	const voidGlowLight = new THREE.PointLight(0x4be3ff, 1.8, 4.5, 1.8);
-	voidGlowLight.position.set(0, 0.45, 0.15);
+	const voidGlowLight = new THREE.PointLight(0x4be3ff, 1.9, 4.8, 1.8);
+	voidGlowLight.position.set(0, 0.45, 0.25);
 	scene.add(voidGlowLight);
 
 	const stageRoot = new THREE.Group();
@@ -282,47 +403,96 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 
 	const pedestalSlot = new THREE.Group();
 	const frameSlot = new THREE.Group();
-	const fxSlot = new THREE.Group();
-	stageRoot.add(pedestalSlot, frameSlot, fxSlot);
+	stageRoot.add(pedestalSlot, frameSlot);
 
-	// Rising Void particles around the pedestal
+	// Subtle Void motes rising around the Orokin pedestal
 	const glowTex = createSoftGlowTexture();
-	const particleCount = 72;
+	const particleCount = compact ? 36 : 72;
 	const pPositions = new Float32Array(particleCount * 3);
 	const pPhases = new Float32Array(particleCount);
 	const pRadii = new Float32Array(particleCount);
 	const pSpeeds = new Float32Array(particleCount);
 	for (let i = 0; i < particleCount; i++) {
 		const angle = (i / particleCount) * Math.PI * 2 + (i % 7) * 0.4;
-		const r = 0.52 + ((i * 37) % 100) / 145;
+		const r = 0.54 + ((i * 37) % 100) / 145;
 		pRadii[i] = r;
 		pPhases[i] = ((i * 53) % 100) / 100;
-		pSpeeds[i] = 0.11 + ((i * 19) % 10) * 0.012;
+		pSpeeds[i] = 0.1 + ((i * 19) % 10) * 0.011;
 		pPositions[i * 3] = Math.cos(angle) * r;
 		pPositions[i * 3 + 1] = 0.18 + pPhases[i] * 2.15;
 		pPositions[i * 3 + 2] = Math.sin(angle) * r;
 	}
 	const particleGeo = new THREE.BufferGeometry();
 	particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+	const initialPal = FRAME_DEFAULT_PALETTES[opts.initialFrame] ?? FALLBACK_SCULPT_PALETTE;
 	const particleMat = new THREE.PointsMaterial({
-		size: 0.08,
+		size: 0.075,
 		map: glowTex,
 		transparent: true,
-		opacity: 0.8,
+		opacity: 0.72,
 		depthWrite: false,
 		blending: THREE.AdditiveBlending,
-		color: new THREE.Color(FRAME_DEFAULT_PALETTES[opts.initialFrame].energy),
+		color: new THREE.Color(initialPal.emissive),
 	});
 	const particles = new THREE.Points(particleGeo, particleMat);
 	stageRoot.add(particles);
 
+	const dracoLoader = new DRACOLoader();
+	dracoLoader.setDecoderPath(joinBase(baseUrl, 'draco/'));
+
 	const loader = new GLTFLoader();
-	const frameCache = new Map<ArsenalFrameId, THREE.Group>();
+	loader.setDRACOLoader(dracoLoader);
+	loader.register((parser: GLTFParser) => ({
+		name: 'WF_TINTMASK_EXT',
+		async afterRoot(gltf) {
+			const matDefs = (parser.json?.materials ?? []) as Array<{ extras?: Record<string, unknown> }>;
+			const seen = new Set<THREE.Material>();
+			const tasks: Promise<void>[] = [];
+			gltf.scene.traverse((obj) => {
+				if (!(obj instanceof THREE.Mesh)) return;
+				const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+				for (const m of mats) {
+					if (!m || seen.has(m)) continue;
+					seen.add(m);
+					const ref = parser.associations.get(m);
+					const matIndex = ref?.materials;
+					if (typeof matIndex !== 'number') continue;
+					const extras = matDefs[matIndex]?.extras;
+					if (!extras) continue;
+					m.userData.wfSlot = extras.wfSlot ?? 'body';
+					m.userData.wfFullPbr = Boolean(extras.wfFullPbr);
+					const tintIdx = extras.wfTintTexture;
+					if (typeof tintIdx === 'number') {
+						tasks.push(
+							parser.loadTexture(tintIdx).then((tex) => {
+								tex.colorSpace = THREE.NoColorSpace;
+								tex.flipY = false;
+								tex.needsUpdate = true;
+								m.userData.wfTintMap = tex;
+							})
+						);
+					}
+				}
+			});
+			if (tasks.length) await Promise.all(tasks);
+		},
+	}));
+
+	const MAX_CACHED_FRAMES = 3;
+	const frameCache = new Map<string, THREE.Group>();
+
+	const sharedUniforms: FashionUniformBlock = {
+		wfTint0: { value: new THREE.Color(initialPal.primary) },
+		wfTint1: { value: new THREE.Color(initialPal.secondary) },
+		wfTint2: { value: new THREE.Color(initialPal.tertiary) },
+		wfTint3: { value: new THREE.Color(initialPal.accents) },
+		wfTintMix: { value: initialPal.tintStrength },
+	};
 
 	let pedestalObj: THREE.Group | null = null;
 	let daisTopY = 0.18;
-	let currentFrameId: ArsenalFrameId = opts.initialFrame;
-	let currentPalette: FashionPalette = { ...FRAME_DEFAULT_PALETTES[opts.initialFrame] };
+	let currentFrameId = opts.initialFrame;
+	let currentPalette: FashionPalette = { ...initialPal };
 	let activeModel: THREE.Group | null = null;
 	let userAutoSpin = true;
 	let disposed = false;
@@ -330,91 +500,31 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	let loadSeq = 0;
 	let lastTime = performance.now();
 
-	// Per-frame floating elemental geometry FX
-	let magRings: THREE.Mesh[] = [];
-	let voltArcs: THREE.Mesh[] = [];
-	let excalHalo: THREE.Mesh | null = null;
-
-	const rebuildFrameFx = (id: ArsenalFrameId, energyHex: string) => {
-		while (fxSlot.children.length > 0) {
-			const child = fxSlot.children[0];
-			fxSlot.remove(child);
-			disposeObject(child);
-		}
-		magRings = [];
-		voltArcs = [];
-		excalHalo = null;
-
-		const eColor = new THREE.Color(energyHex);
-
-		if (id === 'excalibur') {
-			const haloGeo = new THREE.TorusGeometry(0.46, 0.008, 12, 64, Math.PI * 1.15);
-			const haloMat = new THREE.MeshBasicMaterial({
-				color: eColor,
-				transparent: true,
-				opacity: 0.65,
-				blending: THREE.AdditiveBlending,
-				depthWrite: false,
-			});
-			const halo = new THREE.Mesh(haloGeo, haloMat);
-			halo.position.set(0, daisTopY + 1.38, -0.14);
-			halo.rotation.z = -Math.PI * 0.08;
-			fxSlot.add(halo);
-			excalHalo = halo;
-		} else if (id === 'mag') {
-			for (let i = 0; i < 2; i++) {
-				const geo = new THREE.TorusGeometry(0.68 + i * 0.16, 0.007, 10, 72);
-				const mat = new THREE.MeshBasicMaterial({
-					color: eColor,
-					transparent: true,
-					opacity: 0.68 - i * 0.18,
-					blending: THREE.AdditiveBlending,
-					depthWrite: false,
-				});
-				const mesh = new THREE.Mesh(geo, mat);
-				mesh.position.set(0, daisTopY + 1.02 + i * 0.16, 0);
-				mesh.rotation.x = Math.PI * (0.42 + i * 0.12);
-				mesh.rotation.y = i === 0 ? 0.34 : -0.38;
-				fxSlot.add(mesh);
-				magRings.push(mesh);
-			}
-		} else if (id === 'volt') {
-			for (let i = 0; i < 3; i++) {
-				const geo = new THREE.TorusGeometry(0.56 + i * 0.12, 0.007, 8, 48, Math.PI * 0.72);
-				const mat = new THREE.MeshBasicMaterial({
-					color: eColor,
-					transparent: true,
-					opacity: 0.75,
-					blending: THREE.AdditiveBlending,
-					depthWrite: false,
-				});
-				const mesh = new THREE.Mesh(geo, mat);
-				mesh.position.set(0, daisTopY + 0.65 + i * 0.38, 0);
-				mesh.rotation.x = Math.PI * 0.5;
-				mesh.rotation.z = i * 2.1;
-				fxSlot.add(mesh);
-				voltArcs.push(mesh);
-			}
-		}
-	};
-
 	const syncEnergyEffects = (hex: string) => {
 		const color = new THREE.Color(hex);
 		particleMat.color.copy(color);
 		voidGlowLight.color.copy(color);
-		rimLight.color.copy(color).lerp(new THREE.Color(0xffffff), 0.25);
+		rimLight.color.copy(color).lerp(new THREE.Color(0xffffff), 0.28);
 		if (pedestalObj) {
 			applyEnergyTintToPedestal(pedestalObj, hex);
 		}
-		for (const m of [...magRings, ...voltArcs, ...(excalHalo ? [excalHalo] : [])]) {
-			const mat = m.material;
-			if (mat instanceof THREE.MeshBasicMaterial) {
-				mat.color.copy(color);
-			}
-		}
 	};
 
-	const attachFrame = (id: ArsenalFrameId, source: THREE.Group) => {
+	const prepareFrameMeshes = (root: THREE.Group) => {
+		root.traverse((obj) => {
+			if (!(obj instanceof THREE.Mesh)) return;
+			obj.castShadow = true;
+			obj.receiveShadow = true;
+			const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+			for (const m of mats) {
+				if (m instanceof THREE.MeshStandardMaterial && m.userData?.wfTintMap) {
+					installTintShader(m, sharedUniforms);
+				}
+			}
+		});
+	};
+
+	const attachFrame = (slug: string, source: THREE.Group) => {
 		if (disposed) return;
 		if (activeModel) {
 			frameSlot.remove(activeModel);
@@ -422,12 +532,15 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		activeModel = source;
 		frameSlot.add(activeModel);
 
-		// Position frame standing squarely at daisTopY
+		// Reset position/scale cleanly before computing world bounds
+		activeModel.position.set(0, 0, 0);
+		activeModel.scale.setScalar(1);
+		activeModel.updateMatrixWorld(true);
+
 		const box = new THREE.Box3().setFromObject(activeModel);
 		const heightVal = Math.max(box.max.y - box.min.y, 0.5);
-		const targetHeight = 1.84;
-		const normScale = targetHeight / heightVal;
-		activeModel.scale.multiplyScalar(normScale);
+		const normScale = 1.85 / heightVal;
+		activeModel.scale.setScalar(normScale);
 		activeModel.updateMatrixWorld(true);
 
 		const scaledBox = new THREE.Box3().setFromObject(activeModel);
@@ -435,41 +548,68 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		const cz = (scaledBox.min.z + scaledBox.max.z) * 0.5;
 		activeModel.position.set(-cx, daisTopY - scaledBox.min.y, -cz);
 
-		applyPaletteToModel(activeModel, currentPalette);
-		rebuildFrameFx(id, currentPalette.energy);
-		syncEnergyEffects(currentPalette.energy);
-		opts.onFrameLoaded?.(id);
+		applyPaletteToModel(activeModel, currentPalette, sharedUniforms);
+		syncEnergyEffects(currentPalette.emissive);
+		opts.onLoadProgress?.(null);
+		opts.onFrameLoaded?.(slug);
 	};
 
-	const loadFrameModel = (id: ArsenalFrameId) => {
-		const cached = frameCache.get(id);
+	const cacheFrame = (slug: string, group: THREE.Group) => {
+		if (frameCache.has(slug)) {
+			frameCache.delete(slug);
+		}
+		frameCache.set(slug, group);
+		while (frameCache.size > MAX_CACHED_FRAMES) {
+			const oldestKey = frameCache.keys().next().value;
+			if (!oldestKey || oldestKey === currentFrameId) break;
+			const oldGroup = frameCache.get(oldestKey);
+			frameCache.delete(oldestKey);
+			if (oldGroup && oldGroup !== activeModel) {
+				disposeObject(oldGroup);
+			}
+		}
+	};
+
+	const loadFrameModel = (slug: string) => {
+		const cached = frameCache.get(slug);
 		if (cached) {
-			attachFrame(id, cached);
+			// Touch LRU position
+			frameCache.delete(slug);
+			frameCache.set(slug, cached);
+			attachFrame(slug, cached);
 			return;
 		}
 		const seq = ++loadSeq;
+		opts.onLoadProgress?.(5);
+		const modelUrl = joinBase(baseUrl, `models/tennogen/${slug}.glb`);
 		loader.load(
-			joinBase(baseUrl, FRAME_PATHS[id]),
+			modelUrl,
 			(gltf) => {
 				if (disposed) {
 					disposeObject(gltf.scene);
 					return;
 				}
 				const group = gltf.scene;
-				cloneMaterials(group);
-				frameCache.set(id, group);
-				if (seq === loadSeq && currentFrameId === id) {
-					attachFrame(id, group);
+				prepareFrameMeshes(group);
+				cacheFrame(slug, group);
+				if (seq === loadSeq && currentFrameId === slug) {
+					attachFrame(slug, group);
 				}
 			},
-			undefined,
+			(ev) => {
+				if (seq !== loadSeq || disposed) return;
+				if (ev.lengthComputable && ev.total > 0) {
+					opts.onLoadProgress?.(Math.min(98, Math.max(8, Math.round((ev.loaded / ev.total) * 100))));
+				}
+			},
 			(err) => {
+				if (seq === loadSeq) opts.onLoadProgress?.(null);
 				opts.onError?.(err);
 			}
 		);
 	};
 
-	// Load Orokin Arsenal dais & arch pedestal first, compute exact floor elevation
+	// Load Orokin dais pedestal first and raycast dais elevation
 	loader.load(
 		joinBase(baseUrl, 'models/arsenal_pedestal.glb'),
 		(gltf) => {
@@ -478,12 +618,16 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 				return;
 			}
 			const ped = gltf.scene;
-			cloneMaterials(ped);
+			ped.traverse((o) => {
+				if (o instanceof THREE.Mesh) {
+					o.castShadow = true;
+					o.receiveShadow = true;
+				}
+			});
 
 			const rawBox = new THREE.Box3().setFromObject(ped);
 			const pedWidth = Math.max(rawBox.max.x - rawBox.min.x, 0.5);
-			const pedScale = 2.45 / pedWidth;
-			ped.scale.setScalar(pedScale);
+			ped.scale.setScalar(2.45 / pedWidth);
 			ped.updateMatrixWorld(true);
 
 			const box = new THREE.Box3().setFromObject(ped);
@@ -492,29 +636,21 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			ped.position.set(-cx, -box.min.y, -cz);
 			ped.updateMatrixWorld(true);
 
-			// Raycast center downward to find the dais top surface cleanly
 			const raycaster = new THREE.Raycaster(new THREE.Vector3(0, 4, 0), new THREE.Vector3(0, -1, 0));
 			const hits = raycaster.intersectObject(ped, true);
 			const validHit = hits.find((h) => h.point.y < 0.75);
-			if (validHit) {
-				daisTopY = validHit.point.y;
-			} else {
-				daisTopY = 0.16;
-			}
+			daisTopY = validHit ? validHit.point.y : 0.16;
 
 			pedestalObj = ped;
 			pedestalSlot.add(ped);
-			applyEnergyTintToPedestal(ped, currentPalette.energy);
+			applyEnergyTintToPedestal(ped, currentPalette.emissive);
 
-			// Reposition active frame cleanly if it loaded before pedestal
 			if (activeModel) {
 				attachFrame(currentFrameId, activeModel);
 			}
 		},
 		undefined,
-		(err) => {
-			opts.onError?.(err);
-		}
+		(err) => opts.onError?.(err)
 	);
 
 	loadFrameModel(currentFrameId);
@@ -547,10 +683,8 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		const dt = Math.min((now - lastTime) / 1000, 0.05);
 		lastTime = now;
 
-		const reduced = prefersReducedMotion();
-		if (!reduced) {
+		if (!prefersReducedMotion()) {
 			const t = now * 0.001;
-			// Gentle particle drift upward in spiral
 			const pos = particleGeo.getAttribute('position') as THREE.BufferAttribute;
 			for (let i = 0; i < particleCount; i++) {
 				pPhases[i] = (pPhases[i] + dt * pSpeeds[i]) % 1;
@@ -564,16 +698,6 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 				);
 			}
 			pos.needsUpdate = true;
-
-			for (let i = 0; i < magRings.length; i++) {
-				magRings[i].rotation.z += dt * (i === 0 ? 0.65 : -0.48);
-			}
-			for (let i = 0; i < voltArcs.length; i++) {
-				voltArcs[i].rotation.z += dt * (1.8 + i * 0.45);
-			}
-			if (excalHalo) {
-				excalHalo.rotation.y = Math.sin(t * 1.1) * 0.16;
-			}
 		}
 
 		controls.update();
@@ -582,16 +706,16 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	rafId = requestAnimationFrame(animate);
 
 	return {
-		setFrame(id: ArsenalFrameId) {
-			currentFrameId = id;
-			loadFrameModel(id);
+		setFrame(slug: string) {
+			currentFrameId = slug;
+			loadFrameModel(slug);
 		},
 		setColors(palette: FashionPalette) {
 			currentPalette = { ...palette };
 			if (activeModel) {
-				applyPaletteToModel(activeModel, currentPalette);
+				applyPaletteToModel(activeModel, currentPalette, sharedUniforms);
 			}
-			syncEnergyEffects(currentPalette.energy);
+			syncEnergyEffects(currentPalette.emissive);
 		},
 		setAutoSpin(enabled: boolean) {
 			userAutoSpin = enabled;
@@ -609,10 +733,10 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			observer.disconnect();
 			resizeObserver.disconnect();
 			controls.dispose();
+			dracoLoader.dispose();
 			if (pedestalObj) disposeObject(pedestalObj);
 			frameCache.forEach((grp) => disposeObject(grp));
 			frameCache.clear();
-			disposeObject(fxSlot);
 			particleGeo.dispose();
 			particleMat.dispose();
 			glowTex.dispose();

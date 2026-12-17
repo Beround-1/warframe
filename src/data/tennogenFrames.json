@@ -1,0 +1,1030 @@
+{
+  "sourceUrl": "https://www.warframe.com/en/steamworkshop/content-files-and-examples",
+  "contentPolicyUrl": "https://www.warframe.com/contentpolicy",
+  "licenseSummary": "Official Digital Extremes base Warframe TennoGen example meshes rendered on a non-commercial fan knowledge base under Warframe Content Policy (view-only, non-commercial, third-party creator skins excluded).",
+  "totalConverted": 67,
+  "frames": [
+    {
+      "slug": "ash",
+      "name": "Ash",
+      "ok": true,
+      "tris": 6722,
+      "bytes": 584416,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Ash.zip"
+    },
+    {
+      "slug": "atlas",
+      "name": "Atlas",
+      "ok": true,
+      "tris": 14904,
+      "bytes": 772748,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Atlas.zip"
+    },
+    {
+      "slug": "banshee",
+      "name": "Banshee",
+      "ok": true,
+      "tris": 9196,
+      "bytes": 599192,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Banshee.zip"
+    },
+    {
+      "slug": "baruuk",
+      "name": "Baruuk",
+      "ok": true,
+      "tris": 27124,
+      "bytes": 702596,
+      "slots": [
+        "body",
+        "cloth",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Baruuk.zip"
+    },
+    {
+      "slug": "brysko",
+      "name": "Brysko",
+      "ok": true,
+      "tris": 46684,
+      "bytes": 1761016,
+      "slots": [
+        "body",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": true,
+      "note": "Tiling Normal Maps are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Brysko.zip"
+    },
+    {
+      "slug": "caliban",
+      "name": "Caliban",
+      "ok": true,
+      "tris": 31742,
+      "bytes": 881800,
+      "slots": [
+        "body",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Caliban.zip"
+    },
+    {
+      "slug": "chroma",
+      "name": "Chroma",
+      "ok": true,
+      "tris": 28216,
+      "bytes": 444468,
+      "slots": [
+        "body"
+      ],
+      "tintMasks": 1,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Chroma.zip"
+    },
+    {
+      "slug": "citrine",
+      "name": "Citrine",
+      "ok": true,
+      "tris": 44995,
+      "bytes": 832692,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Citrine.zip"
+    },
+    {
+      "slug": "cyte-09",
+      "name": "Cyte-09",
+      "ok": true,
+      "tris": 40711,
+      "bytes": 720880,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Cyte09.zip"
+    },
+    {
+      "slug": "dagath",
+      "name": "Dagath",
+      "ok": true,
+      "tris": 44902,
+      "bytes": 503856,
+      "slots": [
+        "cloth",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Dagath.zip"
+    },
+    {
+      "slug": "dante",
+      "name": "Dante",
+      "ok": true,
+      "tris": 32055,
+      "bytes": 598664,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Dante.zip"
+    },
+    {
+      "slug": "ember",
+      "name": "Ember",
+      "ok": true,
+      "tris": 9496,
+      "bytes": 611660,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Ember.zip"
+    },
+    {
+      "slug": "equinox",
+      "name": "Equinox",
+      "ok": true,
+      "tris": 51736,
+      "bytes": 812948,
+      "slots": [
+        "body",
+        "cloth",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Equinox.zip"
+    },
+    {
+      "slug": "excalibur",
+      "name": "Excalibur",
+      "ok": true,
+      "tris": 6480,
+      "bytes": 461380,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Excalibur.zip"
+    },
+    {
+      "slug": "follie",
+      "name": "Follie",
+      "ok": true,
+      "tris": 44950,
+      "bytes": 874568,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "Tiling Normal Maps are not included, but you are expected to make your own. See the 'Read Me.txt' for Follie specific info.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Follie.zip"
+    },
+    {
+      "slug": "frost",
+      "name": "Frost",
+      "ok": true,
+      "tris": 11070,
+      "bytes": 545392,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Frost.zip"
+    },
+    {
+      "slug": "gara",
+      "name": "Gara",
+      "ok": true,
+      "tris": 25934,
+      "bytes": 616484,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Gara.zip"
+    },
+    {
+      "slug": "garuda",
+      "name": "Garuda",
+      "ok": true,
+      "tris": 44996,
+      "bytes": 453672,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Garuda.zip"
+    },
+    {
+      "slug": "gauss",
+      "name": "Gauss",
+      "ok": true,
+      "tris": 40202,
+      "bytes": 709624,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Gauss.zip"
+    },
+    {
+      "slug": "grendel",
+      "name": "Grendel",
+      "ok": true,
+      "tris": 44993,
+      "bytes": 707840,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Grendel.zip"
+    },
+    {
+      "slug": "gyre",
+      "name": "Gyre",
+      "ok": true,
+      "tris": 50004,
+      "bytes": 1305932,
+      "slots": [
+        "body",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Gyre.zip"
+    },
+    {
+      "slug": "harrow",
+      "name": "Harrow",
+      "ok": true,
+      "tris": 23318,
+      "bytes": 824004,
+      "slots": [
+        "body",
+        "cloth",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Harrow.zip"
+    },
+    {
+      "slug": "hildryn",
+      "name": "Hildryn",
+      "ok": true,
+      "tris": 31420,
+      "bytes": 545604,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Hildryn.zip"
+    },
+    {
+      "slug": "hydroid",
+      "name": "Hydroid",
+      "ok": true,
+      "tris": 20284,
+      "bytes": 952460,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Hydroid.zip"
+    },
+    {
+      "slug": "inaros",
+      "name": "Inaros",
+      "ok": true,
+      "tris": 24236,
+      "bytes": 775064,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Inaros.zip"
+    },
+    {
+      "slug": "ivara",
+      "name": "Ivara",
+      "ok": true,
+      "tris": 30701,
+      "bytes": 1275896,
+      "slots": [
+        "body",
+        "cloth",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Ivara.zip"
+    },
+    {
+      "slug": "jade",
+      "name": "Jade",
+      "ok": true,
+      "tris": 44950,
+      "bytes": 1118780,
+      "slots": [
+        "body",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own. See the 'Read Me.txt' for Jade specific info.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Jade.zip"
+    },
+    {
+      "slug": "khora",
+      "name": "Khora",
+      "ok": true,
+      "tris": 26966,
+      "bytes": 884160,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Khora.zip"
+    },
+    {
+      "slug": "koumei",
+      "name": "Koumei",
+      "ok": true,
+      "tris": 51790,
+      "bytes": 619092,
+      "slots": [
+        "body",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own. See the 'Read Me.txt' for Koumei specific info.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Koumei.zip"
+    },
+    {
+      "slug": "kullervo",
+      "name": "Kullervo",
+      "ok": true,
+      "tris": 44975,
+      "bytes": 747488,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own. Since the daggers are on the same texture as the body, you must texture the daggers as well.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Kullervo.zip"
+    },
+    {
+      "slug": "lavos",
+      "name": "Lavos",
+      "ok": true,
+      "tris": 34330,
+      "bytes": 925768,
+      "slots": [
+        "Alchemist",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Lavos.zip"
+    },
+    {
+      "slug": "limbo",
+      "name": "Limbo",
+      "ok": true,
+      "tris": 16526,
+      "bytes": 634304,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Limbo.zip"
+    },
+    {
+      "slug": "loki",
+      "name": "Loki",
+      "ok": true,
+      "tris": 6012,
+      "bytes": 552932,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Loki.zip"
+    },
+    {
+      "slug": "mag",
+      "name": "Mag",
+      "ok": true,
+      "tris": 8682,
+      "bytes": 395604,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Mag.zip"
+    },
+    {
+      "slug": "mesa",
+      "name": "Mesa",
+      "ok": true,
+      "tris": 25786,
+      "bytes": 725752,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Mesa.zip"
+    },
+    {
+      "slug": "mirage",
+      "name": "Mirage",
+      "ok": true,
+      "tris": 15528,
+      "bytes": 647672,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Mirage.zip"
+    },
+    {
+      "slug": "narin",
+      "name": "Narin",
+      "ok": true,
+      "tris": 44975,
+      "bytes": 1362400,
+      "slots": [
+        "body",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": true,
+      "note": "Tiling Normal Maps are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Narin.zip"
+    },
+    {
+      "slug": "nekros",
+      "name": "Nekros",
+      "ok": true,
+      "tris": 19944,
+      "bytes": 521248,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Nekros.zip"
+    },
+    {
+      "slug": "nezha",
+      "name": "Nezha",
+      "ok": true,
+      "tris": 19563,
+      "bytes": 995020,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Nezha.zip"
+    },
+    {
+      "slug": "nidus",
+      "name": "Nidus",
+      "ok": true,
+      "tris": 35132,
+      "bytes": 1060576,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Nidus.zip"
+    },
+    {
+      "slug": "nokko",
+      "name": "Nokko",
+      "ok": true,
+      "tris": 40364,
+      "bytes": 1067404,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "Tiling Normal Maps are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Nokko.zip"
+    },
+    {
+      "slug": "nova",
+      "name": "Nova",
+      "ok": true,
+      "tris": 10326,
+      "bytes": 471748,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Nova.zip"
+    },
+    {
+      "slug": "nyx",
+      "name": "Nyx",
+      "ok": true,
+      "tris": 7948,
+      "bytes": 433312,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Nyx.zip"
+    },
+    {
+      "slug": "oberon",
+      "name": "Oberon",
+      "ok": true,
+      "tris": 20498,
+      "bytes": 611372,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Oberon.zip"
+    },
+    {
+      "slug": "octavia",
+      "name": "Octavia",
+      "ok": true,
+      "tris": 28978,
+      "bytes": 644344,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Octavia.zip"
+    },
+    {
+      "slug": "oraxia",
+      "name": "Oraxia",
+      "ok": true,
+      "tris": 37194,
+      "bytes": 1031432,
+      "slots": [
+        "body",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": true,
+      "note": "Tiling Normal Maps are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Oraxia.zip"
+    },
+    {
+      "slug": "protea",
+      "name": "Protea",
+      "ok": true,
+      "tris": 35648,
+      "bytes": 468440,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Protea.zip"
+    },
+    {
+      "slug": "qorvex",
+      "name": "Qorvex",
+      "ok": true,
+      "tris": 44992,
+      "bytes": 536740,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 1,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Qorvex.zip"
+    },
+    {
+      "slug": "revenant",
+      "name": "Revenant",
+      "ok": true,
+      "tris": 18744,
+      "bytes": 503884,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own. You can edit the FX on the helmet, but NOT on his body!",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Revenant.zip"
+    },
+    {
+      "slug": "rhino",
+      "name": "Rhino",
+      "ok": true,
+      "tris": 7260,
+      "bytes": 483692,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Rhino.zip"
+    },
+    {
+      "slug": "saryn",
+      "name": "Saryn",
+      "ok": true,
+      "tris": 10073,
+      "bytes": 498936,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Saryn.zip"
+    },
+    {
+      "slug": "sevagoth",
+      "name": "Sevagoth",
+      "ok": true,
+      "tris": 63958,
+      "bytes": 801880,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own. Custom textures for his Shadow are allowed, but the Mesh cannot be edited.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Sevagoth.zip"
+    },
+    {
+      "slug": "sirius-orion",
+      "name": "Sirius/Orion",
+      "ok": true,
+      "tris": 44918,
+      "bytes": 2169232,
+      "slots": [
+        "body",
+        "cloth",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 4,
+      "fullPbr": true,
+      "note": "Tiling Normal Maps are not included, but you are expected to make your own. See the 'Read Me.txt' for Sirius/Orion specific info.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/SiriusOrion.zip"
+    },
+    {
+      "slug": "styanax",
+      "name": "Styanax",
+      "ok": true,
+      "tris": 28282,
+      "bytes": 432616,
+      "slots": [
+        "body",
+        "cloth",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Styanax.zip"
+    },
+    {
+      "slug": "temple",
+      "name": "Temple",
+      "ok": true,
+      "tris": 37167,
+      "bytes": 958164,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "Tiling Normal Maps are not included, but you are expected to make your own. Lizzie files are included as well.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Temple.zip"
+    },
+    {
+      "slug": "titania",
+      "name": "Titania",
+      "ok": true,
+      "tris": 41000,
+      "bytes": 854824,
+      "slots": [
+        "body",
+        "extras",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Titania.zip"
+    },
+    {
+      "slug": "trinity",
+      "name": "Trinity",
+      "ok": true,
+      "tris": 11294,
+      "bytes": 541584,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Trinity.zip"
+    },
+    {
+      "slug": "uriel",
+      "name": "Uriel",
+      "ok": true,
+      "tris": 43368,
+      "bytes": 1373600,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "Tiling Normal Maps are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Uriel.zip"
+    },
+    {
+      "slug": "valkyr",
+      "name": "Valkyr",
+      "ok": true,
+      "tris": 16028,
+      "bytes": 741412,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Valkyr.zip"
+    },
+    {
+      "slug": "vauban",
+      "name": "Vauban",
+      "ok": true,
+      "tris": 8054,
+      "bytes": 545764,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Vauban.zip"
+    },
+    {
+      "slug": "volt",
+      "name": "Volt",
+      "ok": true,
+      "tris": 10010,
+      "bytes": 419360,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Volt.zip"
+    },
+    {
+      "slug": "voruna",
+      "name": "Voruna",
+      "ok": true,
+      "tris": 56888,
+      "bytes": 630296,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Voruna.zip"
+    },
+    {
+      "slug": "wisp",
+      "name": "Wisp",
+      "ok": true,
+      "tris": 24272,
+      "bytes": 466544,
+      "slots": [
+        "body",
+        "cloth",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own. Cloth is optional! More details here .",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Wisp.zip"
+    },
+    {
+      "slug": "wukong",
+      "name": "Wukong",
+      "ok": true,
+      "tris": 17490,
+      "bytes": 570304,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Wukong.zip"
+    },
+    {
+      "slug": "xaku",
+      "name": "Xaku",
+      "ok": true,
+      "tris": 53411,
+      "bytes": 806336,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": false,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Xaku.zip"
+    },
+    {
+      "slug": "yareli",
+      "name": "Yareli",
+      "ok": true,
+      "tris": 44938,
+      "bytes": 606240,
+      "slots": [
+        "body",
+        "cloth",
+        "helmet"
+      ],
+      "tintMasks": 3,
+      "fullPbr": false,
+      "note": "Specular, Roughness and Diffuse are not included, but you are expected to make your own.",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Yareli.zip"
+    },
+    {
+      "slug": "zephyr",
+      "name": "Zephyr",
+      "ok": true,
+      "tris": 16564,
+      "bytes": 675976,
+      "slots": [
+        "body",
+        "helmet"
+      ],
+      "tintMasks": 2,
+      "fullPbr": true,
+      "note": "",
+      "zipUrl": "https://www-static.warframe.com/uploads/steamworkshop/Zephyr.zip"
+    }
+  ]
+}

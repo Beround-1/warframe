@@ -23,3 +23,5 @@ pnpm-debug.log*
 .openai/
 preview.json.gz
 playwright-report/
+tools/tennogen/.cache/
+scratch/

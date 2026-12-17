@@ -13,37 +13,127 @@ import voltImg from '../assets/warframes/volt.png';
 import lisetPosterImg from '../assets/liset-prime.jpg';
 import logoEmblemImg from '../assets/logo-emblem.svg';
 import { WARFRAMES, WARFRAME_ORDER } from '../data/warframes';
+import tennogenCatalog from '../data/tennogenFrames.json';
 import { withBase } from '../utils/url';
 
+const starterOrder = [...WARFRAME_ORDER];
+const starterSet = new Set<string>(starterOrder);
+const tennoFramesList = tennogenCatalog.frames ?? [];
+const orderedTennoFrames = [
+	...starterOrder
+		.map((id) => tennoFramesList.find((f) => f.slug === id))
+		.filter((f): f is (typeof tennoFramesList)[number] => Boolean(f)),
+	...tennoFramesList.filter((f) => !starterSet.has(f.slug)),
+];
+
 const serializedRoster = Object.fromEntries(
-	WARFRAME_ORDER.map((id) => {
-		const wf = WARFRAMES[id];
+	orderedTennoFrames.map((tg, idx) => {
+		const code = String(idx + 1).padStart(2, '0');
+		const starter = starterSet.has(tg.slug)
+			? WARFRAMES[tg.slug as keyof typeof WARFRAMES]
+			: undefined;
+		if (starter) {
+			return [
+				tg.slug,
+				{
+					id: starter.id,
+					code,
+					name: starter.name,
+					ruName: starter.ruName,
+					classTitle: starter.classTitle,
+					elementLabel: starter.elementLabel,
+					quote: starter.quote,
+					lore: starter.lore,
+					href: withBase(starter.slug),
+					isStarter: true,
+					fullPbr: tg.fullPbr,
+					tris: tg.tris,
+					bytes: tg.bytes,
+					note: tg.note || '',
+					stats: starter.stats,
+					abilities: starter.abilities,
+					dossier: {
+						serialCode: starter.dossier.serialCode,
+						seasonTag: starter.dossier.seasonTag,
+						palette: starter.dossier.palette,
+						passive: starter.dossier.passive,
+						originCaptionValue: starter.dossier.originCaptionValue,
+						acquisition: {
+							primaryMethod: starter.dossier.acquisition.primaryMethod,
+							planetNode: starter.dossier.acquisition.planetNode,
+							bossOrLab: starter.dossier.acquisition.bossOrLab,
+							buildTime: starter.dossier.acquisition.crafting.buildTime,
+							totalCredits: starter.dossier.acquisition.crafting.totalCredits,
+						},
+					},
+				},
+			];
+		}
+
+		const kb = Math.round((tg.bytes || 0) / 1024);
+		const triLabel = `${(tg.tris / 1000).toFixed(1)}k полиг.`;
+		const cleanNote = tg.note
+			? tg.note.length > 52
+				? `${tg.note.slice(0, 49)}…`
+				: tg.note
+			: 'Базовый меш TennoGen (просмотр)';
+		const defaultAccent = tg.fullPbr ? 'crimson' : 'cyan';
 		return [
-			id,
+			tg.slug,
 			{
-				id: wf.id,
-				code: wf.code,
-				name: wf.name,
-				ruName: wf.ruName,
-				classTitle: wf.classTitle,
-				elementLabel: wf.elementLabel,
-				quote: wf.quote,
-				lore: wf.lore,
-				href: withBase(wf.slug),
-				stats: wf.stats,
-				abilities: wf.abilities,
+				id: tg.slug,
+				code,
+				name: tg.name,
+				ruName: `${triLabel} • ${kb} КБ`,
+				classTitle: tg.fullPbr ? 'TENNOGEN PBR' : 'SCULPT + TINT',
+				elementLabel: tg.fullPbr ? 'Full PBR (_d/_n/_r/_s/_e)' : 'Normal + Emissive + TintMask',
+				quote:
+					tg.fullPbr
+						? `Официальная 3D-модель ${tg.name} из каталога Digital Extremes TennoGen с оригинальными PBR-картами.`
+						: `Официальный скульпт ${tg.name} с оригинальной картой нормалей, свечением и 4-канальной маской перекраски.`,
+				lore: tg.note || `Официальный пример TennoGen SDK для ${tg.name}.`,
+				href: withBase('/today/'),
+				isStarter: false,
+				fullPbr: tg.fullPbr,
+				tris: tg.tris,
+				bytes: tg.bytes,
+				note: tg.note || '',
+				stats: {
+					health: 370,
+					shields: 370,
+					armor: 240,
+					energy: 150,
+					sprint: '1.05',
+					auraPolarity: 'Мадурай',
+				},
+				abilities: [
+					{ key: '1', name: 'TennoGen SDK Mesh', cost: `${tg.tris.toLocaleString('ru-RU')} треуг.`, summary: 'Оптимизированная геометрия через Blender 5.3 + Draco.' },
+					{ key: '2', name: 'Материалы PBR', cost: tg.slots.join(', ') || 'body, helmet', summary: tg.fullPbr ? 'Оригинальные Albedo, Normal, Roughness, Metallic, Emissive.' : 'Normal + Emissive + TintMask (AO база).' },
+					{ key: '3', name: '4-канальный TintMask', cost: `${tg.tintMasks} маск.`, summary: 'Перекраска Primary / Secondary / Tertiary / Accents на GPU.' },
+					{ key: '4', name: 'Статус прав', cost: 'Content Policy', summary: 'Только просмотр для некоммерческого фан-ресурса © DE.' },
+				],
 				dossier: {
-					serialCode: wf.dossier.serialCode,
-					seasonTag: wf.dossier.seasonTag,
-					palette: wf.dossier.palette,
-					passive: wf.dossier.passive,
-					originCaptionValue: wf.dossier.originCaptionValue,
+					serialCode: `TG-${code} // ${tg.name.toUpperCase()}`,
+					seasonTag: tg.fullPbr ? 'TENNOGEN // FULL PBR' : 'TENNOGEN // TINTMASK',
+					palette: {
+						id: defaultAccent,
+						label: tg.fullPbr ? 'TennoGen PBR' : 'TennoGen Tint',
+						accent: tg.fullPbr ? '#e11d48' : '#0284c7',
+						accentDark: tg.fullPbr ? '#fb7185' : '#38bdf8',
+						glow: tg.fullPbr ? 'rgba(225,29,72,0.22)' : 'rgba(56,189,248,0.22)',
+					},
+					passive: {
+						name: cleanNote,
+						tag: 'TennoGen',
+						summary: tg.note || 'Официальная модель Warframe TennoGen.',
+					},
+					originCaptionValue: `TennoGen SDK • ${kb} КБ GLB`,
 					acquisition: {
-						primaryMethod: wf.dossier.acquisition.primaryMethod,
-						planetNode: wf.dossier.acquisition.planetNode,
-						bossOrLab: wf.dossier.acquisition.bossOrLab,
-						buildTime: wf.dossier.acquisition.crafting.buildTime,
-						totalCredits: wf.dossier.acquisition.crafting.totalCredits,
+						primaryMethod: 'Ротация / Реликвии Бездны / Магазин игры',
+						planetNode: 'Просмотр на Звёздной карте',
+						bossOrLab: 'Кодекс Warframe',
+						buildTime: '72 ч',
+						totalCredits: '25 000 кредов (чертёж)',
 					},
 				},
 			},
@@ -51,6 +141,8 @@ const serializedRoster = Object.fromEntries(
 	})
 );
 
+const totalFramesCount = orderedTennoFrames.length;
+const orderedSlugs = orderedTennoFrames.map((f) => f.slug);
 const initial: (typeof WARFRAMES)['excalibur'] = WARFRAMES.excalibur;
 const initialLetters = initial.name.toUpperCase().split('');
 
@@ -108,6 +200,7 @@ const simMods = [
 			data-active-frame="excalibur"
 			data-active-mode="roster"
 			data-base={withBase('/')}
+			data-order={JSON.stringify(orderedSlugs)}
 			data-roster={JSON.stringify(serializedRoster)}
 		>
 			<div class="os-bezel">
@@ -119,7 +212,7 @@ const simMods = [
 						<div class="os-counter">
 							<span class="is-dim" id="os-counter-cur">01</span>
 							<span>|</span>
-							<span class="is-lit">03</span>
+							<span class="is-lit" id="os-counter-total">{String(totalFramesCount).padStart(2, '0')}</span>
 						</div>
 					</div>
 					<div class="os-bezel-grille" aria-hidden="true"></div>
@@ -263,10 +356,14 @@ const simMods = [
 							</div>
 						</aside>
 
-						<!-- ЦЕНТРАЛЬНАЯ СЦЕНА: 3D-СТЕНД ВАРФРЕЙМА + ФЭШН-ФРЕЙМ + ПЕРЕКЛЮЧАТЕЛЬ -->
+						<!-- ЦЕНТРАЛЬНАЯ СЦЕНА: 3D-СТЕНД ВАРФРЕЙМА + ФЭШН-ФРЕЙМ + КАТАЛОГ 67 -->
 						<section class="os-center-stage" id="os-center-stage" aria-label="3D-предпросмотр варфрейма">
 							<div class="os-model-glow" aria-hidden="true"></div>
 							<div class="os-3d-host" id="os-3d-host" aria-label="Интерактивный 3D-стенд варфрейма"></div>
+							<div class="os-3d-loader" id="os-3d-loader" hidden>
+								<span id="os-3d-loader-text">Загрузка 3D-модели…</span>
+								<div class="os-3d-loader-track"><i id="os-3d-loader-bar"></i></div>
+							</div>
 
 							<div class="os-model-layer" id="os-model-layer">
 								<Image
@@ -295,10 +392,51 @@ const simMods = [
 								/>
 							</div>
 
+							<!-- Выдвижной каталог всех 67 официальных варфреймов -->
+							<div class="os-catalog-drawer" id="os-catalog-drawer" hidden>
+								<div class="os-catalog-drawer-head">
+									<input
+										type="search"
+										id="os-catalog-search"
+										class="os-catalog-search"
+										placeholder={`Поиск из ${totalFramesCount} варфреймов…`}
+										aria-label="Поиск варфрейма"
+									/>
+									<div class="os-catalog-filters" role="group" aria-label="Фильтр моделей">
+										<button type="button" class="os-fashion-chip is-active" data-catalog-filter="all">Все ({totalFramesCount})</button>
+										<button type="button" class="os-fashion-chip" data-catalog-filter="pbr">Full PBR</button>
+										<button type="button" class="os-fashion-chip" data-catalog-filter="tint">TintMask</button>
+									</div>
+									<button type="button" class="os-stage-btn" id="os-catalog-close" title="Закрыть каталог">✕</button>
+								</div>
+								<div class="os-catalog-grid" id="os-catalog-grid">
+									{
+										orderedTennoFrames.map((tg, idx) => (
+											<button
+												type="button"
+												class:list={['os-catalog-card', { 'is-selected': tg.slug === 'excalibur' }]}
+												data-frame-btn={tg.slug}
+												data-frame-name={tg.name.toLowerCase()}
+												data-frame-pbr={tg.fullPbr ? 'pbr' : 'tint'}
+											>
+												<div class="os-catalog-card-top">
+													<span class="os-catalog-idx">{String(idx + 1).padStart(2, '0')}</span>
+													<em class:list={['os-catalog-badge', { 'is-pbr': tg.fullPbr }]}>
+														{tg.fullPbr ? 'PBR' : 'TINT'}
+													</em>
+												</div>
+												<strong>{tg.name}</strong>
+												<small>{(tg.tris / 1000).toFixed(1)}k Δ • {Math.round(tg.bytes / 1024)} КБ</small>
+											</button>
+										))
+									}
+								</div>
+							</div>
+
 							<div class="os-fashion-bar" id="os-fashion-bar" aria-label="Палитра Фэшн-фрейма и камера 3D">
 								<div class="os-fashion-presets" role="group" aria-label="Пресеты окраса">
-									<button type="button" class="os-fashion-chip is-active" data-fashion-preset="classic">
-										Классика
+									<button type="button" class="os-fashion-chip is-active" data-fashion-preset="original">
+										Оригинал
 									</button>
 									<button type="button" class="os-fashion-chip" data-fashion-preset="orokin-prime">
 										Орокин Прайм
@@ -309,15 +447,30 @@ const simMods = [
 									<button type="button" class="os-fashion-chip" data-fashion-preset="void">
 										Бездна
 									</button>
+									<button type="button" class="os-fashion-chip" data-fashion-preset="grineer">
+										Гринир
+									</button>
 								</div>
 								<div class="os-fashion-tools">
-									<label class="os-color-chip" title="Основной цвет корпуса">
-										<input type="color" id="os-pick-primary" value="#c4cad2" />
-										<span>Корпус</span>
+									<label class="os-color-chip" title="Primary (TintMask R)">
+										<input type="color" id="os-pick-primary" value="#c9cfd8" />
+										<span>Осн.</span>
 									</label>
-									<label class="os-color-chip" title="Цвет энергии и свечения">
-										<input type="color" id="os-pick-energy" value="#4be3ff" />
-										<span>Энергия</span>
+									<label class="os-color-chip" title="Secondary (TintMask G)">
+										<input type="color" id="os-pick-secondary" value="#252c38" />
+										<span>Доп.</span>
+									</label>
+									<label class="os-color-chip" title="Tertiary (TintMask B)">
+										<input type="color" id="os-pick-tertiary" value="#6e7b8b" />
+										<span>Трет.</span>
+									</label>
+									<label class="os-color-chip" title="Accents (TintMask A)">
+										<input type="color" id="os-pick-accents" value="#9ea8b6" />
+										<span>Акц.</span>
+									</label>
+									<label class="os-color-chip" title="Энергия и свечение">
+										<input type="color" id="os-pick-energy" value="#38d9f5" />
+										<span>Энерг.</span>
 									</label>
 									<button type="button" class="os-stage-btn is-active" id="os-3d-spin" title="Автовращение 3D-модели" aria-pressed="true">
 										↻
@@ -328,31 +481,43 @@ const simMods = [
 								</div>
 							</div>
 
-							<!-- Мини-переключатель стартовых фреймов внизу центра -->
-							<div class="os-frame-switcher" role="group" aria-label="Выбор варфрейма">
-								{
-									WARFRAME_ORDER.map((id) => {
-										const wf = WARFRAMES[id];
-										return (
-											<button
-												type="button"
-												class:list={['os-frame-chip', { 'is-selected': id === 'excalibur' }]}
-												data-frame-btn={id}
-												style={`--chip-accent: ${wf.dossier.palette.accent};`}
-											>
-												<span class="os-chip-num">{wf.code}</span>
-												<div class="os-chip-thumb">
-													<Image src={wf.image} alt={wf.name} width={110} loading="eager" />
-												</div>
-												<div class="os-chip-info">
-													<strong>{wf.name}</strong>
-													<small>{wf.ruName}</small>
-												</div>
-											</button>
-										);
-									})
-								}
+							<!-- Мини-переключатель стартовых фреймов + кнопка всех 67 фреймов -->
+							<div class="os-catalog-strip">
+								<div class="os-frame-switcher" role="group" aria-label="Стартовые варфреймы">
+									{
+										WARFRAME_ORDER.map((id) => {
+											const wf = WARFRAMES[id];
+											return (
+												<button
+													type="button"
+													class:list={['os-frame-chip', { 'is-selected': id === 'excalibur' }]}
+													data-frame-btn={id}
+													style={`--chip-accent: ${wf.dossier.palette.accent};`}
+												>
+													<span class="os-chip-num">{wf.code}</span>
+													<div class="os-chip-thumb">
+														<Image src={wf.image} alt={wf.name} width={110} loading="eager" />
+													</div>
+													<div class="os-chip-info">
+														<strong>{wf.name}</strong>
+														<small>{wf.ruName}</small>
+													</div>
+												</button>
+											);
+										})
+									}
+								</div>
+								<div class="os-catalog-nav">
+									<button type="button" class="os-stage-btn" id="os-prev-frame" title="Предыдущий варфрейм">←</button>
+									<button type="button" class="os-catalog-btn" id="os-catalog-toggle" aria-expanded="false">
+										Все {totalFramesCount} фреймов ▾
+									</button>
+									<button type="button" class="os-stage-btn" id="os-next-frame" title="Следующий варфрейм">→</button>
+								</div>
 							</div>
+							<p class="os-legal-note">
+								3D-модели TennoGen SDK © Digital Extremes Ltd. • Некоммерческий фан-арсенал (Warframe Content Policy)
+							</p>
 						</section>
 
 						<!-- ПРАВАЯ КОЛОНКА: ПРОФИЛЬ-КАРТОЧКА (ECHO LV.23) + ФУНКЦИОНАЛЬНЫЕ ПАНЕЛИ -->
@@ -559,6 +724,7 @@ const simMods = [
 				mountArsenalStage,
 				FASHION_PRESETS,
 				FRAME_DEFAULT_PALETTES,
+				FALLBACK_SCULPT_PALETTE,
 				type ArsenalFrameId,
 				type ArsenalStageHandle,
 				type FashionPalette,
@@ -580,6 +746,11 @@ const simMods = [
 				quote: string;
 				lore: string;
 				href: string;
+				isStarter: boolean;
+				fullPbr: boolean;
+				tris: number;
+				bytes: number;
+				note: string;
 				stats: {
 					health: number;
 					shields: number;
@@ -610,34 +781,60 @@ const simMods = [
 				? JSON.parse(shell.dataset.roster)
 				: {};
 
-			const frameIds = ['excalibur', 'mag', 'volt'];
+			const frameIds: string[] = shell?.dataset.order
+				? JSON.parse(shell.dataset.order)
+				: ['excalibur', 'mag', 'volt'];
 			let currentFrameId: ArsenalFrameId = 'excalibur';
 			let activeMods = new Set<string>();
-			let activePresetId = 'classic';
+			let activePresetId = 'original';
 			let currentPalette: FashionPalette = { ...FRAME_DEFAULT_PALETTES.excalibur };
 			let autoSpinEnabled = true;
 			let liveFeed: Feed | null = null;
 
 			const centerStage = document.getElementById('os-center-stage');
 			const stageHost = document.getElementById('os-3d-host');
+			const loaderBox = document.getElementById('os-3d-loader');
+			const loaderBar = document.getElementById('os-3d-loader-bar');
+			const loaderText = document.getElementById('os-3d-loader-text');
 			const pickPrimary = document.getElementById('os-pick-primary') as HTMLInputElement | null;
+			const pickSecondary = document.getElementById('os-pick-secondary') as HTMLInputElement | null;
+			const pickTertiary = document.getElementById('os-pick-tertiary') as HTMLInputElement | null;
+			const pickAccents = document.getElementById('os-pick-accents') as HTMLInputElement | null;
 			const pickEnergy = document.getElementById('os-pick-energy') as HTMLInputElement | null;
 			const spinBtn = document.getElementById('os-3d-spin');
 			const resetCamBtn = document.getElementById('os-3d-reset');
+			const catalogDrawer = document.getElementById('os-catalog-drawer');
+			const catalogToggle = document.getElementById('os-catalog-toggle');
+			const catalogClose = document.getElementById('os-catalog-close');
+			const catalogSearch = document.getElementById('os-catalog-search') as HTMLInputElement | null;
 
 			function syncColorInputs(pal: FashionPalette) {
 				if (pickPrimary) pickPrimary.value = pal.primary;
-				if (pickEnergy) pickEnergy.value = pal.energy;
+				if (pickSecondary) pickSecondary.value = pal.secondary;
+				if (pickTertiary) pickTertiary.value = pal.tertiary;
+				if (pickAccents) pickAccents.value = pal.accents;
+				if (pickEnergy) pickEnergy.value = pal.emissive;
 			}
 
 			function resolvePresetPalette(presetId: string, frameId: ArsenalFrameId): FashionPalette {
-				if (presetId === 'classic') {
-					return { ...FRAME_DEFAULT_PALETTES[frameId] };
+				const wf = roster[frameId];
+				if (presetId === 'original') {
+					if (wf && !wf.fullPbr) {
+						return { ...FALLBACK_SCULPT_PALETTE };
+					}
+					return { ...(FRAME_DEFAULT_PALETTES[frameId] ?? FASHION_PRESETS[0]) };
 				}
 				const found = FASHION_PRESETS.find((p) => p.id === presetId);
 				return found
-					? { primary: found.primary, secondary: found.secondary, trim: found.trim, energy: found.energy }
-					: { ...FRAME_DEFAULT_PALETTES[frameId] };
+					? {
+							primary: found.primary,
+							secondary: found.secondary,
+							tertiary: found.tertiary,
+							accents: found.accents,
+							emissive: found.emissive,
+							tintStrength: found.tintStrength,
+						}
+					: { ...(FRAME_DEFAULT_PALETTES[frameId] ?? FALLBACK_SCULPT_PALETTE) };
 			}
 
 			const stage3d: ArsenalStageHandle | null = stageHost
@@ -645,6 +842,16 @@ const simMods = [
 						host: stageHost,
 						baseUrl: shell?.dataset.base || '/',
 						initialFrame: 'excalibur',
+						onLoadProgress: (pct) => {
+							if (!loaderBox || !loaderBar || !loaderText) return;
+							if (pct === null) {
+								loaderBox.hidden = true;
+							} else {
+								loaderBox.hidden = false;
+								loaderBar.style.width = `${pct}%`;
+								loaderText.textContent = `Загрузка 3D-модели… ${pct}%`;
+							}
+						},
 						onFallback: () => {
 							centerStage?.classList.remove('has-3d');
 						},
@@ -657,19 +864,21 @@ const simMods = [
 			}
 
 			function updateLiveMetadata(frameId: ArsenalFrameId) {
+				const wf = roster[frameId];
 				const marketEl = document.getElementById('os-wf-market');
 				if (marketEl) {
 					if (frameId === 'excalibur') {
 						marketEl.textContent = 'Эксклюзив Founders (Умбра — квест)';
 					} else {
-						const slug = frameId === 'mag' ? 'mag_prime_set' : 'volt_prime_set';
-						const label = frameId === 'mag' ? 'Mag Prime' : 'Volt Prime';
+						const cleanKey = frameId.replace(/-/g, '_');
+						const slug = `${cleanKey}_prime_set`;
+						const label = `${wf?.name ?? frameId} Prime`;
 						const entry = liveFeed?.market?.closed?.[slug];
 						const stat = entry ? metrics(entry, 7, Date.now()) : undefined;
 						marketEl.textContent = stat?.price
-							? `~${Math.round(stat.price)} пл (${label} сет)`
+							? `~${Math.round(stat.price)} пл (${label})`
 							: liveFeed
-								? `${label} (прайм-хранилище)`
+								? `${wf?.name ?? frameId} (нет активного Prime-сета в сводке)`
 								: 'Загрузка цены…';
 					}
 				}
@@ -727,8 +936,8 @@ const simMods = [
 				shell.dataset.activeFrame = id;
 
 				stage3d?.setFrame(frameKey);
-				if (activePresetId === 'classic') {
-					currentPalette = resolvePresetPalette('classic', frameKey);
+				if (activePresetId === 'original') {
+					currentPalette = resolvePresetPalette('original', frameKey);
 					syncColorInputs(currentPalette);
 					stage3d?.setColors(currentPalette);
 				}
@@ -747,7 +956,7 @@ const simMods = [
 				setText('os-serial-tag', wf.dossier.serialCode);
 				setText('os-vert-season', wf.dossier.seasonTag);
 				setText('os-wf-name', wf.name);
-				setText('os-wf-sub', `${wf.ruName} • Ранг 30`);
+				setText('os-wf-sub', wf.isStarter ? `${wf.ruName} • Ранг 30` : wf.ruName);
 				setText('os-wf-code', `#${wf.code}`);
 				setText('os-wf-source', wf.dossier.originCaptionValue);
 				setText('os-wf-element', wf.elementLabel);
@@ -812,7 +1021,11 @@ const simMods = [
 				if (cta instanceof HTMLAnchorElement) {
 					cta.href = wf.href;
 					const span = cta.querySelector('span');
-					if (span) span.textContent = `Открыть досье: ${wf.name}`;
+					if (span) {
+						span.textContent = wf.isStarter
+							? `Открыть досье: ${wf.name}`
+							: `К ценам и билдам (${wf.name})`;
+					}
 				}
 
 				const hintEnter = document.getElementById('os-hint-enter');
@@ -858,11 +1071,70 @@ const simMods = [
 				});
 			}
 
-			// Выбор варфрейма
+			// Выбор варфрейма (стартовые кнопки и каталог всех 67 фреймов)
+			const setDrawerOpen = (open: boolean) => {
+				if (!catalogDrawer || !catalogToggle) return;
+				catalogDrawer.hidden = !open;
+				catalogToggle.setAttribute('aria-expanded', String(open));
+				if (open && catalogSearch) {
+					setTimeout(() => catalogSearch.focus(), 30);
+				}
+			};
+
+			catalogToggle?.addEventListener('click', () => {
+				const isOpen = catalogDrawer ? !catalogDrawer.hidden : false;
+				setDrawerOpen(!isOpen);
+				playHudTone('click');
+			});
+
+			catalogClose?.addEventListener('click', () => {
+				setDrawerOpen(false);
+				playHudTone('click');
+			});
+
+			let catalogFilter = 'all';
+			const applyCatalogFilters = () => {
+				const q = (catalogSearch?.value || '').trim().toLowerCase();
+				document.querySelectorAll<HTMLElement>('.os-catalog-card').forEach((card) => {
+					const name = card.dataset.frameName || '';
+					const pbr = card.dataset.framePbr || 'tint';
+					const matchQ = !q || name.includes(q);
+					const matchF = catalogFilter === 'all' || catalogFilter === pbr;
+					card.hidden = !(matchQ && matchF);
+				});
+			};
+
+			catalogSearch?.addEventListener('input', applyCatalogFilters);
+			document.querySelectorAll<HTMLElement>('[data-catalog-filter]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					catalogFilter = btn.dataset.catalogFilter || 'all';
+					document.querySelectorAll<HTMLElement>('[data-catalog-filter]').forEach((b) => {
+						b.classList.toggle('is-active', b.dataset.catalogFilter === catalogFilter);
+					});
+					applyCatalogFilters();
+					playHudTone('click');
+				});
+			});
+
+			document.getElementById('os-prev-frame')?.addEventListener('click', () => {
+				const idx = frameIds.indexOf(currentFrameId);
+				const prev = frameIds[(idx - 1 + frameIds.length) % frameIds.length];
+				selectFrame(prev);
+			});
+
+			document.getElementById('os-next-frame')?.addEventListener('click', () => {
+				const idx = frameIds.indexOf(currentFrameId);
+				const next = frameIds[(idx + 1) % frameIds.length];
+				selectFrame(next);
+			});
+
 			document.querySelectorAll<HTMLElement>('[data-frame-btn]').forEach((btn) => {
 				btn.addEventListener('click', () => {
 					const id = btn.dataset.frameBtn;
-					if (id) selectFrame(id);
+					if (id) {
+						selectFrame(id);
+						setDrawerOpen(false);
+					}
 				});
 			});
 
@@ -935,12 +1207,19 @@ const simMods = [
 				currentPalette = {
 					...currentPalette,
 					primary: pickPrimary?.value || currentPalette.primary,
-					energy: pickEnergy?.value || currentPalette.energy,
+					secondary: pickSecondary?.value || currentPalette.secondary,
+					tertiary: pickTertiary?.value || currentPalette.tertiary,
+					accents: pickAccents?.value || currentPalette.accents,
+					emissive: pickEnergy?.value || currentPalette.emissive,
+					tintStrength: 1,
 				};
 				stage3d?.setColors(currentPalette);
 			};
 
 			pickPrimary?.addEventListener('input', applyCustomPick);
+			pickSecondary?.addEventListener('input', applyCustomPick);
+			pickTertiary?.addEventListener('input', applyCustomPick);
+			pickAccents?.addEventListener('input', applyCustomPick);
 			pickEnergy?.addEventListener('input', applyCustomPick);
 
 			spinBtn?.addEventListener('click', () => {
@@ -1617,11 +1896,202 @@ const simMods = [
 
 			.os-3d-host {
 				position: absolute;
-				inset: -14px -26px 102px;
+				inset: -14px -26px 142px;
 				z-index: 2;
 				opacity: 0;
 				pointer-events: none;
 				transition: opacity 0.25s ease;
+			}
+
+			.os-3d-loader {
+				position: absolute;
+				top: 12px;
+				left: 50%;
+				transform: translateX(-50%);
+				z-index: 5;
+				background: var(--os-surface);
+				border: 1px solid var(--os-border);
+				padding: 0.3rem 0.65rem;
+				min-width: 195px;
+				text-align: center;
+				box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+			}
+
+			.os-3d-loader span {
+				display: block;
+				font-family: var(--os-font-mono);
+				font-size: 0.62rem;
+				font-weight: 700;
+				margin-bottom: 0.22rem;
+			}
+
+			.os-3d-loader-track {
+				height: 3px;
+				background: var(--os-surface-soft);
+				overflow: hidden;
+			}
+
+			.os-3d-loader-track i {
+				display: block;
+				height: 100%;
+				width: 10%;
+				background: var(--wf-accent, #e11d48);
+				transition: width 0.12s ease-out;
+			}
+
+			.os-catalog-drawer {
+				position: absolute;
+				inset: 8px 0 132px;
+				z-index: 8;
+				background: var(--os-surface);
+				border: 1px solid var(--os-border);
+				box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+				display: flex;
+				flex-direction: column;
+				padding: 0.55rem;
+				gap: 0.45rem;
+			}
+
+			.os-catalog-drawer[hidden] {
+				display: none !important;
+			}
+
+			.os-catalog-drawer-head {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 0.35rem;
+			}
+
+			.os-catalog-search {
+				flex: 1 1 150px;
+				border: 1px solid var(--os-border);
+				background: var(--os-surface-soft);
+				color: var(--os-ink);
+				padding: 0.28rem 0.5rem;
+				font-family: var(--os-font-mono);
+				font-size: 0.68rem;
+			}
+
+			.os-catalog-filters {
+				display: flex;
+				gap: 0.22rem;
+			}
+
+			.os-catalog-grid {
+				flex: 1;
+				overflow-y: auto;
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+				gap: 0.35rem;
+				align-content: start;
+				padding-right: 0.2rem;
+			}
+
+			.os-catalog-card {
+				border: 1px solid var(--os-border);
+				background: var(--os-surface-soft);
+				color: var(--os-ink);
+				padding: 0.36rem 0.45rem;
+				text-align: left;
+				cursor: pointer;
+				display: flex;
+				flex-direction: column;
+				gap: 0.14rem;
+				transition: border-color 0.14s ease, background 0.14s ease;
+			}
+
+			.os-catalog-card:hover {
+				border-color: var(--wf-accent, #e11d48);
+			}
+
+			.os-catalog-card.is-selected {
+				background: var(--os-ink);
+				color: var(--os-surface);
+				border-color: var(--wf-accent, #e11d48);
+			}
+
+			.os-catalog-card-top {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				font-family: var(--os-font-mono);
+				font-size: 0.54rem;
+			}
+
+			.os-catalog-idx {
+				opacity: 0.65;
+			}
+
+			.os-catalog-badge {
+				font-style: normal;
+				padding: 0.04rem 0.26rem;
+				border: 1px solid var(--os-border);
+				font-weight: 700;
+			}
+
+			.os-catalog-badge.is-pbr {
+				color: #0ea5e9;
+				border-color: rgba(14, 165, 233, 0.45);
+			}
+
+			.os-catalog-card strong {
+				font-family: var(--os-font-display);
+				font-size: 0.74rem;
+				font-weight: 800;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+			}
+
+			.os-catalog-card small {
+				font-family: var(--os-font-mono);
+				font-size: 0.54rem;
+				opacity: 0.72;
+			}
+
+			.os-catalog-strip {
+				position: relative;
+				z-index: 4;
+				width: 100%;
+				max-width: 500px;
+				display: flex;
+				flex-direction: column;
+				gap: 0.34rem;
+			}
+
+			.os-catalog-nav {
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				gap: 0.32rem;
+			}
+
+			.os-catalog-btn {
+				flex: 1;
+				height: 26px;
+				border: 1px solid var(--os-border);
+				background: var(--os-surface);
+				color: var(--os-ink);
+				font-family: var(--os-font-mono);
+				font-size: 0.64rem;
+				font-weight: 700;
+				cursor: pointer;
+				transition: border-color 0.15s ease;
+			}
+
+			.os-catalog-btn:hover {
+				border-color: var(--wf-accent, #e11d48);
+			}
+
+			.os-legal-note {
+				position: relative;
+				z-index: 4;
+				margin: 0.28rem 0 0;
+				font-family: var(--os-font-mono);
+				font-size: 0.54rem;
+				opacity: 0.66;
+				text-align: center;
 			}
 
 			.os-center-stage.has-3d .os-3d-host {
@@ -1655,16 +2125,15 @@ const simMods = [
 				position: relative;
 				z-index: 4;
 				width: 100%;
-				max-width: 470px;
-				margin-bottom: 0.42rem;
-				padding: 0.32rem 0.45rem;
+				max-width: 500px;
+				margin-bottom: 0.38rem;
+				padding: 0.3rem 0.42rem;
 				border: 1px solid var(--os-border);
 				background: var(--os-surface);
 				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				justify-content: space-between;
-				gap: 0.35rem;
+				flex-direction: column;
+				align-items: stretch;
+				gap: 0.3rem;
 			}
 
 			.os-fashion-presets {
@@ -1697,8 +2166,9 @@ const simMods = [
 
 			.os-fashion-tools {
 				display: flex;
+				flex-wrap: wrap;
 				align-items: center;
-				gap: 0.28rem;
+				gap: 0.24rem;
 			}
 
 			.os-color-chip {
@@ -2330,11 +2800,15 @@ const simMods = [
 
 				.os-center-stage {
 					order: -1;
-					min-height: 490px;
+					min-height: 550px;
 				}
 
 				.os-3d-host {
-					inset: 0 0 148px;
+					inset: 0 0 198px;
+				}
+
+				.os-catalog-drawer {
+					inset: 0 0 190px;
 				}
 
 				.os-model-layer {
