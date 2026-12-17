@@ -13,18 +13,17 @@ import voltImg from '../assets/warframes/volt.png';
 import lisetPosterImg from '../assets/liset-prime.jpg';
 import logoEmblemImg from '../assets/logo-emblem.svg';
 import { WARFRAMES, WARFRAME_ORDER } from '../data/warframes';
-import tennogenCatalog from '../data/tennogenFrames.json';
+import {
+	catalogMetaBySlug,
+	formatPolarities,
+	formatPolarity,
+	formatSprint,
+	orderedTennoFrames,
+} from '../data/tennogenCatalogMeta';
 import { withBase } from '../utils/url';
 
 const starterOrder = [...WARFRAME_ORDER];
 const starterSet = new Set<string>(starterOrder);
-const tennoFramesList = tennogenCatalog.frames ?? [];
-const orderedTennoFrames = [
-	...starterOrder
-		.map((id) => tennoFramesList.find((f) => f.slug === id))
-		.filter((f): f is (typeof tennoFramesList)[number] => Boolean(f)),
-	...tennoFramesList.filter((f) => !starterSet.has(f.slug)),
-];
 
 const serializedRoster = Object.fromEntries(
 	orderedTennoFrames.map((tg, idx) => {
@@ -32,6 +31,24 @@ const serializedRoster = Object.fromEntries(
 		const starter = starterSet.has(tg.slug)
 			? WARFRAMES[tg.slug as keyof typeof WARFRAMES]
 			: undefined;
+		const { baseRec, primeRec } = catalogMetaBySlug.get(tg.slug) ?? {};
+		const primePayload = primeRec
+			? {
+					name: primeRec.name,
+					ruName: primeRec.ru || `${baseRec?.ru ?? tg.name} Прайм`,
+					stats: {
+						health: primeRec.health ?? 370,
+						shields: primeRec.shield ?? 370,
+						armor: primeRec.armor ?? 240,
+						energy: primeRec.energy ?? 150,
+						sprint: Number(primeRec.sprint ?? 1).toFixed(2).replace(/\.?0+$/, ''),
+						auraPolarity: formatPolarity(
+							Array.isArray(primeRec.auraPolarity) ? primeRec.auraPolarity[0] : primeRec.auraPolarity
+						),
+						polarities: formatPolarities(primeRec.polarities),
+					},
+				}
+			: null;
 		if (starter) {
 			return [
 				tg.slug,
@@ -45,12 +62,17 @@ const serializedRoster = Object.fromEntries(
 					quote: starter.quote,
 					lore: starter.lore,
 					href: withBase(starter.slug),
+					wiki: baseRec?.wiki || `https://wiki.warframe.com/w/${encodeURIComponent(starter.name)}`,
 					isStarter: true,
 					fullPbr: tg.fullPbr,
 					tris: tg.tris,
 					bytes: tg.bytes,
 					note: tg.note || '',
-					stats: starter.stats,
+					stats: {
+						...starter.stats,
+						polarities: formatPolarities(baseRec?.polarities ?? starter.dossier.chassisSpec.polarities),
+					},
+					prime: primePayload,
 					abilities: starter.abilities,
 					dossier: {
 						serialCode: starter.dossier.serialCode,
@@ -71,50 +93,62 @@ const serializedRoster = Object.fromEntries(
 		}
 
 		const kb = Math.round((tg.bytes || 0) / 1024);
-		const triLabel = `${(tg.tris / 1000).toFixed(1)}k полиг.`;
+		const triLabel = `${(tg.tris / 1000).toFixed(1)}k Δ`;
+		const ruTitle = baseRec?.ru || tg.name;
 		const cleanNote = tg.note
 			? tg.note.length > 52
 				? `${tg.note.slice(0, 49)}…`
 				: tg.note
-			: 'Базовый меш TennoGen (просмотр)';
+			: 'Стандартная 3D-модель TennoGen SDK';
 		const defaultAccent = tg.fullPbr ? 'crimson' : 'cyan';
+		const abilityNames = Array.isArray(baseRec?.abilities) && baseRec.abilities.length
+			? baseRec.abilities
+			: ['Способность 1', 'Способность 2', 'Способность 3', 'Способность 4'];
+		const sprintStr = formatSprint(baseRec?.sprint);
+		const auraStr = formatPolarity(
+			Array.isArray(baseRec?.auraPolarity) ? baseRec.auraPolarity[0] : baseRec?.auraPolarity
+		);
+		const polaritiesStr = formatPolarities(baseRec?.polarities);
 		return [
 			tg.slug,
 			{
 				id: tg.slug,
 				code,
 				name: tg.name,
-				ruName: `${triLabel} • ${kb} КБ`,
+				ruName: ruTitle,
 				classTitle: tg.fullPbr ? 'TENNOGEN PBR' : 'SCULPT + TINT',
-				elementLabel: tg.fullPbr ? 'Full PBR (_d/_n/_r/_s/_e)' : 'Normal + Emissive + TintMask',
+				elementLabel: tg.fullPbr ? `Full PBR • ${triLabel}` : `TintMask • ${triLabel}`,
 				quote:
 					tg.fullPbr
-						? `Официальная 3D-модель ${tg.name} из каталога Digital Extremes TennoGen с оригинальными PBR-картами.`
-						: `Официальный скульпт ${tg.name} с оригинальной картой нормалей, свечением и 4-канальной маской перекраски.`,
-				lore: tg.note || `Официальный пример TennoGen SDK для ${tg.name}.`,
-				href: withBase('/today/'),
+						? `${tg.name} (${ruTitle}) — характеристики 30-го ранга, 4 способности и оригинальная PBR-модель Digital Extremes.`
+						: `${tg.name} (${ruTitle}) — характеристики 30-го ранга, способности и 4-канальная перекраска на GPU.`,
+				lore: tg.note || `Боевое досье ${tg.name} (${ruTitle}).`,
+				href: withBase(`/warframes/${tg.slug}/`),
+				wiki: baseRec?.wiki || `https://wiki.warframe.com/w/${encodeURIComponent(tg.name)}`,
 				isStarter: false,
 				fullPbr: tg.fullPbr,
 				tris: tg.tris,
 				bytes: tg.bytes,
 				note: tg.note || '',
 				stats: {
-					health: 370,
-					shields: 370,
-					armor: 240,
-					energy: 150,
-					sprint: '1.05',
-					auraPolarity: 'Мадурай',
+					health: baseRec?.health ?? 370,
+					shields: baseRec?.shield ?? 370,
+					armor: baseRec?.armor ?? 240,
+					energy: baseRec?.energy ?? 150,
+					sprint: sprintStr,
+					auraPolarity: auraStr,
+					polarities: polaritiesStr,
 				},
-				abilities: [
-					{ key: '1', name: 'TennoGen SDK Mesh', cost: `${tg.tris.toLocaleString('ru-RU')} треуг.`, summary: 'Оптимизированная геометрия через Blender 5.3 + Draco.' },
-					{ key: '2', name: 'Материалы PBR', cost: tg.slots.join(', ') || 'body, helmet', summary: tg.fullPbr ? 'Оригинальные Albedo, Normal, Roughness, Metallic, Emissive.' : 'Normal + Emissive + TintMask (AO база).' },
-					{ key: '3', name: '4-канальный TintMask', cost: `${tg.tintMasks} маск.`, summary: 'Перекраска Primary / Secondary / Tertiary / Accents на GPU.' },
-					{ key: '4', name: 'Статус прав', cost: 'Content Policy', summary: 'Только просмотр для некоммерческого фан-ресурса © DE.' },
-				],
+				prime: primePayload,
+				abilities: abilityNames.slice(0, 4).map((abName, abIdx) => ({
+					key: String(abIdx + 1),
+					name: abName,
+					cost: `Слот ${abIdx + 1}`,
+					summary: `Способность №${abIdx + 1} варфрейма ${ruTitle}.`,
+				})),
 				dossier: {
 					serialCode: `TG-${code} // ${tg.name.toUpperCase()}`,
-					seasonTag: tg.fullPbr ? 'TENNOGEN // FULL PBR' : 'TENNOGEN // TINTMASK',
+					seasonTag: primePayload ? 'PRIME AVAILABLE' : tg.fullPbr ? 'TENNOGEN // FULL PBR' : 'TENNOGEN // TINTMASK',
 					palette: {
 						id: defaultAccent,
 						label: tg.fullPbr ? 'TennoGen PBR' : 'TennoGen Tint',
@@ -123,15 +157,17 @@ const serializedRoster = Object.fromEntries(
 						glow: tg.fullPbr ? 'rgba(225,29,72,0.22)' : 'rgba(56,189,248,0.22)',
 					},
 					passive: {
-						name: cleanNote,
+						name: primePayload ? `Prime + Полярн.: ${polaritiesStr}` : `Полярн.: ${polaritiesStr}`,
 						tag: 'TennoGen',
-						summary: tg.note || 'Официальная модель Warframe TennoGen.',
+						summary: cleanNote,
 					},
-					originCaptionValue: `TennoGen SDK • ${kb} КБ GLB`,
+					originCaptionValue: `TennoGen • ${kb} КБ GLB • ${triLabel}`,
 					acquisition: {
-						primaryMethod: 'Ротация / Реликвии Бездны / Магазин игры',
-						planetNode: 'Просмотр на Звёздной карте',
-						bossOrLab: 'Кодекс Warframe',
+						primaryMethod: primePayload
+							? 'Квест / Боссы Звёздной карты / Реликвии Prime'
+							: 'Квест / Боссы Звёздной карты / Додзё',
+						planetNode: 'Кодекс Warframe',
+						bossOrLab: 'Кузница Орбитера',
 						buildTime: '72 ч',
 						totalCredits: '25 000 кредов (чертёж)',
 					},
@@ -406,29 +442,36 @@ const simMods = [
 										<button type="button" class="os-fashion-chip is-active" data-catalog-filter="all">Все ({totalFramesCount})</button>
 										<button type="button" class="os-fashion-chip" data-catalog-filter="pbr">Full PBR</button>
 										<button type="button" class="os-fashion-chip" data-catalog-filter="tint">TintMask</button>
+										<button type="button" class="os-fashion-chip" data-catalog-filter="prime">Prime</button>
 									</div>
 									<button type="button" class="os-stage-btn" id="os-catalog-close" title="Закрыть каталог">✕</button>
 								</div>
 								<div class="os-catalog-grid" id="os-catalog-grid">
 									{
-										orderedTennoFrames.map((tg, idx) => (
-											<button
-												type="button"
-												class:list={['os-catalog-card', { 'is-selected': tg.slug === 'excalibur' }]}
-												data-frame-btn={tg.slug}
-												data-frame-name={tg.name.toLowerCase()}
-												data-frame-pbr={tg.fullPbr ? 'pbr' : 'tint'}
-											>
-												<div class="os-catalog-card-top">
-													<span class="os-catalog-idx">{String(idx + 1).padStart(2, '0')}</span>
-													<em class:list={['os-catalog-badge', { 'is-pbr': tg.fullPbr }]}>
-														{tg.fullPbr ? 'PBR' : 'TINT'}
-													</em>
-												</div>
-												<strong>{tg.name}</strong>
-												<small>{(tg.tris / 1000).toFixed(1)}k Δ • {Math.round(tg.bytes / 1024)} КБ</small>
-											</button>
-										))
+										orderedTennoFrames.map((tg, idx) => {
+											const meta = catalogMetaBySlug.get(tg.slug);
+											const ruTitle = meta?.baseRec?.ru || tg.name;
+											const hasPrime = Boolean(meta?.primeRec);
+											return (
+												<button
+													type="button"
+													class:list={['os-catalog-card', { 'is-selected': tg.slug === 'excalibur' }]}
+													data-frame-btn={tg.slug}
+													data-frame-name={`${tg.name} ${ruTitle}`.toLowerCase()}
+													data-frame-pbr={tg.fullPbr ? 'pbr' : 'tint'}
+													data-frame-prime={hasPrime ? '1' : '0'}
+												>
+													<div class="os-catalog-card-top">
+														<span class="os-catalog-idx">{String(idx + 1).padStart(2, '0')}</span>
+														<em class:list={['os-catalog-badge', { 'is-pbr': tg.fullPbr }]}>
+															{hasPrime ? 'PRIME' : tg.fullPbr ? 'PBR' : 'TINT'}
+														</em>
+													</div>
+													<strong>{tg.name}</strong>
+													<small>{ruTitle} • {(tg.tris / 1000).toFixed(1)}k Δ</small>
+												</button>
+											);
+										})
 									}
 								</div>
 							</div>
@@ -449,6 +492,12 @@ const simMods = [
 									</button>
 									<button type="button" class="os-fashion-chip" data-fashion-preset="grineer">
 										Гринир
+									</button>
+									<button type="button" class="os-fashion-chip" data-fashion-preset="stalker">
+										Сталкер
+									</button>
+									<button type="button" class="os-fashion-chip" data-fashion-preset="infested">
+										Заражённый
 									</button>
 								</div>
 								<div class="os-fashion-tools">
@@ -472,11 +521,20 @@ const simMods = [
 										<input type="color" id="os-pick-energy" value="#38d9f5" />
 										<span>Энерг.</span>
 									</label>
+									<button type="button" class="os-fashion-chip" id="os-att-syandana" title="Надеть сандану Орокин" aria-pressed="false">
+										Сандана
+									</button>
+									<button type="button" class="os-fashion-chip" id="os-att-blade" title="Закрепить клинок Скана за спиной" aria-pressed="false">
+										Клинок
+									</button>
 									<button type="button" class="os-stage-btn is-active" id="os-3d-spin" title="Автовращение 3D-модели" aria-label="Автовращение" aria-pressed="true">
 										↻
 									</button>
 									<button type="button" class="os-stage-btn" id="os-portrait" title="Крупный план (бюст и шлем)" aria-label="Крупный план" aria-pressed="false">
 										◎
+									</button>
+									<button type="button" class="os-stage-btn" id="os-cam-back" title="Вид со спины (сандана)" aria-label="Вид со спины" aria-pressed="false">
+										⟲
 									</button>
 									<button type="button" class="os-stage-btn" id="os-3d-reset" aria-label="Сброс ракурса" title="Сброс ракурса камеры">
 										⌖
@@ -584,12 +642,18 @@ const simMods = [
 										</div>
 
 										<div class="os-subpane is-active" data-subpane="stats">
+											<div class="os-variant-bar" id="os-variant-bar" role="group" aria-label="Вариант варфрейма">
+												<button type="button" class="os-fashion-chip is-active" data-variant="base">Базовый</button>
+												<button type="button" class="os-fashion-chip" data-variant="prime">Prime</button>
+											</div>
 											<p class="os-quote" id="os-wf-quote">«{initial.quote}»</p>
 											<div class="os-stat-grid">
 												<div><span>Здоровье</span><strong id="os-st-hp">{initial.stats.health}</strong></div>
 												<div><span>Щиты</span><strong id="os-st-shd">{initial.stats.shields}</strong></div>
 												<div><span>Броня</span><strong id="os-st-arm">{initial.stats.armor}</strong></div>
 												<div><span>Энергия</span><strong id="os-st-en">{initial.stats.energy}</strong></div>
+												<div><span>Спринт</span><strong id="os-st-spd">{initial.stats.sprint}</strong></div>
+												<div><span>Аура</span><strong id="os-st-aura">{initial.stats.auraPolarity}</strong></div>
 											</div>
 										</div>
 
@@ -739,6 +803,16 @@ const simMods = [
 				type AccentPreset,
 			} from '../utils/uiSettings';
 
+			interface SerializedStats {
+				health: number;
+				shields: number;
+				armor: number;
+				energy: number;
+				sprint: string;
+				auraPolarity: string;
+				polarities?: string;
+			}
+
 			interface SerializedWarframe {
 				id: string;
 				code: string;
@@ -749,19 +823,18 @@ const simMods = [
 				quote: string;
 				lore: string;
 				href: string;
+				wiki?: string;
 				isStarter: boolean;
 				fullPbr: boolean;
 				tris: number;
 				bytes: number;
 				note: string;
-				stats: {
-					health: number;
-					shields: number;
-					armor: number;
-					energy: number;
-					sprint: string;
-					auraPolarity: string;
-				};
+				stats: SerializedStats;
+				prime?: {
+					name: string;
+					ruName: string;
+					stats: SerializedStats;
+				} | null;
 				abilities: Array<{ key: string; name: string; cost: string; summary: string }>;
 				dossier: {
 					serialCode: string;
@@ -789,6 +862,7 @@ const simMods = [
 				: ['excalibur', 'mag', 'volt'];
 			let currentFrameId: ArsenalFrameId = 'excalibur';
 			let activeMods = new Set<string>();
+			let activeVariant: 'base' | 'prime' = 'base';
 			let activePresetId = 'original';
 			let currentPalette: FashionPalette = { ...FRAME_DEFAULT_PALETTES.excalibur };
 			let autoSpinEnabled = false;
@@ -806,6 +880,10 @@ const simMods = [
 			const pickEnergy = document.getElementById('os-pick-energy') as HTMLInputElement | null;
 			const spinBtn = document.getElementById('os-3d-spin');
 			const portraitBtn = document.getElementById('os-portrait');
+			const backCamBtn = document.getElementById('os-cam-back');
+			const syandanaBtn = document.getElementById('os-att-syandana');
+			const bladeBtn = document.getElementById('os-att-blade');
+			const variantBar = document.getElementById('os-variant-bar');
 			const resetCamBtn = document.getElementById('os-3d-reset');
 			const catalogDrawer = document.getElementById('os-catalog-drawer');
 			const catalogToggle = document.getElementById('os-catalog-toggle');
@@ -904,9 +982,49 @@ const simMods = [
 				}
 			}
 
+			function getActiveStats(wf: SerializedWarframe): SerializedStats {
+				if (activeVariant === 'prime' && wf.prime) {
+					return wf.prime.stats;
+				}
+				return wf.stats;
+			}
+
+			function formatWithDelta(val: number, baseVal: number, useDelta: boolean): string {
+				if (!useDelta || val === baseVal) return String(val);
+				const diff = val - baseVal;
+				return `${val} (${diff > 0 ? `+${diff}` : diff})`;
+			}
+
+			function renderStatsPanel(wf: SerializedWarframe) {
+				const st = getActiveStats(wf);
+				const isPrime = activeVariant === 'prime' && Boolean(wf.prime);
+				const setText = (elId: string, val: string | number) => {
+					const el = document.getElementById(elId);
+					if (el) el.textContent = String(val);
+				};
+				setText('os-wf-name', isPrime && wf.prime ? wf.prime.name : wf.name);
+				setText(
+					'os-wf-sub',
+					isPrime && wf.prime ? `${wf.prime.ruName} • Ранг 30` : `${wf.ruName} • Ранг 30`
+				);
+				setText('os-st-hp', formatWithDelta(st.health, wf.stats.health, isPrime));
+				setText('os-st-shd', formatWithDelta(st.shields, wf.stats.shields, isPrime));
+				setText('os-st-arm', formatWithDelta(st.armor, wf.stats.armor, isPrime));
+				setText('os-st-en', formatWithDelta(st.energy, wf.stats.energy, isPrime));
+				setText('os-st-spd', st.sprint);
+				setText('os-st-aura', st.auraPolarity);
+				if (variantBar) {
+					variantBar.hidden = !wf.prime;
+					variantBar.querySelectorAll<HTMLElement>('[data-variant]').forEach((b) => {
+						b.classList.toggle('is-active', b.dataset.variant === (isPrime ? 'prime' : 'base'));
+					});
+				}
+			}
+
 			function updateCalculator() {
 				const wf = roster[currentFrameId];
 				if (!wf) return;
+				const st = getActiveStats(wf);
 
 				const hpMult = activeMods.has('vitality') ? 2.0 : 1.0;
 				const shdMult = activeMods.has('redirection') ? 2.0 : 1.0;
@@ -915,10 +1033,10 @@ const simMods = [
 				const strPct = activeMods.has('intensify') ? 130 : 100;
 				const effPct = activeMods.has('streamline') ? 130 : 100;
 
-				const hp = Math.round(wf.stats.health * hpMult);
-				const shd = Math.round(wf.stats.shields * shdMult);
-				const arm = Math.round(wf.stats.armor * armMult);
-				const en = Math.round(wf.stats.energy * enMult);
+				const hp = Math.round(st.health * hpMult);
+				const shd = Math.round(st.shields * shdMult);
+				const arm = Math.round(st.armor * armMult);
+				const en = Math.round(st.energy * enMult);
 
 				const armorDr = arm / (arm + 300);
 				const ehp = Math.round(hp / (1 - armorDr) + shd);
@@ -940,6 +1058,7 @@ const simMods = [
 				if (!wf || !shell) return;
 				const frameKey = id as ArsenalFrameId;
 				currentFrameId = frameKey;
+				activeVariant = 'base';
 				shell.dataset.activeFrame = id;
 
 				stage3d?.setFrame(frameKey);
@@ -962,22 +1081,17 @@ const simMods = [
 				setText('os-bg-code', wf.code);
 				setText('os-serial-tag', wf.dossier.serialCode);
 				setText('os-vert-season', wf.dossier.seasonTag);
-				setText('os-wf-name', wf.name);
-				setText('os-wf-sub', wf.isStarter ? `${wf.ruName} • Ранг 30` : wf.ruName);
 				setText('os-wf-code', `#${wf.code}`);
 				setText('os-wf-source', wf.dossier.originCaptionValue);
 				setText('os-wf-element', wf.elementLabel);
 				setText('os-wf-passive', wf.dossier.passive.name);
 				setText('os-wf-quote', `«${wf.quote}»`);
-				setText('os-st-hp', wf.stats.health);
-				setText('os-st-shd', wf.stats.shields);
-				setText('os-st-arm', wf.stats.armor);
-				setText('os-st-en', wf.stats.energy);
 				setText('os-origin-method', wf.dossier.acquisition.primaryMethod);
 				setText(
 					'os-origin-craft',
 					`${wf.dossier.acquisition.totalCredits} • ${wf.dossier.acquisition.buildTime}`
 				);
+				renderStatsPanel(wf);
 
 				const lettersHost = document.getElementById('os-vert-letters');
 				if (lettersHost) {
@@ -1029,9 +1143,7 @@ const simMods = [
 					cta.href = wf.href;
 					const span = cta.querySelector('span');
 					if (span) {
-						span.textContent = wf.isStarter
-							? `Открыть досье: ${wf.name}`
-							: `К ценам и билдам (${wf.name})`;
+						span.textContent = `Открыть досье: ${wf.name}`;
 					}
 				}
 
@@ -1106,8 +1218,11 @@ const simMods = [
 				document.querySelectorAll<HTMLElement>('.os-catalog-card').forEach((card) => {
 					const name = card.dataset.frameName || '';
 					const pbr = card.dataset.framePbr || 'tint';
+					const isPrime = card.dataset.framePrime === '1';
 					const matchQ = !q || name.includes(q);
-					const matchF = catalogFilter === 'all' || catalogFilter === pbr;
+					const matchF =
+						catalogFilter === 'all' ||
+						(catalogFilter === 'prime' ? isPrime : catalogFilter === pbr);
 					card.hidden = !(matchQ && matchF);
 				});
 				if (catalogGrid) catalogGrid.scrollTop = 0;
@@ -1231,13 +1346,49 @@ const simMods = [
 			pickAccents?.addEventListener('input', applyCustomPick);
 			pickEnergy?.addEventListener('input', applyCustomPick);
 
+			variantBar?.querySelectorAll<HTMLElement>('[data-variant]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const nextVar = btn.dataset.variant === 'prime' ? 'prime' : 'base';
+					const wf = roster[currentFrameId];
+					if (!wf || (nextVar === 'prime' && !wf.prime)) return;
+					activeVariant = nextVar;
+					renderStatsPanel(wf);
+					updateCalculator();
+					playHudTone('toggle');
+				});
+			});
+
 			portraitBtn?.addEventListener('click', () => {
 				const zoom = portraitBtn.getAttribute('aria-pressed') !== 'true';
 				portraitBtn.setAttribute('aria-pressed', String(zoom));
 				portraitBtn.classList.toggle('is-active', zoom);
-				stage3d?.setPortrait(zoom);
+				backCamBtn?.setAttribute('aria-pressed', 'false');
+				backCamBtn?.classList.remove('is-active');
+				stage3d?.setCameraView(zoom ? 'head' : 'full');
 				playHudTone('click');
 			});
+
+			backCamBtn?.addEventListener('click', () => {
+				const backOn = backCamBtn.getAttribute('aria-pressed') !== 'true';
+				backCamBtn.setAttribute('aria-pressed', String(backOn));
+				backCamBtn.classList.toggle('is-active', backOn);
+				portraitBtn?.setAttribute('aria-pressed', 'false');
+				portraitBtn?.classList.remove('is-active');
+				stage3d?.setCameraView(backOn ? 'back' : 'full');
+				playHudTone('click');
+			});
+
+			const bindAttachmentBtn = (btn: HTMLElement | null, kind: 'syandana' | 'blade') => {
+				btn?.addEventListener('click', () => {
+					const next = btn.getAttribute('aria-pressed') !== 'true';
+					btn.setAttribute('aria-pressed', String(next));
+					btn.classList.toggle('is-active', next);
+					stage3d?.setAttachment(kind, next);
+					playHudTone(next ? 'confirm' : 'click');
+				});
+			};
+			bindAttachmentBtn(syandanaBtn, 'syandana');
+			bindAttachmentBtn(bladeBtn, 'blade');
 
 			spinBtn?.addEventListener('click', () => {
 				autoSpinEnabled = !autoSpinEnabled;
@@ -1250,6 +1401,8 @@ const simMods = [
 			resetCamBtn?.addEventListener('click', () => {
 				portraitBtn?.setAttribute('aria-pressed', 'false');
 				portraitBtn?.classList.remove('is-active');
+				backCamBtn?.setAttribute('aria-pressed', 'false');
+				backCamBtn?.classList.remove('is-active');
 				stage3d?.resetCamera();
 				playHudTone('click');
 			});
@@ -1267,6 +1420,11 @@ const simMods = [
 				.catch(() => {});
 
 			updateLiveMetadata(currentFrameId);
+
+			const queryFrame = new URLSearchParams(window.location.search).get('frame');
+			if (queryFrame && roster[queryFrame] && queryFrame !== currentFrameId) {
+				selectFrame(queryFrame, true);
+			}
 
 			// Кнопка цикличной смены фрейма в подсказках
 			document.getElementById('os-hint-next')?.addEventListener('click', () => {
@@ -2526,6 +2684,22 @@ const simMods = [
 				background: var(--os-ink);
 				color: var(--os-surface);
 				border-color: var(--os-ink);
+			}
+
+			.os-variant-bar {
+				display: flex;
+				gap: 0.35rem;
+				margin-bottom: 0.5rem;
+			}
+
+			.os-variant-bar[hidden] {
+				display: none;
+			}
+
+			.os-variant-bar .os-fashion-chip {
+				flex: 1;
+				text-align: center;
+				padding: 0.28rem 0.5rem;
 			}
 
 			.os-quote {

@@ -107,7 +107,30 @@ export const FASHION_PRESETS: ArsenalPreset[] = [
 		emissive: '#ff7b29',
 		tintStrength: 1,
 	},
+	{
+		id: 'stalker',
+		label: 'Сталкер',
+		primary: '#161820',
+		secondary: '#0a0b10',
+		tertiary: '#2b303c',
+		accents: '#8f1624',
+		emissive: '#ff2438',
+		tintStrength: 1,
+	},
+	{
+		id: 'infested',
+		label: 'Заражённый',
+		primary: '#42182d',
+		secondary: '#171019',
+		tertiary: '#7c5c69',
+		accents: '#d19b47',
+		emissive: '#59f269',
+		tintStrength: 1,
+	},
 ];
+
+export type ArsenalCameraView = 'full' | 'head' | 'back';
+export type ArsenalAttachmentKind = 'syandana' | 'blade';
 
 export interface ArsenalStageHandle {
 	setFrame: (slug: string, options?: { preferRawPbr?: boolean }) => void;
@@ -115,6 +138,8 @@ export interface ArsenalStageHandle {
 	setAutoSpin: (enabled: boolean) => void;
 	resetCamera: () => void;
 	setPortrait: (enabled: boolean) => void;
+	setCameraView: (view: ArsenalCameraView) => void;
+	setAttachment: (kind: ArsenalAttachmentKind, enabled: boolean) => void;
 	dispose: () => void;
 }
 
@@ -405,7 +430,34 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 
 	const pedestalSlot = new THREE.Group();
 	const frameSlot = new THREE.Group();
+	const attachmentsSlot = new THREE.Group();
 	stageRoot.add(pedestalSlot, frameSlot);
+	frameSlot.add(attachmentsSlot);
+
+	// Holographic Orokin Arsenal projection rings orbiting the dais
+	const holoRingInnerMat = new THREE.MeshBasicMaterial({
+		color: 0x4be3ff,
+		transparent: true,
+		opacity: 0.42,
+		side: THREE.DoubleSide,
+		depthWrite: false,
+		blending: THREE.AdditiveBlending,
+	});
+	const holoRingOuterMat = new THREE.MeshBasicMaterial({
+		color: 0x4be3ff,
+		transparent: true,
+		opacity: 0.24,
+		side: THREE.DoubleSide,
+		depthWrite: false,
+		blending: THREE.AdditiveBlending,
+	});
+	const holoRingInner = new THREE.Mesh(new THREE.RingGeometry(0.92, 0.945, 72, 1, 0.25, Math.PI * 1.45), holoRingInnerMat);
+	holoRingInner.rotation.x = -Math.PI * 0.5;
+	holoRingInner.position.y = 0.19;
+	const holoRingOuter = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.21, 84, 1, 1.1, Math.PI * 1.2), holoRingOuterMat);
+	holoRingOuter.rotation.x = -Math.PI * 0.5;
+	holoRingOuter.position.y = 0.11;
+	pedestalSlot.add(holoRingInner, holoRingOuter);
 
 	// Subtle Void motes rising around the Orokin pedestal
 	const glowTex = createSoftGlowTexture();
@@ -505,12 +557,63 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	let dirty = true;
 	let moveTo: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
 	let lastTime = performance.now();
+	let backAnchorZ = -0.14;
+	const attachmentState: Record<ArsenalAttachmentKind, boolean> = { syandana: false, blade: false };
+	const attachmentModels: Partial<Record<ArsenalAttachmentKind, THREE.Group>> = {};
+	const attachmentLoading = new Set<ArsenalAttachmentKind>();
+
+	const layoutAttachments = () => {
+		const sy = attachmentModels.syandana;
+		if (sy) {
+			sy.visible = attachmentState.syandana;
+			sy.position.set(0, daisTopY + 1.44, backAnchorZ - 0.015);
+		}
+		const bl = attachmentModels.blade;
+		if (bl) {
+			bl.visible = attachmentState.blade;
+			bl.position.set(0, daisTopY + 1.24, backAnchorZ - (attachmentState.syandana ? 0.07 : 0.03));
+		}
+	};
+
+	const loadAttachment = (kind: ArsenalAttachmentKind) => {
+		if (attachmentModels[kind] || attachmentLoading.has(kind)) return;
+		attachmentLoading.add(kind);
+		const file = kind === 'syandana' ? 'models/syandana_orokin.glb' : 'models/skana_blade.glb';
+		loader.load(
+			joinBase(baseUrl, file),
+			(gltf) => {
+				attachmentLoading.delete(kind);
+				if (disposed) {
+					disposeObject(gltf.scene);
+					return;
+				}
+				const grp = gltf.scene;
+				grp.traverse((obj) => {
+					if (!(obj instanceof THREE.Mesh)) return;
+					obj.castShadow = true;
+					obj.receiveShadow = true;
+				});
+				grp.scale.setScalar(kind === 'syandana' ? 0.92 : 1.05);
+				attachmentModels[kind] = grp;
+				attachmentsSlot.add(grp);
+				applyPaletteToModel(grp, currentPalette, sharedUniforms);
+				layoutAttachments();
+				dirty = true;
+			},
+			undefined,
+			() => {
+				attachmentLoading.delete(kind);
+			}
+		);
+	};
 
 	const syncEnergyEffects = (hex: string) => {
 		dirty = true;
 		host.style.setProperty('--signal', hex);
 		const color = new THREE.Color(hex);
 		particleMat.color.copy(color);
+		holoRingInnerMat.color.copy(color);
+		holoRingOuterMat.color.copy(color);
 		voidGlowLight.color.copy(color);
 		rimLight.color.copy(color).lerp(new THREE.Color(0xffffff), 0.28);
 		if (pedestalObj) {
@@ -555,8 +658,20 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		const cx = (scaledBox.min.x + scaledBox.max.x) * 0.5;
 		const cz = (scaledBox.min.z + scaledBox.max.z) * 0.5;
 		activeModel.position.set(-cx, daisTopY - scaledBox.min.y, -cz);
+		activeModel.updateMatrixWorld(true);
+
+		const dorsalRay = new THREE.Raycaster(
+			new THREE.Vector3(0, daisTopY + 1.38, -1.5),
+			new THREE.Vector3(0, 0, 1)
+		);
+		const dorsalHit = dorsalRay.intersectObject(activeModel, true)[0];
+		backAnchorZ = dorsalHit ? Math.max(-0.34, Math.min(-0.08, dorsalHit.point.z)) : -0.14;
+		layoutAttachments();
 
 		applyPaletteToModel(activeModel, currentPalette, sharedUniforms);
+		Object.values(attachmentModels).forEach((grp) => {
+			if (grp) applyPaletteToModel(grp, currentPalette, sharedUniforms);
+		});
 		syncEnergyEffects(currentPalette.emissive);
 		dirty = true;
 		opts.onLoadProgress?.(null);
@@ -681,14 +796,24 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	controls.addEventListener('start', () => {
 		moveTo = null;
 	});
-	function setPortrait(enabled: boolean) {
-		moveTo = enabled
-			? {
-					position: new THREE.Vector3(0.33, 1.6, 1.42),
-					target: new THREE.Vector3(0, 1.55, 0),
-				}
-			: { position: defaultCamPos, target: defaultTarget };
+	function setCameraView(view: ArsenalCameraView) {
+		if (view === 'head') {
+			moveTo = {
+				position: new THREE.Vector3(0.28, 1.66, 1.38),
+				target: new THREE.Vector3(0, 1.56, 0),
+			};
+		} else if (view === 'back') {
+			moveTo = {
+				position: new THREE.Vector3(0.38, 1.44, -2.95),
+				target: new THREE.Vector3(0, 1.15, 0),
+			};
+		} else {
+			moveTo = { position: defaultCamPos.clone(), target: defaultTarget.clone() };
+		}
 		invalidate();
+	}
+	function setPortrait(enabled: boolean) {
+		setCameraView(enabled ? 'head' : 'full');
 	}
 	const lost = () => {
 		visible = false;
@@ -735,6 +860,9 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 
 		if (!reduced) {
 			const t = now * 0.001;
+			holoRingInner.rotation.z = t * 0.24;
+			holoRingOuter.rotation.z = -t * 0.16;
+			frameSlot.position.y = Math.sin(t * 1.45) * 0.006;
 			const pos = particleGeo.getAttribute('position') as THREE.BufferAttribute;
 			for (let i = 0; i < particleCount; i++) {
 				pPhases[i] = (pPhases[i] + dt * pSpeeds[i]) % 1;
@@ -743,6 +871,8 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 				pos.setXYZ(i, Math.cos(baseAngle) * pRadii[i], y, Math.sin(baseAngle) * pRadii[i]);
 			}
 			pos.needsUpdate = true;
+		} else {
+			frameSlot.position.y = 0;
 		}
 
 		controls.update();
@@ -760,6 +890,9 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			if (activeModel) {
 				applyPaletteToModel(activeModel, currentPalette, sharedUniforms);
 			}
+			Object.values(attachmentModels).forEach((grp) => {
+				if (grp) applyPaletteToModel(grp, currentPalette, sharedUniforms);
+			});
 			syncEnergyEffects(currentPalette.emissive);
 		},
 		setAutoSpin(enabled: boolean) {
@@ -767,9 +900,19 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			invalidate();
 		},
 		setPortrait,
+		setCameraView,
+		setAttachment(kind: ArsenalAttachmentKind, enabled: boolean) {
+			attachmentState[kind] = enabled;
+			if (enabled && !attachmentModels[kind]) {
+				loadAttachment(kind);
+			} else {
+				layoutAttachments();
+				invalidate();
+			}
+		},
 		resetCamera() {
 			frameSlot.rotation.y = 0;
-			setPortrait(false);
+			setCameraView('full');
 		},
 		dispose() {
 			if (disposed) return;
@@ -783,6 +926,13 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			controls.dispose();
 			dracoLoader.dispose();
 			if (pedestalObj) disposeObject(pedestalObj);
+			Object.values(attachmentModels).forEach((grp) => {
+				if (grp) disposeObject(grp);
+			});
+			holoRingInner.geometry.dispose();
+			holoRingOuter.geometry.dispose();
+			holoRingInnerMat.dispose();
+			holoRingOuterMat.dispose();
 			frameCache.forEach((grp) => disposeObject(grp));
 			frameCache.clear();
 			particleGeo.dispose();

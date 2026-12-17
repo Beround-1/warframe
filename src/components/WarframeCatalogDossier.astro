@@ -1,0 +1,586 @@
+---
+import HudWorkspaceModals from './HudWorkspaceModals.astro';
+import { SiteHeader } from './terminal/SiteHeader';
+import {
+	catalogMetaBySlug,
+	formatPolarities,
+	formatPolarity,
+	formatSprint,
+	orderedTennoFrames,
+} from '../data/tennogenCatalogMeta';
+import { withBase } from '../utils/url';
+
+interface Props {
+	slug: string;
+}
+
+const { slug } = Astro.props;
+const idx = orderedTennoFrames.findIndex((f) => f.slug === slug);
+const meta = catalogMetaBySlug.get(slug)!;
+const tg = meta.tennogen;
+const baseRec = meta.baseRec;
+const primeRec = meta.primeRec;
+
+const prevFrame = orderedTennoFrames[(idx - 1 + orderedTennoFrames.length) % orderedTennoFrames.length];
+const nextFrame = orderedTennoFrames[(idx + 1) % orderedTennoFrames.length];
+
+const ruTitle = baseRec?.ru || tg.name;
+const kb = Math.round((tg.bytes || 0) / 1024);
+const triLabel = `${(tg.tris / 1000).toFixed(1)}k треугольников`;
+
+const baseStats = {
+	health: baseRec?.health ?? 370,
+	shields: baseRec?.shield ?? 370,
+	armor: baseRec?.armor ?? 240,
+	energy: baseRec?.energy ?? 150,
+	sprint: formatSprint(baseRec?.sprint),
+	aura: formatPolarity(Array.isArray(baseRec?.auraPolarity) ? baseRec?.auraPolarity[0] : baseRec?.auraPolarity),
+	polarities: formatPolarities(baseRec?.polarities),
+};
+
+const primeStats = primeRec
+	? {
+			name: primeRec.name,
+			ruName: primeRec.ru || `${ruTitle} Прайм`,
+			health: primeRec.health ?? baseStats.health,
+			shields: primeRec.shield ?? baseStats.shields,
+			armor: primeRec.armor ?? baseStats.armor,
+			energy: primeRec.energy ?? baseStats.energy,
+			sprint: formatSprint(primeRec.sprint),
+			aura: formatPolarity(
+				Array.isArray(primeRec.auraPolarity) ? primeRec.auraPolarity[0] : primeRec.auraPolarity
+			),
+			polarities: formatPolarities(primeRec.polarities),
+		}
+	: null;
+
+const abilityNames = Array.isArray(baseRec?.abilities) && baseRec.abilities.length
+	? baseRec.abilities.slice(0, 4)
+	: ['Способность 1', 'Способность 2', 'Способность 3', 'Способность 4'];
+
+const wikiUrl = baseRec?.wiki || `https://wiki.warframe.com/w/${encodeURIComponent(tg.name)}`;
+const fmtDelta = (val: number, baseVal: number) => {
+	const d = val - baseVal;
+	return d > 0 ? `+${d}` : d < 0 ? String(d) : '—';
+};
+---
+
+<div class="wcd-page" data-dossier-slug={slug} data-base={withBase('/')}>
+	<SiteHeader client:load active="arsenal" rootBase />
+
+	<main class="wcd-shell">
+		<div class="wcd-crumbs">
+			<a href={withBase(`/arsenal/?frame=${slug}`)} class="wcd-back">← Вернуться в 3D-Арсенал ({tg.name})</a>
+			<div class="wcd-nav-pair">
+				<a href={withBase(`/warframes/${prevFrame.slug}/`)}>← {prevFrame.name}</a>
+				<span>#{String(idx + 1).padStart(2, '0')} / {orderedTennoFrames.length}</span>
+				<a href={withBase(`/warframes/${nextFrame.slug}/`)}>{nextFrame.name} →</a>
+			</div>
+		</div>
+
+		<header class="wcd-hero">
+			<div>
+				<span class="wcd-eyebrow">
+					TENNOGEN ARCHIVE // {tg.fullPbr ? 'FULL PBR' : 'SCULPT + TINTMASK'}
+					{primeStats ? ' // PRIME VERIFIED' : ''}
+				</span>
+				<h1>
+					{tg.name} <span>({ruTitle})</span>
+				</h1>
+				<p class="wcd-lead">
+					Интерактивная 3D-модель Digital Extremes ({triLabel}, {kb} КБ GLB) с 4-канальной перекраской брони,
+					характеристиками 30-го ранга и списком способностей.
+				</p>
+			</div>
+			<div class="wcd-hero-actions">
+				<a href={withBase(`/arsenal/?frame=${slug}`)} class="wcd-cta is-primary">Открыть в Арсенале</a>
+				<a href={wikiUrl} target="_blank" rel="noopener noreferrer" class="wcd-cta">Warframe Wiki ↗</a>
+			</div>
+		</header>
+
+		<div class="wcd-grid">
+			<section class="wcd-stage-card" aria-label={`3D-модель ${tg.name}`}>
+				<div class="wcd-stage-viewport">
+					<div id="wcd-3d-host" class="wcd-3d-host"></div>
+					<div id="wcd-3d-loader" class="wcd-loader">Загрузка 3D-модели…</div>
+				</div>
+
+				<div class="wcd-controls">
+					<div class="wcd-preset-row" role="group" aria-label="Пресеты окраса">
+						<button type="button" class="wcd-chip is-active" data-wcd-preset="original">Оригинал</button>
+						<button type="button" class="wcd-chip" data-wcd-preset="orokin-prime">Орокин Прайм</button>
+						<button type="button" class="wcd-chip" data-wcd-preset="umbra">Умбра</button>
+						<button type="button" class="wcd-chip" data-wcd-preset="void">Бездна</button>
+						<button type="button" class="wcd-chip" data-wcd-preset="grineer">Гринир</button>
+						<button type="button" class="wcd-chip" data-wcd-preset="stalker">Сталкер</button>
+						<button type="button" class="wcd-chip" data-wcd-preset="infested">Заражённый</button>
+					</div>
+					<div class="wcd-tool-row">
+						<button type="button" class="wcd-chip" id="wcd-att-syandana" aria-pressed="false">Сандана</button>
+						<button type="button" class="wcd-chip" id="wcd-att-blade" aria-pressed="false">Клинок Скана</button>
+						<button type="button" class="wcd-chip is-active" id="wcd-spin" aria-pressed="true">↻ Вращение</button>
+						<button type="button" class="wcd-chip" id="wcd-view-head" aria-pressed="false">◎ Шлем</button>
+						<button type="button" class="wcd-chip" id="wcd-view-back" aria-pressed="false">⟲ Спина</button>
+						<button type="button" class="wcd-chip" id="wcd-reset">⌖ Сброс</button>
+					</div>
+				</div>
+			</section>
+
+			<aside class="wcd-info-col">
+				<section class="wcd-card">
+					<div class="wcd-card-head">
+						<h2>Характеристики (Ранг 30)</h2>
+						{primeStats && <span class="wcd-badge">База / {primeStats.name}</span>}
+					</div>
+
+					<table class="wcd-table">
+						<thead>
+							<tr>
+								<th>Параметр</th>
+								<th>{tg.name}</th>
+								{primeStats && <th>{primeStats.name}</th>}
+							</tr>
+						</thead>
+						<tbody>
+							<tr>
+								<td>Здоровье</td>
+								<td><strong>{baseStats.health}</strong></td>
+								{
+									primeStats && (
+										<td>
+											<strong>{primeStats.health}</strong>{' '}
+											<small>{fmtDelta(primeStats.health, baseStats.health)}</small>
+										</td>
+									)
+								}
+							</tr>
+							<tr>
+								<td>Щиты</td>
+								<td><strong>{baseStats.shields}</strong></td>
+								{
+									primeStats && (
+										<td>
+											<strong>{primeStats.shields}</strong>{' '}
+											<small>{fmtDelta(primeStats.shields, baseStats.shields)}</small>
+										</td>
+									)
+								}
+							</tr>
+							<tr>
+								<td>Броня</td>
+								<td><strong>{baseStats.armor}</strong></td>
+								{
+									primeStats && (
+										<td>
+											<strong>{primeStats.armor}</strong>{' '}
+											<small>{fmtDelta(primeStats.armor, baseStats.armor)}</small>
+										</td>
+									)
+								}
+							</tr>
+							<tr>
+								<td>Энергия</td>
+								<td><strong>{baseStats.energy}</strong></td>
+								{
+									primeStats && (
+										<td>
+											<strong>{primeStats.energy}</strong>{' '}
+											<small>{fmtDelta(primeStats.energy, baseStats.energy)}</small>
+										</td>
+									)
+								}
+							</tr>
+							<tr>
+								<td>Скорость бега</td>
+								<td><strong>{baseStats.sprint}</strong></td>
+								{primeStats && <td><strong>{primeStats.sprint}</strong></td>}
+							</tr>
+							<tr>
+								<td>Полярность ауры</td>
+								<td><strong>{baseStats.aura}</strong></td>
+								{primeStats && <td><strong>{primeStats.aura}</strong></td>}
+							</tr>
+							<tr>
+								<td>Полярности слотов</td>
+								<td><strong>{baseStats.polarities}</strong></td>
+								{primeStats && <td><strong>{primeStats.polarities}</strong></td>}
+							</tr>
+						</tbody>
+					</table>
+				</section>
+
+				<section class="wcd-card">
+					<div class="wcd-card-head">
+						<h2>Способности</h2>
+						<span>{ruTitle}</span>
+					</div>
+					<ol class="wcd-abilities">
+						{
+							abilityNames.map((ab, i) => (
+								<li>
+									<span class="wcd-ab-idx">{i + 1}</span>
+									<div>
+										<strong>{ab}</strong>
+										<small>Слот {i + 1}</small>
+									</div>
+								</li>
+							))
+						}
+					</ol>
+				</section>
+
+				<section class="wcd-card wcd-card--links">
+					<h2>Полезные разделы</h2>
+					<div class="wcd-links-grid">
+						<a href={withBase(`/arsenal/?frame=${slug}`)}>Настроить окрас и EHP в Арсенале →</a>
+						<a href={withBase('/star-chart/')}>Звёздная карта и циклы миров →</a>
+						<a href={withBase('/#builds')}>Сборки и выбор игроков →</a>
+						<a href={withBase('/#market')}>Рынок Prime-сетов и цены →</a>
+					</div>
+					<p class="wcd-note">
+						3D-геометрия: {tg.name} (TennoGen SDK © Digital Extremes Ltd., {tg.slots.join(', ') || 'body, helmet'},{' '}
+						{tg.fullPbr ? 'Full PBR' : 'Normal + Emissive + TintMask'}).
+					</p>
+				</section>
+			</aside>
+		</div>
+	</main>
+
+	<HudWorkspaceModals />
+</div>
+
+<script>
+	import {
+		mountArsenalStage,
+		FASHION_PRESETS,
+		FALLBACK_SCULPT_PALETTE,
+		type ArsenalStageHandle,
+		type FashionPalette,
+	} from './ArsenalStage3D';
+
+	const root = document.querySelector<HTMLElement>('.wcd-page');
+	const slug = root?.dataset.dossierSlug || 'ash';
+	const baseUrl = root?.dataset.base || '/';
+	const host = document.getElementById('wcd-3d-host');
+	const loader = document.getElementById('wcd-3d-loader');
+	const isFullPbr = root?.textContent?.includes('FULL PBR') ?? true;
+
+	let stage: ArsenalStageHandle | null = null;
+	if (host) {
+		stage = mountArsenalStage({
+			host,
+			baseUrl,
+			initialFrame: slug,
+			onLoadProgress: (pct) => {
+				if (!loader) return;
+				loader.hidden = pct === null;
+				if (pct !== null) loader.textContent = `Загрузка 3D-модели… ${pct}%`;
+			},
+			onFrameLoaded: () => {
+				if (loader) loader.hidden = true;
+			},
+		});
+		if (!isFullPbr) {
+			stage?.setColors({ ...FALLBACK_SCULPT_PALETTE });
+		}
+		window.addEventListener('pagehide', (e) => {
+			if (!e.persisted) stage?.dispose();
+		});
+	}
+
+	document.querySelectorAll<HTMLElement>('[data-wcd-preset]').forEach((btn) => {
+		btn.addEventListener('click', () => {
+			const id = btn.dataset.wcdPreset;
+			if (!id || !stage) return;
+			document.querySelectorAll<HTMLElement>('[data-wcd-preset]').forEach((b) => {
+				b.classList.toggle('is-active', b === btn);
+			});
+			const pal: FashionPalette =
+				id === 'original'
+					? isFullPbr
+						? { ...FASHION_PRESETS[0] }
+						: { ...FALLBACK_SCULPT_PALETTE }
+					: { ...(FASHION_PRESETS.find((p) => p.id === id) ?? FASHION_PRESETS[0]) };
+			stage.setColors(pal);
+		});
+	});
+
+	const bindToggle = (id: string, cb: (next: boolean) => void) => {
+		const el = document.getElementById(id);
+		el?.addEventListener('click', () => {
+			const next = el.getAttribute('aria-pressed') !== 'true';
+			el.setAttribute('aria-pressed', String(next));
+			el.classList.toggle('is-active', next);
+			cb(next);
+		});
+	};
+
+	bindToggle('wcd-att-syandana', (v) => stage?.setAttachment('syandana', v));
+	bindToggle('wcd-att-blade', (v) => stage?.setAttachment('blade', v));
+	bindToggle('wcd-spin', (v) => stage?.setAutoSpin(v));
+
+	const headBtn = document.getElementById('wcd-view-head');
+	const backBtn = document.getElementById('wcd-view-back');
+	headBtn?.addEventListener('click', () => {
+		const on = headBtn.getAttribute('aria-pressed') !== 'true';
+		headBtn.setAttribute('aria-pressed', String(on));
+		headBtn.classList.toggle('is-active', on);
+		backBtn?.setAttribute('aria-pressed', 'false');
+		backBtn?.classList.remove('is-active');
+		stage?.setCameraView(on ? 'head' : 'full');
+	});
+	backBtn?.addEventListener('click', () => {
+		const on = backBtn.getAttribute('aria-pressed') !== 'true';
+		backBtn.setAttribute('aria-pressed', String(on));
+		backBtn.classList.toggle('is-active', on);
+		headBtn?.setAttribute('aria-pressed', 'false');
+		headBtn?.classList.remove('is-active');
+		stage?.setCameraView(on ? 'back' : 'full');
+	});
+	document.getElementById('wcd-reset')?.addEventListener('click', () => {
+		headBtn?.setAttribute('aria-pressed', 'false');
+		headBtn?.classList.remove('is-active');
+		backBtn?.setAttribute('aria-pressed', 'false');
+		backBtn?.classList.remove('is-active');
+		stage?.resetCamera();
+	});
+</script>
+
+<style>
+	.wcd-page {
+		min-height: 100svh;
+		background: var(--bg, #eef2f7);
+		color: var(--ink, #111827);
+		font-family: var(--sans, 'Inter', sans-serif);
+	}
+	.wcd-shell {
+		max-width: 1320px;
+		margin: 0 auto;
+		padding: 1.25rem clamp(1rem, 3vw, 2.2rem) 3rem;
+	}
+	.wcd-crumbs {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin-bottom: 1.1rem;
+		font-size: 0.86rem;
+	}
+	.wcd-back,
+	.wcd-nav-pair a {
+		color: var(--accent, #b91c1c);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.wcd-nav-pair {
+		display: flex;
+		align-items: center;
+		gap: 0.9rem;
+		color: var(--muted, #64748b);
+	}
+	.wcd-hero {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-bottom: 1.25rem;
+		border-bottom: 1px solid var(--line, #cbd5e1);
+		margin-bottom: 1.4rem;
+	}
+	.wcd-eyebrow {
+		font-family: 'JetBrains Mono', monospace;
+		font-size: 0.74rem;
+		letter-spacing: 0.08em;
+		color: var(--muted, #64748b);
+		display: block;
+		margin-bottom: 0.35rem;
+	}
+	.wcd-hero h1 {
+		margin: 0;
+		font-family: 'Exo 2', sans-serif;
+		font-size: clamp(1.65rem, 3vw, 2.45rem);
+		line-height: 1.1;
+	}
+	.wcd-hero h1 span {
+		color: var(--muted, #64748b);
+		font-weight: 500;
+		font-size: 0.78em;
+	}
+	.wcd-lead {
+		margin: 0.5rem 0 0;
+		max-width: 64ch;
+		color: var(--muted, #475569);
+		font-size: 0.95rem;
+	}
+	.wcd-hero-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+	}
+	.wcd-cta {
+		padding: 0.62rem 1rem;
+		border: 1px solid var(--line, #cbd5e1);
+		background: var(--surface, #fff);
+		color: inherit;
+		font-weight: 600;
+		font-size: 0.88rem;
+		text-decoration: none;
+	}
+	.wcd-cta.is-primary {
+		background: var(--ink, #111827);
+		color: var(--surface, #fff);
+		border-color: var(--ink, #111827);
+	}
+	.wcd-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+		gap: 1.4rem;
+		align-items: start;
+	}
+	.wcd-stage-card,
+	.wcd-card {
+		background: var(--surface, #fff);
+		border: 1px solid var(--line, #cbd5e1);
+		padding: 1rem;
+	}
+	.wcd-stage-viewport {
+		position: relative;
+		height: clamp(360px, 56vh, 560px);
+		background: radial-gradient(circle at 50% 42%, #18273c 0%, #09111d 72%);
+		border: 1px solid #334155;
+		overflow: hidden;
+	}
+	.wcd-3d-host {
+		position: absolute;
+		inset: 0;
+	}
+	.wcd-loader {
+		position: absolute;
+		inset: auto 1rem 1rem;
+		padding: 0.45rem 0.7rem;
+		background: #0f172ad9;
+		color: #e2e8f0;
+		font-size: 0.78rem;
+		pointer-events: none;
+	}
+	.wcd-controls {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		margin-top: 0.75rem;
+	}
+	.wcd-preset-row,
+	.wcd-tool-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.wcd-chip {
+		border: 1px solid var(--line, #cbd5e1);
+		background: var(--soft, #f1f5f9);
+		color: inherit;
+		padding: 0.32rem 0.6rem;
+		font-size: 0.78rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.wcd-chip.is-active {
+		background: var(--ink, #111827);
+		color: var(--surface, #fff);
+		border-color: var(--ink, #111827);
+	}
+	.wcd-info-col {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.wcd-card-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.6rem;
+		margin-bottom: 0.75rem;
+	}
+	.wcd-card h2 {
+		margin: 0;
+		font-family: 'Exo 2', sans-serif;
+		font-size: 1.08rem;
+	}
+	.wcd-badge {
+		font-size: 0.74rem;
+		color: var(--accent, #b91c1c);
+		font-weight: 700;
+	}
+	.wcd-table {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.88rem;
+	}
+	.wcd-table th,
+	.wcd-table td {
+		padding: 0.48rem 0.4rem;
+		border-bottom: 1px solid var(--line, #e2e8f0);
+		text-align: left;
+	}
+	.wcd-table small {
+		color: #059669;
+		font-weight: 700;
+	}
+	.wcd-abilities {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.55rem;
+	}
+	.wcd-abilities li {
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+		padding: 0.5rem 0.65rem;
+		background: var(--soft, #f8fafc);
+		border: 1px solid var(--line, #e2e8f0);
+	}
+	.wcd-ab-idx {
+		width: 28px;
+		height: 28px;
+		display: grid;
+		place-items: center;
+		font-weight: 800;
+		font-family: 'JetBrains Mono', monospace;
+		background: var(--ink, #111827);
+		color: var(--surface, #fff);
+		flex: none;
+	}
+	.wcd-abilities strong {
+		display: block;
+		font-size: 0.92rem;
+	}
+	.wcd-abilities small {
+		color: var(--muted, #64748b);
+		font-size: 0.76rem;
+	}
+	.wcd-links-grid {
+		display: grid;
+		gap: 0.45rem;
+		margin-top: 0.6rem;
+	}
+	.wcd-links-grid a {
+		color: var(--accent, #b91c1c);
+		text-decoration: none;
+		font-weight: 600;
+		font-size: 0.88rem;
+	}
+	.wcd-note {
+		margin: 0.85rem 0 0;
+		font-size: 0.76rem;
+		color: var(--muted, #64748b);
+	}
+	@media (max-width: 960px) {
+		.wcd-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

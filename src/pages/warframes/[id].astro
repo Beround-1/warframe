@@ -4,23 +4,36 @@ import '@fontsource/orbitron/600.css';
 import '@fontsource/orbitron/700.css';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
+import '../../styles/terminal.css';
+import '../../styles/terminal-mobile.css';
 import WarframeDossierLanding from '../../components/WarframeDossierLanding.astro';
+import WarframeCatalogDossier from '../../components/WarframeCatalogDossier.astro';
 import { WARFRAMES, WARFRAME_ORDER, type WarframeId } from '../../data/warframes';
+import { catalogMetaBySlug, orderedTennoFrames } from '../../data/tennogenCatalogMeta';
 import { withBase } from '../../utils/url';
 
 export function getStaticPaths() {
-	return WARFRAME_ORDER.map((id) => ({
-		params: { id },
-		props: { frameId: id },
+	const starterSet = new Set<string>(WARFRAME_ORDER);
+	return orderedTennoFrames.map((tg) => ({
+		params: { id: tg.slug },
+		props: { frameId: tg.slug, isStarter: starterSet.has(tg.slug) },
 	}));
 }
 
 interface Props {
-	frameId: WarframeId;
+	frameId: string;
+	isStarter: boolean;
 }
 
-const { frameId } = Astro.props;
-const wf = WARFRAMES[frameId];
+const { frameId, isStarter } = Astro.props;
+const starterWf = isStarter ? WARFRAMES[frameId as WarframeId] : null;
+const meta = catalogMetaBySlug.get(frameId)!;
+const ruName = starterWf ? starterWf.ruName : meta.baseRec?.ru || meta.tennogen.name;
+const titleName = starterWf ? starterWf.name : meta.tennogen.name;
+const pageTitle = `${titleName} (${ruName}) — Досье Варфрейма | Warframe Wiki`;
+const pageDesc = starterWf
+	? `${starterWf.name} (${starterWf.ruName}): где добыть чертежи (${starterWf.dossier.acquisition.planetNode}), лор происхождения, характеристики, способности, аугменты, билд и вариации.`
+	: `${titleName} (${ruName}): характеристики 30-го ранга, сравнение с Prime, способности, полярности и интерактивная 3D-модель TennoGen.`;
 ---
 
 <!doctype html>
@@ -28,11 +41,8 @@ const wf = WARFRAMES[frameId];
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>{wf.name} ({wf.ruName}) — Досье Варфрейма | Warframe Wiki</title>
-		<meta
-			name="description"
-			content={`${wf.name} (${wf.ruName}): где добыть чертежи (${wf.dossier.acquisition.planetNode}), лор происхождения, характеристики, способности, аугменты, билд и вариации.`}
-		/>
+		<title>{pageTitle}</title>
+		<meta name="description" content={pageDesc} />
 		<link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
 		<script is:inline>
 			(() => {
@@ -52,7 +62,13 @@ const wf = WARFRAMES[frameId];
 			})();
 		</script>
 	</head>
-	<body data-wf-frame-accent-json={JSON.stringify(wf.dossier.palette)}>
-		<WarframeDossierLanding frameId={frameId} />
+	<body data-wf-frame-accent-json={starterWf ? JSON.stringify(starterWf.dossier.palette) : undefined}>
+		{
+			isStarter ? (
+				<WarframeDossierLanding frameId={frameId as WarframeId} />
+			) : (
+				<WarframeCatalogDossier slug={frameId} />
+			)
+		}
 	</body>
 </html>
