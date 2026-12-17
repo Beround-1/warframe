@@ -12,6 +12,7 @@ import {
 	Orbit,
 	Settings2,
 	Shield,
+	Sparkles,
 	Store,
 	Sun,
 	X,
@@ -33,6 +34,7 @@ export function SiteHeader({ active, rootBase = false }: { active: string; rootB
 		['desk', tabHref('desk'), names.desk, BriefcaseBusiness, undefined],
 		['star-chart', withBase('/star-chart/'), 'Карта', Compass, 'Звёздная карта и циклы миров'],
 		['arsenal', withBase('/arsenal/'), 'Арсенал', Shield, undefined],
+		['glyphs', withBase('/glyphs/'), 'Глифы', Sparkles, 'Бесплатные промокоды и глифы авторов'],
 		['wiki', withBase('/wiki/'), 'Кодекс', BookOpen, undefined],
 	] as const;
 

@@ -209,7 +209,7 @@
 }
 .top nav {
 	height: 100%;
-	gap: clamp(10px, 1.4vw, 24px);
+	gap: clamp(8px, 1.08vw, 21px);
 }
 .top nav a {
 	height: 100%;
