@@ -107,6 +107,7 @@ const simMods = [
 			id="os-shell"
 			data-active-frame="excalibur"
 			data-active-mode="roster"
+			data-base={withBase('/')}
 			data-roster={JSON.stringify(serializedRoster)}
 		>
 			<div class="os-bezel">
@@ -161,6 +162,7 @@ const simMods = [
 
 						<nav class="os-top-actions" aria-label="Быстрые модули интерфейса">
 							<a class="os-top-btn" href={withBase('/')}>Сегодня</a>
+							<a class="os-top-btn" href={withBase('/star-chart/')}>Карта</a>
 							<button type="button" class="os-top-btn is-active" data-menu-action="roster">
 								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 									<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
@@ -261,9 +263,10 @@ const simMods = [
 							</div>
 						</aside>
 
-						<!-- ЦЕНТРАЛЬНАЯ СЦЕНА: МОДЕЛЬ ВАРФРЕЙМА + ПЕРЕКЛЮЧАТЕЛЬ ФРЕЙМОВ -->
-						<section class="os-center-stage" aria-label="3D-предпросмотр варфрейма">
+						<!-- ЦЕНТРАЛЬНАЯ СЦЕНА: 3D-СТЕНД ВАРФРЕЙМА + ФЭШН-ФРЕЙМ + ПЕРЕКЛЮЧАТЕЛЬ -->
+						<section class="os-center-stage" id="os-center-stage" aria-label="3D-предпросмотр варфрейма">
 							<div class="os-model-glow" aria-hidden="true"></div>
+							<div class="os-3d-host" id="os-3d-host" aria-label="Интерактивный 3D-стенд варфрейма"></div>
 
 							<div class="os-model-layer" id="os-model-layer">
 								<Image
@@ -292,7 +295,40 @@ const simMods = [
 								/>
 							</div>
 
-							<!-- Мини-переключатель стартовых фреймов внизу центра (как миниатюры из Image 1) -->
+							<div class="os-fashion-bar" id="os-fashion-bar" aria-label="Палитра Фэшн-фрейма и камера 3D">
+								<div class="os-fashion-presets" role="group" aria-label="Пресеты окраса">
+									<button type="button" class="os-fashion-chip is-active" data-fashion-preset="classic">
+										Классика
+									</button>
+									<button type="button" class="os-fashion-chip" data-fashion-preset="orokin-prime">
+										Орокин Прайм
+									</button>
+									<button type="button" class="os-fashion-chip" data-fashion-preset="umbra">
+										Умбра
+									</button>
+									<button type="button" class="os-fashion-chip" data-fashion-preset="void">
+										Бездна
+									</button>
+								</div>
+								<div class="os-fashion-tools">
+									<label class="os-color-chip" title="Основной цвет корпуса">
+										<input type="color" id="os-pick-primary" value="#c4cad2" />
+										<span>Корпус</span>
+									</label>
+									<label class="os-color-chip" title="Цвет энергии и свечения">
+										<input type="color" id="os-pick-energy" value="#4be3ff" />
+										<span>Энергия</span>
+									</label>
+									<button type="button" class="os-stage-btn is-active" id="os-3d-spin" title="Автовращение 3D-модели" aria-pressed="true">
+										↻
+									</button>
+									<button type="button" class="os-stage-btn" id="os-3d-reset" title="Сброс ракурса камеры">
+										⌖
+									</button>
+								</div>
+							</div>
+
+							<!-- Мини-переключатель стартовых фреймов внизу центра -->
 							<div class="os-frame-switcher" role="group" aria-label="Выбор варфрейма">
 								{
 									WARFRAME_ORDER.map((id) => {
@@ -355,6 +391,14 @@ const simMods = [
 									<div class="os-meta-row">
 										<span>ПАССИВКА</span>
 										<strong id="os-wf-passive">{initial.dossier.passive.name}</strong>
+									</div>
+									<div class="os-meta-row">
+										<span>РЫНОК (PRIME)</span>
+										<strong id="os-wf-market">Эксклюзив Founders (Умбра — квест)</strong>
+									</div>
+									<div class="os-meta-row">
+										<span>ЦЕТУС / КАРТА</span>
+										<a href={withBase('/star-chart/')} class="os-meta-link" id="os-wf-cetus">Звёздная карта →</a>
 									</div>
 								</div>
 
@@ -512,6 +556,15 @@ const simMods = [
 
 		<script>
 			import {
+				mountArsenalStage,
+				FASHION_PRESETS,
+				FRAME_DEFAULT_PALETTES,
+				type ArsenalFrameId,
+				type ArsenalStageHandle,
+				type FashionPalette,
+			} from '../components/ArsenalStage3D';
+			import { cetusCycleAt, metrics, type Feed } from '../utils/tenno';
+			import {
 				formatUtcWeeklyCountdown,
 				playHudTone,
 				type AccentPreset,
@@ -558,8 +611,82 @@ const simMods = [
 				: {};
 
 			const frameIds = ['excalibur', 'mag', 'volt'];
-			let currentFrameId = 'excalibur';
+			let currentFrameId: ArsenalFrameId = 'excalibur';
 			let activeMods = new Set<string>();
+			let activePresetId = 'classic';
+			let currentPalette: FashionPalette = { ...FRAME_DEFAULT_PALETTES.excalibur };
+			let autoSpinEnabled = true;
+			let liveFeed: Feed | null = null;
+
+			const centerStage = document.getElementById('os-center-stage');
+			const stageHost = document.getElementById('os-3d-host');
+			const pickPrimary = document.getElementById('os-pick-primary') as HTMLInputElement | null;
+			const pickEnergy = document.getElementById('os-pick-energy') as HTMLInputElement | null;
+			const spinBtn = document.getElementById('os-3d-spin');
+			const resetCamBtn = document.getElementById('os-3d-reset');
+
+			function syncColorInputs(pal: FashionPalette) {
+				if (pickPrimary) pickPrimary.value = pal.primary;
+				if (pickEnergy) pickEnergy.value = pal.energy;
+			}
+
+			function resolvePresetPalette(presetId: string, frameId: ArsenalFrameId): FashionPalette {
+				if (presetId === 'classic') {
+					return { ...FRAME_DEFAULT_PALETTES[frameId] };
+				}
+				const found = FASHION_PRESETS.find((p) => p.id === presetId);
+				return found
+					? { primary: found.primary, secondary: found.secondary, trim: found.trim, energy: found.energy }
+					: { ...FRAME_DEFAULT_PALETTES[frameId] };
+			}
+
+			const stage3d: ArsenalStageHandle | null = stageHost
+				? mountArsenalStage({
+						host: stageHost,
+						baseUrl: shell?.dataset.base || '/',
+						initialFrame: 'excalibur',
+						onFallback: () => {
+							centerStage?.classList.remove('has-3d');
+						},
+					})
+				: null;
+
+			if (stage3d) {
+				centerStage?.classList.add('has-3d');
+				syncColorInputs(currentPalette);
+			}
+
+			function updateLiveMetadata(frameId: ArsenalFrameId) {
+				const marketEl = document.getElementById('os-wf-market');
+				if (marketEl) {
+					if (frameId === 'excalibur') {
+						marketEl.textContent = 'Эксклюзив Founders (Умбра — квест)';
+					} else {
+						const slug = frameId === 'mag' ? 'mag_prime_set' : 'volt_prime_set';
+						const label = frameId === 'mag' ? 'Mag Prime' : 'Volt Prime';
+						const entry = liveFeed?.market?.closed?.[slug];
+						const stat = entry ? metrics(entry, 7, Date.now()) : undefined;
+						marketEl.textContent = stat?.price
+							? `~${Math.round(stat.price)} пл (${label} сет)`
+							: liveFeed
+								? `${label} (прайм-хранилище)`
+								: 'Загрузка цены…';
+					}
+				}
+
+				const cetusEl = document.getElementById('os-wf-cetus');
+				if (cetusEl) {
+					const cetus = cetusCycleAt(liveFeed?.world?.data?.cetus, Date.now());
+					if (cetus) {
+						const mins = Math.max(1, Math.round((cetus.expiry - Date.now()) / 60000));
+						cetusEl.textContent = cetus.isDay
+							? `День на Равнинах (${mins}м) • Карта →`
+							: `Ночь • Эйдолоны (${mins}м) • Карта →`;
+					} else {
+						cetusEl.textContent = 'Звёздная карта →';
+					}
+				}
+			}
 
 			function updateCalculator() {
 				const wf = roster[currentFrameId];
@@ -595,8 +722,17 @@ const simMods = [
 			function selectFrame(id: string, silent = false) {
 				const wf = roster[id];
 				if (!wf || !shell) return;
-				currentFrameId = id;
+				const frameKey = id as ArsenalFrameId;
+				currentFrameId = frameKey;
 				shell.dataset.activeFrame = id;
+
+				stage3d?.setFrame(frameKey);
+				if (activePresetId === 'classic') {
+					currentPalette = resolvePresetPalette('classic', frameKey);
+					syncColorInputs(currentPalette);
+					stage3d?.setColors(currentPalette);
+				}
+				updateLiveMetadata(frameKey);
 
 				if (!silent) playHudTone('confirm');
 
@@ -774,6 +910,65 @@ const simMods = [
 				playHudTone('toggle');
 				updateCalculator();
 			});
+
+			// Фэшн-фрейм палитра, выбор цвета и управление 3D-камерой
+			document.querySelectorAll<HTMLElement>('[data-fashion-preset]').forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const presetId = btn.dataset.fashionPreset;
+					if (!presetId) return;
+					activePresetId = presetId;
+					document.querySelectorAll<HTMLElement>('[data-fashion-preset]').forEach((b) => {
+						b.classList.toggle('is-active', b.dataset.fashionPreset === presetId);
+					});
+					currentPalette = resolvePresetPalette(presetId, currentFrameId);
+					syncColorInputs(currentPalette);
+					stage3d?.setColors(currentPalette);
+					playHudTone('confirm');
+				});
+			});
+
+			const applyCustomPick = () => {
+				activePresetId = 'custom';
+				document.querySelectorAll<HTMLElement>('[data-fashion-preset]').forEach((b) => {
+					b.classList.remove('is-active');
+				});
+				currentPalette = {
+					...currentPalette,
+					primary: pickPrimary?.value || currentPalette.primary,
+					energy: pickEnergy?.value || currentPalette.energy,
+				};
+				stage3d?.setColors(currentPalette);
+			};
+
+			pickPrimary?.addEventListener('input', applyCustomPick);
+			pickEnergy?.addEventListener('input', applyCustomPick);
+
+			spinBtn?.addEventListener('click', () => {
+				autoSpinEnabled = !autoSpinEnabled;
+				spinBtn.classList.toggle('is-active', autoSpinEnabled);
+				spinBtn.setAttribute('aria-pressed', String(autoSpinEnabled));
+				stage3d?.setAutoSpin(autoSpinEnabled);
+				playHudTone('toggle');
+			});
+
+			resetCamBtn?.addEventListener('click', () => {
+				stage3d?.resetCamera();
+				playHudTone('click');
+			});
+
+			// Живые данные (/api/tenno): цены Prime-сетов и фаза Цетуса
+			const apiBase = shell?.dataset.base || '/';
+			const apiUrl = `${apiBase.endsWith('/') ? apiBase : `${apiBase}/`}api/tenno`;
+			fetch(apiUrl, { headers: { accept: 'application/json' } })
+				.then((res) => (res.ok ? res.json() : null))
+				.then((payload) => {
+					if (!payload) return;
+					liveFeed = payload as Feed;
+					updateLiveMetadata(currentFrameId);
+				})
+				.catch(() => {});
+
+			updateLiveMetadata(currentFrameId);
 
 			// Кнопка цикличной смены фрейма в подсказках
 			document.getElementById('os-hint-next')?.addEventListener('click', () => {
@@ -1412,11 +1607,35 @@ const simMods = [
 				position: absolute;
 				width: 400px;
 				height: 400px;
-				top: 44%;
+				top: 42%;
 				left: 50%;
 				transform: translate(-50%, -50%);
 				border-radius: 999px;
 				background: radial-gradient(circle, var(--wf-accent-glow, rgba(225, 29, 72, 0.2)) 0%, transparent 66%);
+				pointer-events: none;
+			}
+
+			.os-3d-host {
+				position: absolute;
+				inset: -14px -26px 102px;
+				z-index: 2;
+				opacity: 0;
+				pointer-events: none;
+				transition: opacity 0.25s ease;
+			}
+
+			.os-center-stage.has-3d .os-3d-host {
+				opacity: 1;
+				pointer-events: auto;
+				cursor: grab;
+			}
+
+			.os-center-stage.has-3d .os-3d-host:active {
+				cursor: grabbing;
+			}
+
+			.os-center-stage.has-3d .os-model-layer {
+				opacity: 0;
 				pointer-events: none;
 			}
 
@@ -1428,7 +1647,112 @@ const simMods = [
 				justify-content: center;
 				pointer-events: none;
 				transform: translate3d(calc(var(--px, 0) * 14px), calc(var(--py, 0) * 8px), 0);
-				transition: transform 0.18s ease-out;
+				transition: transform 0.18s ease-out, opacity 0.25s ease;
+			}
+
+			/* Фэшн-фрейм панель окраса и 3D-управления */
+			.os-fashion-bar {
+				position: relative;
+				z-index: 4;
+				width: 100%;
+				max-width: 470px;
+				margin-bottom: 0.42rem;
+				padding: 0.32rem 0.45rem;
+				border: 1px solid var(--os-border);
+				background: var(--os-surface);
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.35rem;
+			}
+
+			.os-fashion-presets {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.24rem;
+			}
+
+			.os-fashion-chip {
+				border: 1px solid var(--os-border);
+				background: var(--os-surface-soft);
+				color: var(--os-ink);
+				font-family: var(--os-font-mono);
+				font-size: 0.62rem;
+				font-weight: 700;
+				padding: 0.2rem 0.45rem;
+				cursor: pointer;
+				transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+			}
+
+			.os-fashion-chip:hover {
+				border-color: var(--wf-accent, #e11d48);
+			}
+
+			.os-fashion-chip.is-active {
+				background: var(--os-ink);
+				color: var(--os-surface);
+				border-color: var(--wf-accent, #e11d48);
+			}
+
+			.os-fashion-tools {
+				display: flex;
+				align-items: center;
+				gap: 0.28rem;
+			}
+
+			.os-color-chip {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.26rem;
+				padding: 0.14rem 0.36rem;
+				border: 1px solid var(--os-border);
+				background: var(--os-surface-soft);
+				font-family: var(--os-font-mono);
+				font-size: 0.6rem;
+				color: var(--os-ink);
+				cursor: pointer;
+			}
+
+			.os-color-chip input[type='color'] {
+				width: 14px;
+				height: 14px;
+				padding: 0;
+				border: none;
+				background: none;
+				cursor: pointer;
+			}
+
+			.os-stage-btn {
+				width: 24px;
+				height: 24px;
+				border: 1px solid var(--os-border);
+				background: var(--os-surface-soft);
+				color: var(--os-ink);
+				font-size: 0.78rem;
+				line-height: 1;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				cursor: pointer;
+			}
+
+			.os-stage-btn.is-active {
+				background: var(--os-ink);
+				color: var(--os-surface);
+				border-color: var(--wf-accent, #e11d48);
+			}
+
+			.os-meta-link {
+				color: var(--wf-accent, #e11d48);
+				font-family: var(--os-font-mono);
+				font-size: 0.7rem;
+				font-weight: 700;
+				text-decoration: none;
+			}
+
+			.os-meta-link:hover {
+				text-decoration: underline;
 			}
 
 			.os-model-img {
@@ -2006,11 +2330,19 @@ const simMods = [
 
 				.os-center-stage {
 					order: -1;
-					min-height: 390px;
+					min-height: 440px;
+				}
+
+				.os-3d-host {
+					inset: 0 0 112px;
 				}
 
 				.os-model-layer {
-					inset: 0 0 60px;
+					inset: 0 0 102px;
+				}
+
+				.os-fashion-bar {
+					justify-content: center;
 				}
 
 				.os-model-img {

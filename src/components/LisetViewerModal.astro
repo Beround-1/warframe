@@ -195,6 +195,7 @@ const rotationsUrl = withBase('/worlds/planet-rotations/');
 				}
 			);
 
+			const shipPivot = new THREE.Group();
 			const ship = gltf.scene;
 			const box = new THREE.Box3().setFromObject(ship);
 			const center = box.getCenter(new THREE.Vector3());
@@ -205,15 +206,107 @@ const rotationsUrl = withBase('/worlds/planet-rotations/');
 			const scale = 12 / maxDim;
 			ship.scale.setScalar(scale);
 			ship.rotation.y = Math.PI * 0.22;
-			scene.add(ship);
+			shipPivot.add(ship);
+			scene.add(shipPivot);
+
+			// Мягкая текстура свечения двигателей Бездны
+			const thrusterCanvas = document.createElement('canvas');
+			thrusterCanvas.width = 64;
+			thrusterCanvas.height = 64;
+			const tCtx = thrusterCanvas.getContext('2d');
+			if (tCtx) {
+				const grad = tCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+				grad.addColorStop(0, 'rgba(225, 252, 255, 1)');
+				grad.addColorStop(0.35, 'rgba(66, 226, 255, 0.85)');
+				grad.addColorStop(1, 'rgba(56, 217, 245, 0)');
+				tCtx.fillStyle = grad;
+				tCtx.fillRect(0, 0, 64, 64);
+			}
+			const thrusterTex = new THREE.CanvasTexture(thrusterCanvas);
+			thrusterTex.colorSpace = THREE.SRGBColorSpace;
+			const thrusterSprites: import('three').Sprite[] = [];
+
+			// Ищем эмиссивные кормовые элементы Лисеты; при отсутствии ставим парные сопла на корме
+			const aftTargets: import('three').Vector3[] = [];
+			ship.updateMatrixWorld(true);
+			ship.traverse((obj) => {
+				if (!(obj instanceof THREE.Mesh)) return;
+				const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+				const isEmissive = mats.some(
+					(m) => m instanceof THREE.MeshStandardMaterial && (m.emissive?.r + m.emissive?.g + m.emissive?.b > 0.25)
+				);
+				if (isEmissive) {
+					const mBox = new THREE.Box3().setFromObject(obj);
+					const mCenter = mBox.getCenter(new THREE.Vector3());
+					if (mCenter.length() > 0.8) {
+						aftTargets.push(mCenter);
+					}
+				}
+			});
+			const spriteAnchors =
+				aftTargets.length >= 2
+					? aftTargets.slice(0, 2)
+					: [new THREE.Vector3(-1.8, -0.2, -3.2), new THREE.Vector3(1.8, -0.2, -3.2)];
+			for (const anchor of spriteAnchors) {
+				const sMat = new THREE.SpriteMaterial({
+					map: thrusterTex,
+					color: 0x74eeff,
+					transparent: true,
+					opacity: 0.78,
+					blending: THREE.AdditiveBlending,
+					depthWrite: false,
+				});
+				const sprite = new THREE.Sprite(sMat);
+				sprite.position.copy(anchor);
+				sprite.scale.set(2.1, 2.1, 1);
+				shipPivot.add(sprite);
+				thrusterSprites.push(sprite);
+			}
+
+			// Орбитальная Земля на заднем плане ангара
+			const earthGroup = new THREE.Group();
+			earthGroup.position.set(-19, -11.5, -34);
+			const earthGeom = new THREE.SphereGeometry(18, 44, 30);
+			const earthMat = new THREE.MeshStandardMaterial({
+				color: 0x8cc8ff,
+				roughness: 0.82,
+				metalness: 0.08,
+			});
+			const earthTexUrl = modelUrl.replace(/models\/liset_prime\.glb.*$/, 'textures/planets/earth_day.jpg');
+			new THREE.TextureLoader().load(
+				earthTexUrl,
+				(tex) => {
+					tex.colorSpace = THREE.SRGBColorSpace;
+					earthMat.map = tex;
+					earthMat.color.setHex(0xffffff);
+					earthMat.needsUpdate = true;
+				},
+				undefined,
+				() => {}
+			);
+			const earthMesh = new THREE.Mesh(earthGeom, earthMat);
+			earthMesh.rotation.z = 0.36;
+			earthGroup.add(earthMesh);
+
+			const atmoGeom = new THREE.SphereGeometry(18.55, 36, 24);
+			const atmoMat = new THREE.MeshBasicMaterial({
+				color: 0x4cc3ff,
+				transparent: true,
+				opacity: 0.14,
+				side: THREE.BackSide,
+				blending: THREE.AdditiveBlending,
+				depthWrite: false,
+			});
+			earthGroup.add(new THREE.Mesh(atmoGeom, atmoMat));
+			scene.add(earthGroup);
 
 			// Лёгкое звёздное поле вокруг корабля
-			const starCount = 260;
+			const starCount = 280;
 			const starPos = new Float32Array(starCount * 3);
 			for (let i = 0; i < starCount; i++) {
-				starPos[i * 3] = (Math.random() - 0.5) * 65;
-				starPos[i * 3 + 1] = (Math.random() - 0.5) * 40;
-				starPos[i * 3 + 2] = (Math.random() - 0.5) * 65;
+				starPos[i * 3] = (Math.random() - 0.5) * 70;
+				starPos[i * 3 + 1] = (Math.random() - 0.5) * 44;
+				starPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
 			}
 			const starGeom = new THREE.BufferGeometry();
 			starGeom.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
@@ -221,21 +314,21 @@ const rotationsUrl = withBase('/worlds/planet-rotations/');
 				color: 0xbfefff,
 				size: 0.16,
 				transparent: true,
-				opacity: 0.72,
+				opacity: 0.75,
 			});
 			scene.add(new THREE.Points(starGeom, starMat));
 
-			defaultCamPos = new THREE.Vector3(10.5, 5.2, 11.8);
+			defaultCamPos = new THREE.Vector3(8.2, 4.0, 9.2);
 			camera.position.copy(defaultCamPos);
 
 			controls = new OrbitControls(camera, renderer.domElement);
 			controls.enableDamping = true;
 			controls.dampingFactor = 0.06;
 			controls.enablePan = false;
-			controls.minDistance = 6.5;
-			controls.maxDistance = 26;
+			controls.minDistance = 4.2;
+			controls.maxDistance = 22;
 			controls.autoRotate = autoSpin;
-			controls.autoRotateSpeed = 1.15;
+			controls.autoRotateSpeed = 1.05;
 			controls.update();
 
 			loadingOverlay?.classList.add('is-hidden');
@@ -254,11 +347,32 @@ const rotationsUrl = withBase('/worlds/planet-rotations/');
 			const ro = new ResizeObserver(handleResize);
 			ro.observe(canvasHost);
 
+			let prevFrame = performance.now();
+			const reducedMotion = () =>
+				document.documentElement.dataset.wfMotion === 'off' ||
+				(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+
 			const tick = () => {
 				if (!isOpen || document.hidden) {
 					rafId = 0;
 					return;
 				}
+				const now = performance.now();
+				const dt = Math.min((now - prevFrame) / 1000, 0.05);
+				prevFrame = now;
+
+				if (!reducedMotion()) {
+					const t = now * 0.001;
+					shipPivot.position.y = Math.sin(t * 1.15) * 0.14;
+					shipPivot.rotation.z = Math.sin(t * 0.7) * 0.024;
+					shipPivot.rotation.x = Math.cos(t * 0.55) * 0.014;
+					earthMesh.rotation.y += dt * 0.016;
+					for (let i = 0; i < thrusterSprites.length; i++) {
+						const pulse = 1 + Math.sin(t * 4.5 + i * 0.7) * 0.12;
+						thrusterSprites[i].scale.set(2.05 * pulse, 2.05 * pulse, 1);
+					}
+				}
+
 				controls?.update();
 				if (renderer && scene && camera) {
 					renderer.render(scene, camera);
