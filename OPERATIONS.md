@@ -1,14 +1,20 @@
 # Эксплуатация Tenno OS
 
-Рабочий контур ограничен локальным приложением и превью с доступом владельца. Проект не меняет внешний DNS, правила сети и чужие сервисы. Рынок, игра и провайдеры данных могут отвечать независимо друг от друга.
+[Основной сайт](https://warframe.anisolo.online/) использует фоновый сборщик Node с постоянным хранилищем. У приложения на ПК и закрытого превью свои данные. Сбой одного источника или отказ в доступе из превью проверяй отдельно от [состояния основного сайта](https://warframe.anisolo.online/api/tenno/status).
 
 ## Перед обновлением
 
 1. В «Мой план → Данные на этом устройстве» сохрани личный файл на каждом используемом адресе. Журнал и сборки принадлежат браузеру. Архив PostgreSQL содержит рыночные данные и кэши.
 2. Зафиксируй текущий SHA, имя каталога базы и дату резервной копии. Проверь её чтение командой `npm run verify:backup`. Для новой установки этот шаг нужен после появления первого архива.
 3. В чистом каталоге исходников используй `npm ci`, `npm test`, `npm run check`, `npm run build` и `npm audit`. GitHub Pages собирает статическую вики из main. Ветка разработки — tenno-os/today.
-4. Заверши предыдущий экземпляр в его консоли через Ctrl+C и дождись выхода. Если у процесса нет доступной консоли, обновлённая версия загрузится при следующем запуске приложения после штатной перезагрузки ПК. Не подключай два процесса к одной базе PGlite.
-5. Запусти `npm start` или `Tenno-OS.cmd`. Убедись, что [локальная сводка](http://127.0.0.1:4521/api/tenno/status) содержит `summary`, `boardApi` и `communityCount`. Штатный адрес — 127.0.0.1. Смена порта создаёт другой адрес для личных данных браузера.
+4. Для установки на ПК заверши предыдущий экземпляр в его консоли через Ctrl+C и дождись выхода. Запусти `npm start` или `Tenno-OS.cmd`. Не подключай два процесса к одной базе PGlite.
+5. Убедись, что [локальная сводка](http://127.0.0.1:4521/api/tenno/status) содержит `summary`, `boardApi` и `communityCount`. Штатный адрес — 127.0.0.1. Смена порта создаёт другой адрес для личных данных браузера.
+
+## Обновление сайта
+
+- В отдельном каталоге собери нужный коммит с `SITE_URL=https://warframe.anisolo.online`. Исключи старый CNAME вики, каталоги данных, личные файлы и секреты. Сверь контрольные суммы, подготовь предыдущую сборку и проверь восстановление на изолированной копии.
+- Если меняются только клиентские файлы, опубликуй новые модули с хешем в имени до атомарной замены HTML. Проверь обе точки входа `/` и `/today/`. Сохрани старые модули для уже открытых вкладок. Серверный процесс в этом случае продолжает работать.
+- Если изменились обработчики, сборщик или зависимости, заверши службу Tenno OS штатно. После остановки сохрани согласованную копию базы и дневного архива. Переключи выпуск с тем же каталогом данных и запусти один экземпляр службы. Сверь охват, даты, восстановление паузы источника и публичный ответ. При проблемах верни предыдущий выпуск. Порядок восстановления базы приведён ниже.
 
 ## Состояние и контроль
 
@@ -24,9 +30,15 @@
 | `backup`, `mirror` | Локальная копия отсутствует или старше 26 часов, либо включена вторая папка и последняя копия туда не попала. |
 | `storage` в превью | Хранилище недоступно. Возвращается встроенный снимок, обновление Warframe.market приостанавливается до возможности проверить прежний лимит. |
 
-Для проверки за сутки запиши сводки каждые 5 минут с отметкой UTC при закрытых вкладках и выключенном пользовательском ПК. Сверь начальные и конечные времена источников, число пропусков, восстановление после перезапуска, отсутствие дублей и новую копию на независимом носителе. Этот сценарий требует отдельно выбранного хоста. Превью обновляется при запросах.
+Для суточной проверки на хосте запусти `node tools/observe.ts` из каталога действующей версии с теми же `PORT` и `TENNO_DATA_DIR`. Скрипт читает только локальный статус. Вкладка сайта ему не нужна. Наблюдение заканчивается самостоятельно через 24 часа. Второй экземпляр параллельно с начатой проверкой не нужен.
+
+Результат сохраняется в `checks/health-*.jsonl` внутри каталога данных. Ожидаются 289 точек с шагом пять минут, включая границы суток, и итоговая строка с `finishedAt`. Без неё проверка не завершена. Для успешного результата нужны `samples=289`, `failed=0`, `missed=0` и пустой `stagnant`. Код 2 означает предупреждение, пропуск или отсутствие продвижения времени источника. В журнале видны номера интервалов, время UTC, свежесть данных и охват. Пропуски не заполняются задним числом.
+
+Отдельно проверь доступность публичного адреса, перезапуски процесса, уникальность ключей при восстановлении и появление независимой копии. Пятиминутное наблюдение может пропустить короткий сбой между измерениями.
 
 ## Копии и восстановление
+
+На основном хосте ежедневная служба дополнительно проверяет и сохраняет архив в 04:15 UTC. Срок хранения этой копии — 14 дней. Две папки на одном диске защищают лишь от части потерь. Копию от 17 декабря сверили по SHA-256 и проверили на другом компьютере. Регулярный перенос на отдельный носитель остаётся открытым пунктом. Вместе с архивом базы сохраняй `daily-board.json`, чтобы восстановить дневные заявки без повторного обращения к архиву источника.
 
 `TENNO_DATA_DIR` задаёт каталог для архива, локального файла дневных заявок и базы по умолчанию. `TENNO_DB` переопределяет только базу. Локально сохраняются семь дневных архивов. Для дополнительной копии можно явно указать в `TENNO_BACKUP_DIR` существующий абсолютный путь к отдельному защищённому тому с поддержкой жёстких ссылок внутри этого тома. По умолчанию копирование за пределы каталога выключено.
 
@@ -50,7 +62,7 @@ node server/restore.ts <путь-к-архиву> <новый-каталог>
 
 - Перед расширением аудитории сверь [условия Warframe.market](https://warframe.market/tos) и [правила API](https://docs.warframe.market/docs/rules/overview/). Подтверди допустимые источники истории, нагрузку, хранение и показ агрегатов. Код не снимает ограничения API.
 - Для [Noxsframe](https://noxsframe.com/terms) используется ограниченная выборка числовых метрик со ссылками. Сверь разрешение на публичное повторное использование. Дата публикации не подтверждает совместимость со всеми хотфиксами.
-- В [README](README.md) перечислены источники справочников, дневных заявок, статистики и патчей. Проверь условия каждого перед открытием. Для модов и фреймов в репозитории есть [лицензия WFCD](tools/WFCD-LICENSE.txt).
+- В [README](README.md) перечислены источники справочников, дневных заявок, статистики и патчей. Проверь условия повторного использования для каждого источника. Для модов и фреймов в репозитории есть [лицензия WFCD](tools/WFCD-LICENSE.txt).
 - Исходники авторских пилотов находятся в `tools/pilot.py`, `tools/dais.sculta` и `src/data/pilots.json`. Отдельно проверь исходную модель `public/models/liset_prime.glb`, её постер, игровые иллюстрации и знаки Digital Extremes. Если подтверждения для конкретного материала нет, исключи его из публичной сборки до получения разрешения.
 
 ### Черновик запроса в Warframe.market
@@ -59,8 +71,8 @@ node server/restore.ts <путь-к-архиву> <новый-каталог>
 
 > Hello Warframe.market team,
 >
-> Tenno OS is an independent PC crossplay companion currently used on a local computer and in an owner-only preview. We would like to confirm whether we may use aggregated closed-order history and current quotes for a farming dashboard. We keep these data sets separate and do not treat listings as completed trades.
+> Tenno OS is an independent PC crossplay companion at https://warframe.anisolo.online/. We would like to confirm the conditions for displaying aggregated closed-order history and current quotes in our farming dashboard. We keep these data sets separate and do not treat listings as completed trades.
 >
-> The local queue can cover up to 750 items, spacing requests by at least 750 ms per collector. History and quote refresh intervals are at least two and four hours respectively. The preview uses small batches while open and has received HTTP 403. We respect Retry-After and suspend requests on denial.
+> Our background queue covers up to 750 items, spacing requests by at least 750 ms per collector. We cache results and aim to refresh history every two hours and quotes roughly every four hours. A separate owner-only preview uses small batches while open and has received HTTP 403. We respect Retry-After and suspend requests on denial.
 >
-> Which endpoint should replace v1 statistics, and what total rate, retention, attribution, caching and display conditions apply to private use and to a possible future public version? We can reduce coverage or disable requests if required. Thank you.
+> Which endpoint should replace v1 statistics? How should we distinguish regular and Atragraph variants in historical data? What total rate, retention, attribution, caching and display conditions apply to the site and the preview? We can reduce coverage or disable requests if required. Thank you.
