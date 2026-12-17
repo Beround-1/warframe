@@ -9,7 +9,7 @@
       "name": "Ash",
       "ok": true,
       "tris": 6722,
-      "bytes": 584416,
+      "bytes": 581040,
       "slots": [
         "body",
         "helmet"
@@ -24,7 +24,7 @@
       "name": "Atlas",
       "ok": true,
       "tris": 14904,
-      "bytes": 772748,
+      "bytes": 769824,
       "slots": [
         "body",
         "helmet"
@@ -39,7 +39,7 @@
       "name": "Banshee",
       "ok": true,
       "tris": 9196,
-      "bytes": 599192,
+      "bytes": 596856,
       "slots": [
         "body",
         "helmet"
@@ -207,7 +207,7 @@
       "name": "Excalibur",
       "ok": true,
       "tris": 6480,
-      "bytes": 461380,
+      "bytes": 459836,
       "slots": [
         "body",
         "helmet"
@@ -359,7 +359,7 @@
       "name": "Hydroid",
       "ok": true,
       "tris": 20284,
-      "bytes": 952460,
+      "bytes": 949188,
       "slots": [
         "body",
         "helmet"
@@ -374,7 +374,7 @@
       "name": "Inaros",
       "ok": true,
       "tris": 24236,
-      "bytes": 775064,
+      "bytes": 770676,
       "slots": [
         "body",
         "helmet"
@@ -389,7 +389,7 @@
       "name": "Ivara",
       "ok": true,
       "tris": 30701,
-      "bytes": 1275896,
+      "bytes": 1262872,
       "slots": [
         "body",
         "cloth",
@@ -498,7 +498,7 @@
       "name": "Loki",
       "ok": true,
       "tris": 6012,
-      "bytes": 552932,
+      "bytes": 551516,
       "slots": [
         "body",
         "helmet"
@@ -513,7 +513,7 @@
       "name": "Mag",
       "ok": true,
       "tris": 8682,
-      "bytes": 395604,
+      "bytes": 392424,
       "slots": [
         "body",
         "helmet"
@@ -574,7 +574,7 @@
       "name": "Nekros",
       "ok": true,
       "tris": 19944,
-      "bytes": 521248,
+      "bytes": 519680,
       "slots": [
         "body",
         "helmet"
@@ -589,7 +589,7 @@
       "name": "Nezha",
       "ok": true,
       "tris": 19563,
-      "bytes": 995020,
+      "bytes": 992132,
       "slots": [
         "body",
         "helmet"
@@ -755,7 +755,7 @@
       "name": "Rhino",
       "ok": true,
       "tris": 7260,
-      "bytes": 483692,
+      "bytes": 482140,
       "slots": [
         "body",
         "helmet"
@@ -924,7 +924,7 @@
       "name": "Volt",
       "ok": true,
       "tris": 10010,
-      "bytes": 419360,
+      "bytes": 417304,
       "slots": [
         "body",
         "helmet"
@@ -1016,7 +1016,7 @@
       "name": "Zephyr",
       "ok": true,
       "tris": 16564,
-      "bytes": 675976,
+      "bytes": 672408,
       "slots": [
         "body",
         "helmet"

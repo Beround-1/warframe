@@ -348,13 +348,17 @@ elif all_obj:
 else:
     raise RuntimeError("No FBX or OBJ mesh found inside archive")
 
-# Convert armature-driven meshes cleanly and purge non-mesh bloat
+# Convert armature-driven meshes cleanly and purge non-mesh bloat + FBX Take 001 actions
 mesh_objs = [o for o in bpy.data.objects if o.type == "MESH"]
 if not mesh_objs:
     raise RuntimeError("Imported scene contains zero mesh objects")
 
+for act in list(bpy.data.actions):
+    bpy.data.actions.remove(act)
+
 for o in list(bpy.data.objects):
     if o.type == "MESH":
+        o.animation_data_clear()
         bpy.context.view_layer.objects.active = o
         o.select_set(True)
         bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
@@ -363,17 +367,33 @@ for o in list(bpy.data.objects):
                 bpy.ops.object.modifier_apply(modifier=mod.name)
             except Exception:
                 o.modifiers.remove(mod)
+        if o.data.shape_keys:
+            try:
+                o.shape_key_clear()
+            except Exception:
+                pass
         o.select_set(False)
     else:
         bpy.data.objects.remove(o, do_unlink=True)
 
-# Apply existing local transforms cleanly
-bpy.ops.object.select_all(action="DESELECT")
-for o in bpy.data.objects:
-    if o.type == "MESH":
-        bpy.context.view_layer.objects.active = o
-        o.select_set(True)
-bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+# Deterministically bake all object transforms (location/rotation/scale/delta) directly into mesh vertices
+def bake_all_transforms():
+    for o in bpy.data.objects:
+        if o.type != "MESH":
+            continue
+        mw = o.matrix_world.copy()
+        o.data = o.data.copy()
+        o.data.transform(mw)
+        o.data.update()
+        o.matrix_basis.identity()
+        o.delta_location = (0.0, 0.0, 0.0)
+        o.delta_rotation_euler = (0.0, 0.0, 0.0)
+        o.delta_scale = (1.0, 1.0, 1.0)
+        o.location = (0.0, 0.0, 0.0)
+        o.rotation_euler = (0.0, 0.0, 0.0)
+        o.scale = (1.0, 1.0, 1.0)
+
+bake_all_transforms()
 
 # Auto-fix lying-down OBJ/FBX axes if model depth >> height
 def compute_world_bounds():
@@ -382,36 +402,32 @@ def compute_world_bounds():
     for o in bpy.data.objects:
         if o.type != "MESH":
             continue
-        for c in o.bound_box:
-            w = o.matrix_world @ mathutils.Vector(c)
+        for v in o.data.vertices:
+            w = v.co
             mn.x = min(mn.x, w.x); mn.y = min(mn.y, w.y); mn.z = min(mn.z, w.z)
             mx.x = max(mx.x, w.x); mx.y = max(mx.y, w.y); mx.z = max(mx.z, w.z)
     return mn, mx
 
 mn, mx = compute_world_bounds()
 dx, dy, dz = mx.x - mn.x, mx.y - mn.y, mx.z - mn.z
-if dz < dy * 0.72 and dy > 0.35:
+if dz < dy * 0.72 and dy > 0.01:
+    rot_m = mathutils.Matrix.Rotation(math.radians(90.0), 4, "X")
     for o in bpy.data.objects:
         if o.type == "MESH":
-            o.rotation_euler.x += math.radians(90.0)
-    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            o.data.transform(rot_m)
+            o.data.update()
     mn, mx = compute_world_bounds()
     dx, dy, dz = mx.x - mn.x, mx.y - mn.y, mx.z - mn.z
 
-# Center X/Y, place soles at Z=0, normalize standing height to ~1.85m
+# Center X/Y, place soles at Z=0, normalize standing height to ~1.85m cleanly in vertex coordinates
 cx = (mn.x + mx.x) * 0.5
 cy = (mn.y + mx.y) * 0.5
-scale_f = 1.85 / max(dz, 0.1)
+scale_f = 1.85 / max(dz, 1e-4)
+norm_m = mathutils.Matrix.Scale(scale_f, 4) @ mathutils.Matrix.Translation((-cx, -cy, -mn.z))
 for o in bpy.data.objects:
     if o.type == "MESH":
-        o.location.x -= cx
-        o.location.y -= cy
-        o.location.z -= mn.z
-bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
-for o in bpy.data.objects:
-    if o.type == "MESH":
-        o.scale = (scale_f, scale_f, scale_f)
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        o.data.transform(norm_m)
+        o.data.update()
 
 # Total tris count & gentle decimate ONLY if an extreme sculpt mesh exceeds 58,000 tris and editing is allowed
 total_tris = sum(sum(max(0, len(p.vertices) - 2) for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
@@ -515,6 +531,7 @@ bpy.ops.export_scene.gltf(
     export_draco_mesh_compression_level=6,
     export_normals=True,
     export_tangents=False,
+    export_animations=False,
     export_materials="EXPORT",
     export_unused_images=False,
 )
