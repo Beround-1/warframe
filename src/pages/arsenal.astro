@@ -472,8 +472,11 @@ const simMods = [
 										<input type="color" id="os-pick-energy" value="#38d9f5" />
 										<span>Энерг.</span>
 									</label>
-									<button type="button" class="os-stage-btn" id="os-3d-spin" title="Автовращение 3D-модели" aria-label="Автовращение" aria-pressed="false">
+									<button type="button" class="os-stage-btn is-active" id="os-3d-spin" title="Автовращение 3D-модели" aria-label="Автовращение" aria-pressed="true">
 										↻
+									</button>
+									<button type="button" class="os-stage-btn" id="os-portrait" title="Крупный план (бюст и шлем)" aria-label="Крупный план" aria-pressed="false">
+										◎
 									</button>
 									<button type="button" class="os-stage-btn" id="os-3d-reset" aria-label="Сброс ракурса" title="Сброс ракурса камеры">
 										⌖
@@ -802,6 +805,7 @@ const simMods = [
 			const pickAccents = document.getElementById('os-pick-accents') as HTMLInputElement | null;
 			const pickEnergy = document.getElementById('os-pick-energy') as HTMLInputElement | null;
 			const spinBtn = document.getElementById('os-3d-spin');
+			const portraitBtn = document.getElementById('os-portrait');
 			const resetCamBtn = document.getElementById('os-3d-reset');
 			const catalogDrawer = document.getElementById('os-catalog-drawer');
 			const catalogToggle = document.getElementById('os-catalog-toggle');
@@ -859,6 +863,7 @@ const simMods = [
 				: null;
 
 			if (stage3d) {
+				centerStage?.classList.add('has-3d');
 				syncColorInputs(currentPalette);
 				window.addEventListener('pagehide', (event) => {
 					if (!event.persisted) stage3d.dispose();
@@ -1223,17 +1228,13 @@ const simMods = [
 			pickTertiary?.addEventListener('input', applyCustomPick);
 			pickAccents?.addEventListener('input', applyCustomPick);
 			pickEnergy?.addEventListener('input', applyCustomPick);
-			pickSecondary?.addEventListener('input', applyCustomPick);
-			pickTrim?.addEventListener('input', applyCustomPick);
-			portrait?.addEventListener('click', () => {
-				const zoom = portrait.getAttribute('aria-pressed') !== 'true';
-				portrait.setAttribute('aria-pressed', String(zoom));
+
+			portraitBtn?.addEventListener('click', () => {
+				const zoom = portraitBtn.getAttribute('aria-pressed') !== 'true';
+				portraitBtn.setAttribute('aria-pressed', String(zoom));
+				portraitBtn.classList.toggle('is-active', zoom);
 				stage3d?.setPortrait(zoom);
-			});
-			showArt?.addEventListener('click', () => {
-				const art = centerStage?.classList.toggle('show-art') ?? false;
-				showArt.setAttribute('aria-pressed', String(art));
-				showArt.textContent = art ? '3D-модель' : 'Арт';
+				playHudTone('click');
 			});
 
 			spinBtn?.addEventListener('click', () => {
@@ -1245,7 +1246,8 @@ const simMods = [
 			});
 
 			resetCamBtn?.addEventListener('click', () => {
-				portrait?.setAttribute('aria-pressed', 'false');
+				portraitBtn?.setAttribute('aria-pressed', 'false');
+				portraitBtn?.classList.remove('is-active');
 				stage3d?.resetCamera();
 				playHudTone('click');
 			});

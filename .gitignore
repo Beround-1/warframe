@@ -24,4 +24,5 @@ pnpm-debug.log*
 preview.json.gz
 playwright-report/
 tools/tennogen/.cache/
+tools/tennogen/__pycache__/
 scratch/

@@ -313,8 +313,9 @@ function disposeObject(root: THREE.Object3D): void {
 
 export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageHandle | null {
 	const { host, baseUrl } = opts;
-	const width = Math.max(host.clientWidth, 260);
-	const height = Math.max(host.clientHeight, 320);
+	const compact = isCompactViewport();
+	const width = Math.max(host.clientWidth || 520, 260);
+	const height = Math.max(host.clientHeight || 560, 320);
 	let renderer: THREE.WebGLRenderer;
 	try {
 		renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -323,16 +324,6 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		opts.onFallback?.();
 		return null;
 	}
-
-	const compact = isCompactViewport();
-	const width = Math.max(host.clientWidth || 520, 260);
-	const height = Math.max(host.clientHeight || 560, 320);
-
-	const renderer = new THREE.WebGLRenderer({
-		antialias: true,
-		alpha: true,
-		powerPreference: 'high-performance',
-	});
 	renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 2));
 	renderer.setSize(width, height);
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -505,11 +496,10 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	let currentFrameId = opts.initialFrame;
 	let currentPalette: FashionPalette = { ...initialPal };
 	let activeModel: THREE.Group | null = null;
-	let userAutoSpin = false;
+	let userAutoSpin = true;
 	let disposed = false;
 	let rafId = 0;
-	const loading = new Set<ArsenalFrameId>();
-	let attached: ArsenalFrameId | null = null;
+	let loadSeq = 0;
 	let visible = true;
 	let dirty = true;
 	let moveTo: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
@@ -547,14 +537,6 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			frameSlot.remove(activeModel);
 		}
 		activeModel = source;
-		attached = id;
-		// Always measure the cached source in local coordinates before placing it.
-		activeModel.position.set(0, 0, 0);
-		activeModel.scale.setScalar(1);
-		const box = new THREE.Box3().setFromObject(activeModel, true);
-		const scale = 1.84 / Math.max(box.max.y - box.min.y, 0.5);
-		activeModel.scale.setScalar(scale);
-		activeModel.position.set(0, daisTopY - box.min.y * scale, 0);
 		frameSlot.add(activeModel);
 
 		// Reset position/scale cleanly before computing world bounds
@@ -575,6 +557,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 
 		applyPaletteToModel(activeModel, currentPalette, sharedUniforms);
 		syncEnergyEffects(currentPalette.emissive);
+		dirty = true;
 		opts.onLoadProgress?.(null);
 		opts.onFrameLoaded?.(slug);
 	};
@@ -610,7 +593,6 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		loader.load(
 			modelUrl,
 			(gltf) => {
-				loading.delete(id);
 				if (disposed) {
 					disposeObject(gltf.scene);
 					return;
@@ -726,13 +708,30 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		if (disposed) return;
 		rafId = requestAnimationFrame(animate);
 		if (!visible || document.hidden) return;
-		const reduced = motionQuery.matches || document.documentElement.dataset.wfMotion === 'off';
-		if (!dirty && !moveTo && (reduced || now - lastTime < 31)) return;
-		dirty = false;
+		const reduced = prefersReducedMotion();
+		controls.autoRotate = !reduced && userAutoSpin;
 		const dt = Math.min((now - lastTime) / 1000, 0.05);
 		lastTime = now;
 
-		if (!prefersReducedMotion()) {
+		if (moveTo) {
+			const k = 1 - Math.exp(-8 * dt);
+			camera.position.lerp(moveTo.position, k);
+			controls.target.lerp(moveTo.target, k);
+			if (
+				camera.position.distanceTo(moveTo.position) < 0.015 &&
+				controls.target.distanceTo(moveTo.target) < 0.015
+			) {
+				camera.position.copy(moveTo.position);
+				controls.target.copy(moveTo.target);
+				moveTo = null;
+			}
+			dirty = true;
+		}
+
+		if (reduced && !dirty && !controls.autoRotate) return;
+		dirty = false;
+
+		if (!reduced) {
 			const t = now * 0.001;
 			const pos = particleGeo.getAttribute('position') as THREE.BufferAttribute;
 			for (let i = 0; i < particleCount; i++) {
