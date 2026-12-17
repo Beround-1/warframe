@@ -1100,6 +1100,7 @@ const simMods = [
 			});
 
 			let catalogFilter = 'all';
+			const catalogGrid = document.getElementById('os-catalog-grid');
 			const applyCatalogFilters = () => {
 				const q = (catalogSearch?.value || '').trim().toLowerCase();
 				document.querySelectorAll<HTMLElement>('.os-catalog-card').forEach((card) => {
@@ -1109,6 +1110,7 @@ const simMods = [
 					const matchF = catalogFilter === 'all' || catalogFilter === pbr;
 					card.hidden = !(matchQ && matchF);
 				});
+				if (catalogGrid) catalogGrid.scrollTop = 0;
 			};
 
 			catalogSearch?.addEventListener('input', applyCatalogFilters);

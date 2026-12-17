@@ -466,7 +466,8 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 					const tintIdx = extras.wfTintTexture;
 					if (typeof tintIdx === 'number') {
 						tasks.push(
-							parser.loadTexture(tintIdx).then((tex) => {
+							parser.getDependency('texture', tintIdx).then((tex: THREE.Texture) => {
+								if (!tex) return;
 								tex.colorSpace = THREE.NoColorSpace;
 								tex.flipY = false;
 								tex.needsUpdate = true;
@@ -611,6 +612,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 				}
 			},
 			(err) => {
+				console.error('[ArsenalStage3D] loadFrameModel error:', err);
 				if (seq === loadSeq) opts.onLoadProgress?.(null);
 				opts.onError?.(err);
 			}
