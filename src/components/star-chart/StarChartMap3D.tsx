@@ -137,8 +137,9 @@ export function StarChartMap3D({ worlds, selected, now, onSelect }: Props) {
 					0.1,
 					220
 				);
-				const DEFAULT_POS = new THREE.Vector3(0, 14.5, 21.5);
-				const DEFAULT_TARGET = new THREE.Vector3(0, 0.3, 0);
+				const isNarrow = host.clientWidth < 520;
+				const DEFAULT_POS = new THREE.Vector3(0, isNarrow ? 21.5 : 15.8, isNarrow ? 30.5 : 23.2);
+				const DEFAULT_TARGET = new THREE.Vector3(0, 0.2, 0.4);
 				camera.position.copy(DEFAULT_POS);
 
 				const controls = new OrbitControls(camera, canvas);
@@ -291,7 +292,7 @@ export function StarChartMap3D({ worlds, selected, now, onSelect }: Props) {
 
 				// 1. EARTH (Cetus + Earth Forest) at right-inner orbit (matching StarChartLateGame.jpg)
 				const earthGroup = new THREE.Group();
-				earthGroup.position.set(5.4, 0, 1.4);
+				earthGroup.position.set(4.8, 0, 1.5);
 				const earthMesh = new THREE.Mesh(
 					new THREE.SphereGeometry(1.05, 40, 32),
 					new THREE.MeshStandardMaterial({
@@ -323,18 +324,18 @@ export function StarChartMap3D({ worlds, selected, now, onSelect }: Props) {
 					})
 				);
 				earthGroup.add(earthMesh, earthClouds, earthAtmos, makeSelectorRing(1.15, 'cetus'));
-				// Secondary anchor for Earth Forest node on the upper rim of Earth
+				// Secondary anchor for Earth Forest node clearly separated above-left of Earth
 				const earthForestAnchor = new THREE.Object3D();
-				earthForestAnchor.position.set(-0.55, 0.95, -0.35);
+				earthForestAnchor.position.set(-0.9, 1.6, -0.5);
 				earthGroup.add(earthForestAnchor);
 				scene.add(earthGroup);
 				worldAnchors.set('cetus', earthGroup);
 				worldAnchors.set('earth', earthForestAnchor);
 				pickables.push({ mesh: earthMesh, id: 'cetus' });
 
-				// 2. VENUS (Fortuna / Orb Vallis) at lower center-right orbit (matching Venus.png)
+				// 2. VENUS (Fortuna / Orb Vallis) at lower center-left orbit (cleanly separated from Duviri)
 				const venusGroup = new THREE.Group();
-				venusGroup.position.set(1.6, 0, 4.1);
+				venusGroup.position.set(-2.2, 0, 4.3);
 				const venusMesh = new THREE.Mesh(
 					new THREE.SphereGeometry(0.86, 36, 28),
 					new THREE.MeshStandardMaterial({
@@ -363,31 +364,31 @@ export function StarChartMap3D({ worlds, selected, now, onSelect }: Props) {
 					new THREE.SphereGeometry(0.55, 28, 22),
 					new THREE.MeshStandardMaterial({ map: marsTex, roughness: 0.85 })
 				);
-				marsMesh.position.set(3.2, 0, -4.8);
+				marsMesh.position.set(2.4, 0, -4.4);
 				scene.add(marsMesh);
 
 				const mercuryMesh = new THREE.Mesh(
 					new THREE.SphereGeometry(0.42, 24, 18),
 					new THREE.MeshStandardMaterial({ color: 0x8f877b, roughness: 0.9 })
 				);
-				mercuryMesh.position.set(-3.4, 0, 0.9);
+				mercuryMesh.position.set(-3.4, 0, 0.7);
 				scene.add(mercuryMesh);
 
 				const jupiterMesh = new THREE.Mesh(
-					new THREE.SphereGeometry(1.38, 36, 28),
+					new THREE.SphereGeometry(1.32, 36, 28),
 					new THREE.MeshStandardMaterial({ map: jupiterTex, roughness: 0.72 })
 				);
-				jupiterMesh.position.set(-8.1, 0, 0.6);
+				jupiterMesh.position.set(-7.6, 0, 0.6);
 				scene.add(jupiterMesh);
 
 				const saturnGroup = new THREE.Group();
-				saturnGroup.position.set(-5.8, 0, 5.4);
+				saturnGroup.position.set(-6.4, 0, 5.2);
 				const saturnMesh = new THREE.Mesh(
-					new THREE.SphereGeometry(0.95, 32, 24),
+					new THREE.SphereGeometry(0.92, 32, 24),
 					new THREE.MeshStandardMaterial({ map: saturnTex, roughness: 0.76 })
 				);
 				const saturnRings = new THREE.Mesh(
-					new THREE.RingGeometry(1.22, 2.05, 48),
+					new THREE.RingGeometry(1.18, 1.98, 48),
 					new THREE.MeshBasicMaterial({
 						map: saturnRingTex,
 						side: THREE.DoubleSide,
@@ -412,20 +413,20 @@ export function StarChartMap3D({ worlds, selected, now, onSelect }: Props) {
 						depthWrite: false,
 					})
 				);
-				voidRift.position.set(-12.2, 0.2, 0.2);
-				voidRift.scale.set(5.4, 2.4, 1);
+				voidRift.position.set(-11.4, 0.2, 0.2);
+				voidRift.scale.set(5.0, 2.2, 1);
 				scene.add(voidRift);
 
 				// 4. GLB Models built with Sculta: Deimos, Zariman 10-0, Duviri
 				const gltfLoader = new GLTFLoader();
 				const deimosGroup = new THREE.Group();
-				deimosGroup.position.set(6.7, 0.15, -4.6);
+				deimosGroup.position.set(6.2, 0.15, -4.4);
 				deimosGroup.add(makeSelectorRing(1.05, 'cambion'));
 				scene.add(deimosGroup);
 				worldAnchors.set('cambion', deimosGroup);
 
 				const zarimanGroup = new THREE.Group();
-				zarimanGroup.position.set(-10.2, 0.5, -4.8);
+				zarimanGroup.position.set(-8.6, 0.45, -4.2);
 				zarimanGroup.add(makeSelectorRing(1.15, 'zariman'));
 				const zarimanRift = new THREE.Sprite(
 					new THREE.SpriteMaterial({
@@ -435,14 +436,14 @@ export function StarChartMap3D({ worlds, selected, now, onSelect }: Props) {
 						depthWrite: false,
 					})
 				);
-				zarimanRift.scale.set(4.2, 4.2, 1);
+				zarimanRift.scale.set(4.0, 4.0, 1);
 				zarimanGroup.add(zarimanRift);
 				scene.add(zarimanGroup);
 				worldAnchors.set('zariman', zarimanGroup);
 
 				const duviriGroup = new THREE.Group();
-				duviriGroup.position.set(10.6, 0.45, 5.2);
-				duviriGroup.add(makeSelectorRing(1.15, 'duviri'));
+				duviriGroup.position.set(5.8, 0.4, 5.6);
+				duviriGroup.add(makeSelectorRing(1.1, 'duviri'));
 				scene.add(duviriGroup);
 				worldAnchors.set('duviri', duviriGroup);
 
@@ -610,22 +611,39 @@ export function StarChartMap3D({ worlds, selected, now, onSelect }: Props) {
 					controls.update();
 					renderer.render(scene, camera);
 
-					// Project 3D anchors to 2D overlay labels
+					// Project 3D anchors to 2D overlay labels with dynamic bounds & anti-overlap
 					const width = host.clientWidth;
 					const height = host.clientHeight;
+					const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
 					for (const w of currentWorlds) {
 						const el = pinsRef.current[w.id];
 						const anchor = worldAnchors.get(w.id);
 						if (!el || !anchor) continue;
 						anchor.getWorldPosition(tmpVec);
-						tmpVec.y += w.id === 'earth' ? 0.45 : 1.25;
+						tmpVec.y += w.id === 'cetus' ? -0.95 : w.id === 'earth' ? 0.55 : 1.2;
 						tmpVec.project(camera);
-						const visible = tmpVec.z > -1 && tmpVec.z < 1;
+						const inFront = tmpVec.z > -1 && tmpVec.z < 1;
+						const inView = Math.abs(tmpVec.x) <= 1.06 && Math.abs(tmpVec.y) <= 1.06;
+						const visible = inFront && inView;
+						const pw = el.offsetWidth || 104;
+						const ph = el.offsetHeight || 34;
 						const px = (tmpVec.x * 0.5 + 0.5) * width;
 						const py = (-tmpVec.y * 0.5 + 0.5) * height;
-						const clampedX = Math.max(58, Math.min(width - 58, px));
-						const clampedY = Math.max(46, Math.min(height - 32, py));
-						el.style.transform = `translate3d(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px, 0) translate(-50%, -50%)`;
+						let cx = Math.max(pw / 2 + 8, Math.min(width - pw / 2 - 8, px));
+						let cy = Math.max(58, Math.min(height - ph / 2 - 8, py));
+						if (visible) {
+							for (const prev of placed) {
+								const dx = cx - prev.x;
+								const dy = cy - prev.y;
+								const minW = (pw + prev.w) / 2 + 6;
+								const minH = (ph + prev.h) / 2 + 4;
+								if (Math.abs(dx) < minW && Math.abs(dy) < minH) {
+									cy = dy >= 0 ? Math.min(height - ph / 2 - 8, prev.y + minH) : Math.max(58, prev.y - minH);
+								}
+							}
+							placed.push({ x: cx, y: cy, w: pw, h: ph });
+						}
+						el.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
 						el.style.opacity = visible ? '1' : '0';
 						el.style.pointerEvents = visible ? 'auto' : 'none';
 					}
@@ -658,25 +676,27 @@ export function StarChartMap3D({ worlds, selected, now, onSelect }: Props) {
 		<div className="scMap scMap3d" role="region" aria-label="3D Звёздная карта Системы Источника">
 			<div className="scCanvasHost" ref={hostRef} />
 
-			<div className="scMapTitle">
-				<span>ORIGIN SYSTEM // 3D NAVIGATION</span>
-				<small>
-					{webglError
-						? '3D недоступно'
-						: ready
-							? 'Тяните для обзора · колёсико — зум · клик по планете'
-							: 'Загрузка 3D-карты…'}
-				</small>
-			</div>
+			<div className="scMapTop">
+				<div className="scMapTitle">
+					<span>ORIGIN SYSTEM</span>
+					<small>
+						{webglError
+							? '3D недоступно'
+							: ready
+								? 'Тяните для обзора · колёсико — зум · клик по планете'
+								: 'Загрузка 3D-карты…'}
+					</small>
+				</div>
 
-			<button
-				type="button"
-				className="scResetCam"
-				onClick={() => resetViewRef.current?.()}
-				title="Сбросить камеру на всю Систему"
-			>
-				<Maximize2 size={14} /> Обзор системы
-			</button>
+				<button
+					type="button"
+					className="scResetCam"
+					onClick={() => resetViewRef.current?.()}
+					title="Сбросить камеру на всю Систему"
+				>
+					<Maximize2 size={14} /> Обзор системы
+				</button>
+			</div>
 
 			<div className="scPinLayer">
 				{worlds.map((w) => {

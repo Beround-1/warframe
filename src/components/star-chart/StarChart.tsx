@@ -77,7 +77,7 @@ const WORLDS: readonly WorldDescriptor[] = [
 		id: 'earth',
 		name: 'Лесные миссии',
 		planet: 'Земля',
-		hub: 'Роща / Узлы Земли',
+		hub: 'Роща',
 		syndicate: 'Новая Лока · Сканирование',
 		cadence: '4 ч день / 4 ч ночь',
 		pos: { x: 35, y: 31 },

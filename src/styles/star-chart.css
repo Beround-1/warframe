@@ -81,15 +81,22 @@
 .scCanvasHost canvas:active {
 	cursor: grabbing;
 }
-.scMapTitle {
+.scMapTop {
 	position: absolute;
-	top: 16px;
-	left: 18px;
+	top: 12px;
+	left: 14px;
+	right: 14px;
+	z-index: 3;
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 10px;
+	pointer-events: none;
+}
+.scMapTitle {
 	display: flex;
 	flex-direction: column;
 	gap: 3px;
-	pointer-events: none;
-	z-index: 3;
 }
 .scMapTitle span {
 	font: 700 12px/1 var(--mono);
@@ -101,10 +108,8 @@
 	font-size: 11px;
 }
 .terminal .scResetCam {
-	position: absolute;
-	top: 14px;
-	right: 16px;
-	z-index: 3;
+	pointer-events: auto;
+	flex: none;
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
