@@ -2,6 +2,7 @@ import { parseFissures, MISSION_NAMES } from '../src/utils/fissures.ts';
 import {
 	DAY,
 	HOUR,
+	parseCetus,
 	type World,
 	type Visit,
 	type Offer,
@@ -36,6 +37,7 @@ type WorldPayload = {
 		inventory: { item: string; ducats: number; credits: number }[];
 	};
 	news: { message: string; date: string; link: string; translations?: { ru?: string } }[];
+	cetusCycle?: { activation?: string; expiry?: string; isDay?: boolean };
 };
 
 export function readWorld(raw: WorldPayload): World {
@@ -44,6 +46,7 @@ export function readWorld(raw: WorldPayload): World {
 	const start = Date.parse(baro.activation),
 		end = Date.parse(baro.expiry);
 	if (!Number.isFinite(stamp) || !(end > start)) throw Error('Invalid world state');
+	const cetus = parseCetus(raw.cetusCycle);
 	return {
 		stamp,
 		fissures: parseFissures(raw.fissures),
@@ -58,6 +61,7 @@ export function readWorld(raw: WorldPayload): World {
 			.map((n) => ({ title: n.translations?.ru || n.message, link: n.link, at: Date.parse(n.date) }))
 			.sort((a, b) => b.at - a.at)
 			.slice(0, 6),
+		...(cetus ? { cetus } : {}),
 	};
 }
 

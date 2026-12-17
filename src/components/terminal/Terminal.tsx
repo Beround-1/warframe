@@ -1,6 +1,8 @@
-import { useState, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import {
 	ArrowRight,
+	ChevronLeft,
+	ChevronRight,
 	Settings2,
 	Moon,
 	Sun,
@@ -105,60 +107,199 @@ function Header({ m }: { m: Model }) {
 	);
 }
 function Hero({ m, art }: { m: Model; art: string }) {
+	const [slide, setSlide] = useState(0);
+	const [paused, setPaused] = useState(false);
+	const touchX = useRef<number | null>(null);
+	const total = 2;
+	const go = (next: number) => setSlide(((next % total) + total) % total);
+
+	useEffect(() => {
+		if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const id = window.setInterval(() => {
+			if (!document.hidden) setSlide((s) => (s + 1) % total);
+		}, 8000);
+		return () => window.clearInterval(id);
+	}, [paused, slide]);
+
 	const best = m.routes.find((r) => r.ready && (m.person.mode === 'all' || r.f.mode === m.person.mode));
 	const day = m.now
 		? new Date(m.now).toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
 		: 'Система Источника';
+	const cetus = m.cetus;
+
 	return (
-		<section className="hero">
+		<section
+			className="hero"
+			aria-roledescription="carousel"
+			aria-label="Главный баннер"
+			onMouseEnter={() => setPaused(true)}
+			onMouseLeave={() => setPaused(false)}
+			onFocus={() => setPaused(true)}
+			onBlur={(e) => {
+				if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
+			}}
+			onKeyDown={(e) => {
+				if (e.key === 'ArrowLeft') {
+					e.preventDefault();
+					go(slide - 1);
+				} else if (e.key === 'ArrowRight') {
+					e.preventDefault();
+					go(slide + 1);
+				}
+			}}
+			onTouchStart={(e) => {
+				touchX.current = e.touches[0]?.clientX ?? null;
+			}}
+			onTouchEnd={(e) => {
+				const startX = touchX.current;
+				touchX.current = null;
+				const endX = e.changedTouches[0]?.clientX;
+				if (startX == null || endX == null) return;
+				const dx = endX - startX;
+				if (Math.abs(dx) > 40) go(dx < 0 ? slide + 1 : slide - 1);
+			}}
+		>
 			<img src={art} alt="" width="2172" height="724" fetchPriority="high" />
-			<div className="heroBody">
-				<div className="kicker">
-					<span className="slash" /> {day}
-				</div>
-				<h1>Сегодня в Warframe</h1>
-				{best ? (
-					<div className="lead">
-						<b>{best.best?.r.id}</b> <i /> {best.f.mission} · {best.f.node}
-						{best.f.mode === 'steel-path'
-							? ' · Стальной путь'
-							: best.f.mode === 'storm'
-								? ' · Буря'
-								: ''}
-					</div>
-				) : (
-					<div className="lead">
-						{m.loading
-							? 'Синхронизация с Системой…'
-							: m.person.onlyMine
-								? 'Проверь запас реликвий и доступные разломы'
-								: 'Выбери миссию и проверь награды реликвий'}
-					</div>
-				)}
-				<div className="heroActions">
-					<a className="primary" href={best ? route(best.f, best.best?.r) : '#farm'}>
-						{best ? 'К маршруту' : 'К разломам'} <ArrowRight size={18} />
-					</a>
-					{best && (
-						<div className="heroMetric">
-							<strong>
-								≈ {num(best.rate, 0)} <Plat />
-								/ч
-							</strong>
-							<span>
-								{m.daily ? 'Заявки · ' : m.reference ? 'WFInfo · ' : ''}
-								{m.options.acquire ? 'С добычей' : 'Из запаса'} · {best.duration + m.options.acquire} мин
-							</span>
+			<div className="heroTrack" style={{ transform: `translateX(-${slide * 100}%)` }}>
+				<div className="heroSlide" aria-hidden={slide !== 0}>
+					<div className="heroBody">
+						<div className="kicker">
+							<span className="slash" /> {day}
 						</div>
+						<h1>Сегодня в Warframe</h1>
+						{best ? (
+							<div className="lead">
+								<b>{best.best?.r.id}</b> <i /> {best.f.mission} · {best.f.node}
+								{best.f.mode === 'steel-path'
+									? ' · Стальной путь'
+									: best.f.mode === 'storm'
+										? ' · Буря'
+										: ''}
+							</div>
+						) : (
+							<div className="lead">
+								{m.loading
+									? 'Синхронизация с Системой…'
+									: m.person.onlyMine
+										? 'Проверь запас реликвий и доступные разломы'
+										: 'Выбери миссию и проверь награды реликвий'}
+							</div>
+						)}
+						<div className="heroActions">
+							<a
+								className="primary"
+								href={best ? route(best.f, best.best?.r) : '#farm'}
+								tabIndex={slide === 0 ? undefined : -1}
+							>
+								{best ? 'К маршруту' : 'К разломам'} <ArrowRight size={18} />
+							</a>
+							{best && (
+								<div className="heroMetric">
+									<strong>
+										≈ {num(best.rate, 0)} <Plat />
+										/ч
+									</strong>
+									<span>
+										{m.daily ? 'Заявки · ' : m.reference ? 'WFInfo · ' : ''}
+										{m.options.acquire ? 'С добычей' : 'Из запаса'} · {best.duration + m.options.acquire} мин
+									</span>
+								</div>
+							)}
+						</div>
+					</div>
+					{best && (
+						<span className="heroExpiry">
+							<Clock3 size={14} />
+							{countdown(best.f.expiresAt, m.now)}
+						</span>
+					)}
+				</div>
+
+				<div
+					className={
+						'heroSlide ' + (cetus ? (cetus.isDay ? 'heroSlide--day' : 'heroSlide--night') : '')
+					}
+					aria-hidden={slide !== 1}
+				>
+					<div className="heroBody">
+						<div className="kicker">
+							<span className="slash" /> Равнины Эйдолона · Цетус
+						</div>
+						<p className="heroHeading">
+							{cetus ? (cetus.isDay ? 'День на Цетусе' : 'Ночь на Цетусе') : 'Время на Цетусе'}
+						</p>
+						{cetus ? (
+							<div className="lead">
+								{cetus.isDay
+									? 'Заказы Острон, рыбалка и добыча руды'
+									: 'Охота на Эйдолонов и ночная рыбалка'}{' '}
+								<i /> {cetus.isDay ? 'Ночь' : 'Рассвет'} в {clock(cetus.expiry)}
+							</div>
+						) : (
+							<div className="lead">Синхронизация цикла Цетуса…</div>
+						)}
+						<div className="heroActions">
+							<a
+								className="primary"
+								href={withBase('/worlds/planet-rotations/')}
+								tabIndex={slide === 1 ? undefined : -1}
+							>
+								Циклы миров <ArrowRight size={18} />
+							</a>
+							{cetus && (
+								<div className="heroMetric">
+									<strong>{countdown(cetus.expiry, m.now)}</strong>
+									<span>
+										{cetus.isDay ? 'До ночи' : 'До рассвета'} · 100 мин день / 50 мин ночь
+									</span>
+								</div>
+							)}
+						</div>
+					</div>
+					{cetus && (
+						<span className="heroExpiry">
+							{cetus.isDay ? <Sun size={14} /> : <Moon size={14} />}
+							{cetus.isDay ? 'День · ' : 'Ночь · '}
+							{countdown(cetus.expiry, m.now)}
+						</span>
 					)}
 				</div>
 			</div>
-			{best && (
-				<span className="heroExpiry">
-					<Clock3 size={14} />
-					{countdown(best.f.expiresAt, m.now)}
-				</span>
-			)}
+
+			<div className="heroControls">
+				<button
+					type="button"
+					className="heroCtrlBtn"
+					aria-label="Предыдущий слайд"
+					onClick={() => go(slide - 1)}
+				>
+					<ChevronLeft size={16} />
+				</button>
+				<div className="heroDots" role="tablist" aria-label="Слайды баннера">
+					{[
+						['Сегодня в Warframe', 0],
+						['Время на Цетусе', 1],
+					].map(([title, idx]) => (
+						<button
+							key={idx}
+							type="button"
+							role="tab"
+							className={'heroDot' + (slide === idx ? ' is-active' : '')}
+							aria-selected={slide === idx}
+							aria-label={`Слайд ${Number(idx) + 1}: ${title}`}
+							onClick={() => setSlide(Number(idx))}
+						/>
+					))}
+				</div>
+				<button
+					type="button"
+					className="heroCtrlBtn"
+					aria-label="Следующий слайд"
+					onClick={() => go(slide + 1)}
+				>
+					<ChevronRight size={16} />
+				</button>
+			</div>
 		</section>
 	);
 }

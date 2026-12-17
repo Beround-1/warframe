@@ -334,12 +334,10 @@
 	border-radius: var(--radius);
 	background: #0c141f;
 	color: #fff;
-	display: flex;
-	align-items: center;
 	min-height: clamp(287px, 23.7vw, 348px);
 	margin-bottom: 22px;
 }
-.hero img,
+.hero > img,
 .hero:after {
 	position: absolute;
 	inset: 0;
@@ -353,6 +351,79 @@
 	content: '';
 	z-index: -1;
 	background: linear-gradient(90deg, #08101bd4, #08101b80 34%, transparent 65%);
+}
+.heroTrack {
+	display: flex;
+	width: 100%;
+	transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: transform;
+}
+.heroSlide {
+	position: relative;
+	flex: 0 0 100%;
+	width: 100%;
+	min-height: clamp(287px, 23.7vw, 348px);
+	display: flex;
+	align-items: center;
+}
+.heroSlide--day:before,
+.heroSlide--night:before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+}
+.heroSlide--day:before {
+	background: radial-gradient(circle at 84% 24%, #f59e0b36, transparent 52%);
+}
+.heroSlide--night:before {
+	background: radial-gradient(circle at 84% 24%, #38bdf830, transparent 54%);
+}
+.heroControls {
+	position: absolute;
+	top: 20px;
+	right: 25px;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 6px;
+	border: 1px solid #ffffff39;
+	background: #0e1723a1;
+	border-radius: 999px;
+	backdrop-filter: blur(12px);
+}
+.terminal .heroCtrlBtn {
+	width: 26px;
+	height: 26px;
+	display: grid;
+	place-items: center;
+	border-radius: 999px;
+	color: #e2eaf4;
+}
+.terminal .heroCtrlBtn:hover {
+	background: #ffffff1f;
+	color: #fff;
+}
+.heroDots {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-inline: 2px;
+}
+.terminal .heroDot {
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	background: #ffffff5c;
+	transition:
+		width 0.24s ease,
+		background-color 0.2s ease;
+}
+.terminal .heroDot.is-active {
+	width: 20px;
+	background: #ff4263;
 }
 .heroBody {
 	padding: 36px clamp(30px, 3.45vw, 54px);
@@ -375,7 +446,9 @@
 	width: 19px;
 	margin-left: 3px;
 }
-.hero h1 {
+.hero h1,
+.heroHeading {
+	font-family: var(--display);
 	font-size: clamp(42px, 4.15vw, 66px);
 	font-weight: 710;
 	line-height: 1.08;

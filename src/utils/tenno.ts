@@ -8,11 +8,13 @@ export type WindowSize = 1 | 7 | 30;
 export type Entry<T> = { data: T; at: number };
 export type Offer = { name: string; credits: number; ducats: number; slug?: string };
 export type Visit = { start: number; end: number; offers: Offer[]; location?: string };
+export type CetusCycle = { isDay: boolean; activation: number; expiry: number };
 export type World = {
 	stamp: number;
 	fissures: Fissure[];
 	trader: Visit;
 	news: { title: string; link: string; at: number }[];
+	cetus?: CetusCycle;
 };
 export type Item = {
 	name: string;
@@ -136,6 +138,46 @@ export function comparisonSummary(feed: Feed, now: number) {
 
 export function live(fissures: Fissure[], now: number) {
 	return fissures.filter((f) => f.startsAt <= now && now < f.expiresAt);
+}
+
+const CETUS_DAY = 100 * 60_000;
+const CETUS_NIGHT = 50 * 60_000;
+
+/** Parse a raw WarframeStat cetusCycle payload into a validated CetusCycle anchor. */
+export function parseCetus(raw?: {
+	activation?: string;
+	expiry?: string;
+	isDay?: boolean;
+}): CetusCycle | undefined {
+	if (!raw || typeof raw.isDay !== 'boolean' || !raw.expiry) return undefined;
+	const expiry = Date.parse(raw.expiry);
+	if (!Number.isFinite(expiry) || expiry <= 0) return undefined;
+	const act = raw.activation ? Date.parse(raw.activation) : NaN;
+	const activation =
+		Number.isFinite(act) && act < expiry ? act : expiry - (raw.isDay ? CETUS_DAY : CETUS_NIGHT);
+	return { isDay: raw.isDay, activation, expiry };
+}
+
+/** Project a Cetus cycle anchor forward across transitions so the timer never stalls at 00:00:00. */
+export function cetusCycleAt(cetus: CetusCycle | undefined, now: number): CetusCycle | undefined {
+	if (!cetus || !Number.isFinite(cetus.expiry) || cetus.expiry <= 0) return undefined;
+	let { isDay, activation, expiry } = cetus;
+	if (!Number.isFinite(activation) || activation >= expiry) {
+		activation = expiry - (isDay ? CETUS_DAY : CETUS_NIGHT);
+	}
+	if (now < expiry) return { isDay, activation, expiry };
+	const fullCycle = CETUS_DAY + CETUS_NIGHT;
+	const skipped = Math.floor((now - expiry) / fullCycle);
+	if (skipped > 0) {
+		activation += skipped * fullCycle;
+		expiry += skipped * fullCycle;
+	}
+	while (now >= expiry) {
+		isDay = !isDay;
+		activation = expiry;
+		expiry += isDay ? CETUS_DAY : CETUS_NIGHT;
+	}
+	return { isDay, activation, expiry };
 }
 
 export function fits(tier: string, relic: Relic) {

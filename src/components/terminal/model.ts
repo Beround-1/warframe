@@ -1,11 +1,14 @@
 import { useEffect, useState, useMemo } from 'react';
 import {
 	live,
+	parseCetus,
+	cetusCycleAt,
 	fits,
 	valueOfRelic,
 	metrics,
 	freshness,
 	HOUR,
+	type CetusCycle,
 	type Feed,
 	type Detail,
 	type Relic,
@@ -100,6 +103,7 @@ export function useTerminal() {
 	const [favorites, setFavorites] = useState<string[]>([]);
 	const [board, setBoard] = useState<Board>();
 	const [boardError, boardFailed] = useState(false);
+	const [cetusFallback, setCetusFallback] = useState<CetusCycle>();
 	const boardPath = base.preview || base.boardApi ? '/api/tenno/board' : dailyFile;
 	const hasCatalog = !!base.catalog;
 	useEffect(() => {
@@ -276,6 +280,22 @@ export function useTerminal() {
 	const { days, rank, party, run, acquire } = options;
 	const bucket = Math.floor(now / 60000);
 	const world = feed.world?.data;
+	useEffect(() => {
+		if (world?.cetus) return;
+		const ctrl = new AbortController();
+		fetch('https://api.warframestat.us/pc/cetusCycle', {
+			signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(8_000)]),
+		})
+			.then((r) => (r.ok ? r.json() : null))
+			.then((raw) => {
+				if (ctrl.signal.aborted) return;
+				const parsed = parseCetus(raw);
+				if (parsed) setCetusFallback(parsed);
+			})
+			.catch(() => {});
+		return () => ctrl.abort();
+	}, [world?.cetus, request]);
+	const cetus = cetusCycleAt(world?.cetus ?? cetusFallback, now);
 	const catalog = feed.catalog?.data;
 	const direct =
 		feed.direct && feed.direct.stamp > (world?.stamp ?? 0) && feed.direct.stamp <= now + 60000
@@ -404,6 +424,7 @@ export function useTerminal() {
 		fetching,
 		failedItem,
 		world,
+		cetus,
 		catalog,
 		visits,
 		lookup,

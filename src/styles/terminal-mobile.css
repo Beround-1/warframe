@@ -129,13 +129,15 @@
 		width: 3px;
 		inset: 6px auto 6px 0;
 	}
-	.hero {
+	.hero,
+	.heroSlide {
 		min-height: 268px;
 	}
 	.heroBody {
 		padding: 30px;
 	}
-	.hero h1 {
+	.hero h1,
+	.heroHeading {
 		font-size: 40px;
 	}
 	.heroActions {
@@ -148,7 +150,7 @@
 	.lead {
 		font-size: 14px;
 	}
-	.hero img {
+	.hero > img {
 		object-position: 43% top;
 	}
 	.heroExpiry {
@@ -251,11 +253,12 @@
 	.system .between > span {
 		font-size: 10px;
 	}
-	.hero {
+	.hero,
+	.heroSlide {
 		min-height: 305px;
 		align-items: flex-end;
 	}
-	.hero img {
+	.hero > img {
 		width: 100%;
 		height: 81%;
 		object-position: 70% top;
@@ -267,14 +270,21 @@
 	}
 	.heroBody {
 		width: 100%;
-		padding: 21px;
+		padding: 58px 21px 21px;
+	}
+	.heroControls {
+		top: 14px;
+		left: 21px;
+		right: auto;
+		padding: 3px 5px;
 	}
 	.hero .kicker {
 		font-size: 10px;
 		gap: 10px;
 		letter-spacing: 0.06em;
 	}
-	.hero h1 {
+	.hero h1,
+	.heroHeading {
 		font-size: clamp(26px, 7.6vw, 40px);
 		margin: 11px 0 8px;
 	}
@@ -486,7 +496,10 @@
 		gap: 4px;
 	}
 	.heroBody {
-		padding: 16px;
+		padding: 56px 16px 16px;
+	}
+	.heroControls {
+		left: 16px;
 	}
 	.heroActions {
 		gap: 9px;

@@ -10,6 +10,8 @@ import {
 	comparisonSummary,
 	impact,
 	live,
+	parseCetus,
+	cetusCycleAt,
 	fits,
 	valueOfRelic,
 	farmSeries,
@@ -17,7 +19,7 @@ import {
 	type Series,
 } from '../src/utils/tenno.ts';
 import { parseFissures, displayFissure } from '../src/utils/fissures.ts';
-import { readCatalog, readVisits, readBook, readClosed } from '../server/sources.ts';
+import { readCatalog, readVisits, readBook, readClosed, readWorld } from '../server/sources.ts';
 import { openStore } from '../server/store.ts';
 
 const t = Date.UTC(2026, 11, 15);
@@ -326,4 +328,37 @@ test('the GLB contains the animated seven-joint rig and a seamless six-second cl
 		}
 	}
 	assert.ok(moving);
+});
+test('Cetus cycle parses from world state and projects across day/night transitions', () => {
+	const expiry = t + 40 * 60_000;
+	const world = readWorld({
+		timestamp: new Date(t).toISOString(),
+		fissures: [],
+		voidTrader: {
+			activation: new Date(t - HOUR).toISOString(),
+			expiry: new Date(t + HOUR).toISOString(),
+			location: 'Strata Relay',
+			inventory: [],
+		},
+		news: [],
+		cetusCycle: {
+			isDay: true,
+			activation: new Date(expiry - 100 * 60_000).toISOString(),
+			expiry: new Date(expiry).toISOString(),
+		},
+	});
+	assert.deepEqual(world.cetus, {
+		isDay: true,
+		activation: expiry - 100 * 60_000,
+		expiry,
+	});
+	assert.equal(cetusCycleAt(world.cetus, t)?.isDay, true);
+	assert.equal(cetusCycleAt(world.cetus, t)?.expiry, expiry);
+	const night = cetusCycleAt(world.cetus, expiry)!;
+	assert.equal(night.isDay, false);
+	assert.equal(night.expiry, expiry + 50 * 60_000);
+	const nextDay = cetusCycleAt(world.cetus, expiry + 50 * 60_000)!;
+	assert.equal(nextDay.isDay, true);
+	assert.equal(nextDay.expiry, expiry + 150 * 60_000);
+	assert.equal(parseCetus({ isDay: true }), undefined);
 });
