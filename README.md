@@ -8,6 +8,8 @@
 
 [Доход по маршрутам](https://warframe.anisolo.online/#desk/runs) · [Рейтинг сборок](https://warframe.anisolo.online/#builds/community) · [3D-пилоты](https://warframe.anisolo.online/#builds/pilots)
 
+[Снимки сайта и результаты проверок](docs/RELEASE-CHECK.md) · [Исходный план от 15 декабря 2026 года](docs/TENNO-OS-PLAN.md)
+
 ## Запуск
 
 Нужен Node.js 22.18+ с поддержкой запуска TypeScript. Проверено на Node.js 26 под Windows. Полный сайт и сервер работают на одном компьютере. Docker и отдельный процесс PostgreSQL для локального запуска не требуются.
