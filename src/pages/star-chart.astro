@@ -22,10 +22,11 @@ import { withBase } from '../utils/url';
 			name="description"
 			content="Интерактивная Звёздная карта Warframe: живые таймеры циклов Цетуса, Земли, Долины Сфер, Камбионского Дрейфа, Дувири и Заримана 10-0."
 		/>
+		<link rel="preload" href={withBase('/textures/origin/veil.webp')} as="image" />
 		<link rel="icon" href={withBase('/favicon.svg')} />
 		<ThemeProvider />
 	</head>
-	<body class="terminal">
+	<body class="terminal atlasPage">
 		<StarChart client:load />
 		<noscript>
 			Для живых таймеров Звёздной карты нужен JavaScript.{' '}

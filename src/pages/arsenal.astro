@@ -472,10 +472,10 @@ const simMods = [
 										<input type="color" id="os-pick-energy" value="#38d9f5" />
 										<span>Энерг.</span>
 									</label>
-									<button type="button" class="os-stage-btn is-active" id="os-3d-spin" title="Автовращение 3D-модели" aria-pressed="true">
+									<button type="button" class="os-stage-btn" id="os-3d-spin" title="Автовращение 3D-модели" aria-label="Автовращение" aria-pressed="false">
 										↻
 									</button>
-									<button type="button" class="os-stage-btn" id="os-3d-reset" title="Сброс ракурса камеры">
+									<button type="button" class="os-stage-btn" id="os-3d-reset" aria-label="Сброс ракурса" title="Сброс ракурса камеры">
 										⌖
 									</button>
 								</div>
@@ -788,7 +788,7 @@ const simMods = [
 			let activeMods = new Set<string>();
 			let activePresetId = 'original';
 			let currentPalette: FashionPalette = { ...FRAME_DEFAULT_PALETTES.excalibur };
-			let autoSpinEnabled = true;
+			let autoSpinEnabled = false;
 			let liveFeed: Feed | null = null;
 
 			const centerStage = document.getElementById('os-center-stage');
@@ -859,8 +859,10 @@ const simMods = [
 				: null;
 
 			if (stage3d) {
-				centerStage?.classList.add('has-3d');
 				syncColorInputs(currentPalette);
+				window.addEventListener('pagehide', (event) => {
+					if (!event.persisted) stage3d.dispose();
+				});
 			}
 
 			function updateLiveMetadata(frameId: ArsenalFrameId) {
@@ -1221,6 +1223,18 @@ const simMods = [
 			pickTertiary?.addEventListener('input', applyCustomPick);
 			pickAccents?.addEventListener('input', applyCustomPick);
 			pickEnergy?.addEventListener('input', applyCustomPick);
+			pickSecondary?.addEventListener('input', applyCustomPick);
+			pickTrim?.addEventListener('input', applyCustomPick);
+			portrait?.addEventListener('click', () => {
+				const zoom = portrait.getAttribute('aria-pressed') !== 'true';
+				portrait.setAttribute('aria-pressed', String(zoom));
+				stage3d?.setPortrait(zoom);
+			});
+			showArt?.addEventListener('click', () => {
+				const art = centerStage?.classList.toggle('show-art') ?? false;
+				showArt.setAttribute('aria-pressed', String(art));
+				showArt.textContent = art ? '3D-модель' : 'Арт';
+			});
 
 			spinBtn?.addEventListener('click', () => {
 				autoSpinEnabled = !autoSpinEnabled;
@@ -1231,6 +1245,7 @@ const simMods = [
 			});
 
 			resetCamBtn?.addEventListener('click', () => {
+				portrait?.setAttribute('aria-pressed', 'false');
 				stage3d?.resetCamera();
 				playHudTone('click');
 			});
@@ -1879,7 +1894,7 @@ const simMods = [
 				flex-direction: column;
 				justify-content: flex-end;
 				align-items: center;
-				min-height: 560px;
+				min-height: 600px;
 			}
 
 			.os-model-glow {
@@ -2100,11 +2115,11 @@ const simMods = [
 				cursor: grab;
 			}
 
-			.os-center-stage.has-3d .os-3d-host:active {
+			.os-center-stage.has-3d:not(.show-art) .os-3d-host:active {
 				cursor: grabbing;
 			}
 
-			.os-center-stage.has-3d .os-model-layer {
+			.os-center-stage.has-3d:not(.show-art) .os-model-layer {
 				opacity: 0;
 				pointer-events: none;
 			}
@@ -2118,6 +2133,58 @@ const simMods = [
 				pointer-events: none;
 				transform: translate3d(calc(var(--px, 0) * 14px), calc(var(--py, 0) * 8px), 0);
 				transition: transform 0.18s ease-out, opacity 0.25s ease;
+			}
+
+			/* Переключение между иллюстрацией из досье и интерактивной моделью */
+			.os-view-modes {
+				position: absolute;
+				z-index: 4;
+				inset: 10px 10px auto;
+				display: flex;
+				justify-content: space-between;
+				pointer-events: none;
+			}
+			.os-view-modes button {
+				pointer-events: auto;
+				background: #091320b3;
+				color: #e2f2ff;
+				border: 1px solid #cbe4ff57;
+				padding: 6px 10px;
+				font: 600 12px var(--os-font-display);
+				cursor: pointer;
+			}
+			.os-view-modes button:hover, .os-view-modes button[aria-pressed=true] {
+				background: #f2dfbc;
+				color: #141b26;
+			}
+			.os-center-stage:not(.has-3d) :is(.os-view-modes,.os-fashion-bar),
+			.os-center-stage.show-art :is(.os-3d-host, #os-portrait,.os-fashion-bar) {
+				display:none;
+			}
+			.os-center-stage:not(.has-3d) .os-3d-host {
+				visibility: hidden;
+				display: block;
+			}
+			.os-center-stage { container-type: inline-size; }
+			@container (width < 394px) {
+				.os-color-chip span {
+					position:absolute;
+					clip-path:inset(50%);
+					width:1px;
+					height:1px;
+					overflow:hidden;
+				}
+				.os-color-chip input[type='color'] {width: 22px; height: 22px;}
+				.os-fashion-tools .os-color-chip {padding: 1px;}
+				.os-fashion-tools .os-stage-btn {width: 28px; height: 28px;}
+				.os-fashion-presets .os-fashion-chip {padding-inline:4px;}
+				.os-frame-switcher .os-frame-chip {padding-inline:4px;justify-content:center;}
+				.os-frame-chip .os-chip-info small, .os-frame-chip .os-chip-num {display:none;}
+			}
+			@container (width < 320px) {
+				.os-frame-chip .os-chip-thumb {display:none;}
+				.os-fashion-presets .os-fashion-chip {padding-inline: 2px;font-size:9px;}
+				.os-fashion-presets{justify-content:center;}
 			}
 
 			/* Фэшн-фрейм панель окраса и 3D-управления */
@@ -2770,7 +2837,7 @@ const simMods = [
 			/* Адаптив */
 			@media (max-width: 1120px) {
 				.os-grid {
-					grid-template-columns: 260px minmax(0, 1fr);
+					grid-template-columns: 240px minmax(0, 1fr);
 				}
 
 				.os-right-col {
@@ -2825,6 +2892,11 @@ const simMods = [
 			}
 
 			@media (max-width: 520px) {
+				.os-shell { padding: 3px; }
+				.os-bezel { padding: 6px; border-radius: 16px; }
+				.os-bezel-top { display: none; }
+				.os-screen { padding: 10px; border-radius: 12px; border-width: 3px; }
+				.os-grid { padding-top: 10px; }
 				.os-frame-chip {
 					flex-direction: column;
 					align-items: center;

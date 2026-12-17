@@ -114,6 +114,7 @@ export interface ArsenalStageHandle {
 	setColors: (palette: FashionPalette) => void;
 	setAutoSpin: (enabled: boolean) => void;
 	resetCamera: () => void;
+	setPortrait: (enabled: boolean) => void;
 	dispose: () => void;
 }
 
@@ -271,8 +272,7 @@ function applyEnergyTintToPedestal(root: THREE.Object3D, energyHex: string): voi
 		for (const mat of mats) {
 			if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
 			const isGlow =
-				mat.name.toLowerCase().includes('energy') ||
-				mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.15;
+				mat.name.toLowerCase().includes('energy') || mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.15;
 			if (isGlow) {
 				mat.color.copy(energy);
 				mat.emissive.copy(energy);
@@ -313,9 +313,13 @@ function disposeObject(root: THREE.Object3D): void {
 
 export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageHandle | null {
 	const { host, baseUrl } = opts;
-	const testCanvas = document.createElement('canvas');
-	const gl = testCanvas.getContext('webgl2');
-	if (!gl) {
+	const width = Math.max(host.clientWidth, 260);
+	const height = Math.max(host.clientHeight, 320);
+	let renderer: THREE.WebGLRenderer;
+	try {
+		renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+	} catch (error) {
+		opts.onError?.(error);
 		opts.onFallback?.();
 		return null;
 	}
@@ -337,6 +341,8 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFShadowMap;
 	renderer.domElement.style.display = 'block';
+	renderer.domElement.style.position = 'absolute';
+	renderer.domElement.style.inset = '0';
 	renderer.domElement.style.width = '100%';
 	renderer.domElement.style.height = '100%';
 
@@ -346,7 +352,9 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	const scene = new THREE.Scene();
 
 	const pmrem = new THREE.PMREMGenerator(renderer);
-	const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+	const room = new RoomEnvironment();
+	const envRT = pmrem.fromScene(room, 0.04);
+	room.dispose();
 	scene.environment = envRT.texture;
 	scene.environmentIntensity = 0.92;
 
@@ -398,6 +406,9 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	voidGlowLight.position.set(0, 0.45, 0.25);
 	scene.add(voidGlowLight);
 
+	const edge = new THREE.DirectionalLight(0xffcca0, 2.2);
+	edge.position.set(1.6, 1.95, -3.25);
+	scene.add(edge);
 	const stageRoot = new THREE.Group();
 	scene.add(stageRoot);
 
@@ -494,13 +505,19 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	let currentFrameId = opts.initialFrame;
 	let currentPalette: FashionPalette = { ...initialPal };
 	let activeModel: THREE.Group | null = null;
-	let userAutoSpin = true;
+	let userAutoSpin = false;
 	let disposed = false;
 	let rafId = 0;
-	let loadSeq = 0;
+	const loading = new Set<ArsenalFrameId>();
+	let attached: ArsenalFrameId | null = null;
+	let visible = true;
+	let dirty = true;
+	let moveTo: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
 	let lastTime = performance.now();
 
 	const syncEnergyEffects = (hex: string) => {
+		dirty = true;
+		host.style.setProperty('--signal', hex);
 		const color = new THREE.Color(hex);
 		particleMat.color.copy(color);
 		voidGlowLight.color.copy(color);
@@ -530,6 +547,14 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			frameSlot.remove(activeModel);
 		}
 		activeModel = source;
+		attached = id;
+		// Always measure the cached source in local coordinates before placing it.
+		activeModel.position.set(0, 0, 0);
+		activeModel.scale.setScalar(1);
+		const box = new THREE.Box3().setFromObject(activeModel, true);
+		const scale = 1.84 / Math.max(box.max.y - box.min.y, 0.5);
+		activeModel.scale.setScalar(scale);
+		activeModel.position.set(0, daisTopY - box.min.y * scale, 0);
 		frameSlot.add(activeModel);
 
 		// Reset position/scale cleanly before computing world bounds
@@ -585,6 +610,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		loader.load(
 			modelUrl,
 			(gltf) => {
+				loading.delete(id);
 				if (disposed) {
 					disposeObject(gltf.scene);
 					return;
@@ -655,24 +681,43 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 
 	loadFrameModel(currentFrameId);
 
-	const updateMotionPreference = () => {
-		const reduced = prefersReducedMotion();
-		controls.autoRotate = !reduced && userAutoSpin;
+	const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+	const invalidate = () => {
+		dirty = true;
 	};
-
-	const observer = new MutationObserver(updateMotionPreference);
-	observer.observe(document.documentElement, {
-		attributes: true,
-		attributeFilter: ['data-wf-motion'],
+	const observer = new MutationObserver(invalidate);
+	observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-wf-motion'] });
+	motionQuery.addEventListener('change', invalidate);
+	const visibility = new IntersectionObserver(([entry]) => {
+		visible = entry.isIntersecting;
+		invalidate();
 	});
-
+	visibility.observe(host);
+	controls.addEventListener('change', invalidate);
+	controls.addEventListener('start', () => {
+		moveTo = null;
+	});
+	function setPortrait(enabled: boolean) {
+		moveTo = enabled
+			? {
+					position: new THREE.Vector3(0.33, 1.6, 1.42),
+					target: new THREE.Vector3(0, 1.55, 0),
+				}
+			: { position: defaultCamPos, target: defaultTarget };
+		invalidate();
+	}
+	const lost = () => {
+		visible = false;
+		opts.onFallback?.();
+	};
+	renderer.domElement.addEventListener('webglcontextlost', lost);
 	const resizeObserver = new ResizeObserver((entries) => {
 		if (disposed) return;
 		const rect = entries[0]?.contentRect;
 		if (!rect || rect.width < 10 || rect.height < 10) return;
 		camera.aspect = rect.width / rect.height;
 		camera.updateProjectionMatrix();
-		renderer.setSize(rect.width, rect.height);
+		renderer.setSize(rect.width, rect.height, false);
 		renderer.render(scene, camera);
 	});
 	resizeObserver.observe(host);
@@ -680,6 +725,10 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	const animate = (now: number) => {
 		if (disposed) return;
 		rafId = requestAnimationFrame(animate);
+		if (!visible || document.hidden) return;
+		const reduced = motionQuery.matches || document.documentElement.dataset.wfMotion === 'off';
+		if (!dirty && !moveTo && (reduced || now - lastTime < 31)) return;
+		dirty = false;
 		const dt = Math.min((now - lastTime) / 1000, 0.05);
 		lastTime = now;
 
@@ -690,12 +739,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 				pPhases[i] = (pPhases[i] + dt * pSpeeds[i]) % 1;
 				const y = 0.16 + pPhases[i] * 2.15;
 				const baseAngle = (i / particleCount) * Math.PI * 2 + t * 0.25;
-				pos.setXYZ(
-					i,
-					Math.cos(baseAngle) * pRadii[i],
-					y,
-					Math.sin(baseAngle) * pRadii[i]
-				);
+				pos.setXYZ(i, Math.cos(baseAngle) * pRadii[i], y, Math.sin(baseAngle) * pRadii[i]);
 			}
 			pos.needsUpdate = true;
 		}
@@ -719,18 +763,21 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		},
 		setAutoSpin(enabled: boolean) {
 			userAutoSpin = enabled;
-			updateMotionPreference();
+			invalidate();
 		},
+		setPortrait,
 		resetCamera() {
-			camera.position.copy(defaultCamPos);
-			controls.target.copy(defaultTarget);
-			controls.update();
+			frameSlot.rotation.y = 0;
+			setPortrait(false);
 		},
 		dispose() {
 			if (disposed) return;
 			disposed = true;
 			if (rafId) cancelAnimationFrame(rafId);
 			observer.disconnect();
+			visibility.disconnect();
+			motionQuery.removeEventListener('change', invalidate);
+			renderer.domElement.removeEventListener('webglcontextlost', lost);
 			resizeObserver.disconnect();
 			controls.dispose();
 			dracoLoader.dispose();
