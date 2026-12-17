@@ -1,9 +1,10 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { init, use } from 'echarts/core';
 import { LineChart, BarChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent, MarkLineComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
-import { HOUR, DAY, type WindowSize, type Point } from '../../utils/tenno';
+import type { WindowSize, Point } from '../../utils/tenno';
+import { chartBuckets } from '../../utils/market';
 import { num } from './model';
 use([LineChart, BarChart, GridComponent, TooltipComponent, MarkLineComponent, SVGRenderer]);
 
@@ -25,14 +26,12 @@ export default memo(function PriceChart({
 	farm?: boolean;
 }) {
 	const el = useRef<HTMLDivElement>(null);
+	const { step, time, data } = useMemo(() => chartBuckets(rows, days, end), [rows, days, end]);
+	const markers: { t: number; label: string }[] = useMemo(() => JSON.parse(events), [events]);
 	useEffect(() => {
 		if (!el.current) return;
 		const chart = init(el.current, undefined, { renderer: 'svg' });
-		const step = days === 1 ? HOUR : DAY;
-		const n = (days * DAY) / step;
-		const time = Array.from({ length: n }, (_, i) => end - (n - i) * step);
-		const data = time.map((t) => rows.find((r) => Math.floor(r.t / step) * step === t));
-		const markers: { t: number; label: string }[] = JSON.parse(events);
+		const n = time.length;
 		function draw() {
 			const css = getComputedStyle(document.body);
 			const color = (name: string) => css.getPropertyValue('--' + name).trim();
@@ -89,7 +88,11 @@ export default memo(function PriceChart({
 							scale: true,
 							position: 'right',
 							splitNumber: 4,
-							axisLabel: { color: color('muted'), fontSize: 10, formatter: (x: number) => num(x, 2) },
+							axisLabel: {
+								color: color('muted'),
+								fontSize: 10,
+								formatter: (x: number) => num(x, 2),
+							},
 							min: ({ min, max }: { min: number; max: number }) =>
 								Math.max(0, Math.floor(min - Math.max(0.1, (max - min) * 0.28))),
 							splitLine: { lineStyle: { color: color('line'), type: 'dashed' } },
@@ -131,7 +134,12 @@ export default memo(function PriceChart({
 								symbol: 'none',
 								silent: true,
 								lineStyle: { color: color('muted'), type: 'dotted' },
-								label: { color: color('ink'), fontSize: 10, position: 'insideEndTop', formatter: '{b}' },
+								label: {
+									color: color('ink'),
+									fontSize: 10,
+									position: 'insideEndTop',
+									formatter: '{b}',
+								},
 								data: markers
 									.filter((m) => m.t >= time[0] && m.t < end)
 									.map((m) => ({ name: m.label, xAxis: Math.floor((m.t - time[0]) / step) })),
@@ -154,6 +162,54 @@ export default memo(function PriceChart({
 			window.removeEventListener('wf:settings-changed', draw);
 			chart.dispose();
 		};
-	}, [rows, events, days, end, book, farm, prime]);
-	return <div className="chart" ref={el} aria-hidden="true" />;
+	}, [rows, markers, time, data, step, days, end, book, farm, prime]);
+	return (
+		<>
+			<div className="chart" ref={el} aria-hidden="true" />
+			<details className="chartData">
+				<summary>Данные графика</summary>
+				<table className="marketTable" aria-label="Данные графика">
+					<thead>
+						<tr>
+							<th scope="col">Дата · UTC</th>
+							<th scope="col">
+								{farm ? 'Пл./ч' : book ? 'Мин., пл.' : prime ? 'WFInfo, пл.' : 'Цена, пл.'}
+							</th>
+							{!farm && <th scope="col">{book ? 'Продавцы' : prime ? 'За день' : 'Объём'}</th>}
+						</tr>
+					</thead>
+					<tbody>
+						{time.map((t, i) => {
+							const point = data[i];
+							const date = new Date(t).toISOString();
+							const eventsHere = markers.filter((m) => m.t >= t && m.t < t + step);
+							return (
+								<tr key={t}>
+									<th scope="row">
+										<time dateTime={date}>
+											{date.slice(8, 10)}.{date.slice(5, 7)}
+											{days === 1 && ' ' + date.slice(11, 16)}
+										</time>
+										{eventsHere.map((m, j) => (
+											<small key={j}> · {m.label}</small>
+										))}
+									</th>
+									{point ? (
+										<>
+											<td>{num(point.price, 2)}</td>
+											{!farm && <td>{num(point.volume, 0)}</td>}
+										</>
+									) : (
+										<td colSpan={farm ? 1 : 2} className="muted">
+											Нет данных
+										</td>
+									)}
+								</tr>
+							);
+						})}
+					</tbody>
+				</table>
+			</details>
+		</>
+	);
 });

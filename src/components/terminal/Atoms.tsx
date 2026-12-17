@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type Ref } from 'react';
 import {
 	ArrowDownRight,
 	ArrowUpRight,
@@ -115,6 +115,7 @@ export function Outside({ url, children }: { url: string; children: ReactNode })
 	);
 }
 export function Head({
+	headingRef,
 	icon,
 	label,
 	count,
@@ -122,6 +123,7 @@ export function Head({
 	action,
 	children,
 }: {
+	headingRef?: Ref<HTMLHeadingElement>;
 	icon: ReactNode;
 	label: string;
 	count?: number | string;
@@ -131,7 +133,7 @@ export function Head({
 }) {
 	return (
 		<div className="heading">
-			<h2>
+			<h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
 				{icon}
 				{label}
 				{count != null && <span className="amount">{count}</span>}

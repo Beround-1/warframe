@@ -98,6 +98,7 @@
 	cursor: pointer;
 }
 .terminal :is(button, a, select, input):focus-visible,
+.terminal .marketPage h2:focus-visible,
 .terminal summary:focus-visible {
 	outline: 3px solid var(--wf-accent-2, #0284c7);
 	outline-offset: 2px;
@@ -979,6 +980,61 @@
 }
 .marketDetail .priceTitle b {
 	font-size: 25px;
+}
+.marketPage h2[tabindex] {
+	scroll-margin-block: 18px;
+}
+.chartData {
+	margin-block: 4px 10px;
+	font-size: 0.8125rem;
+}
+.chartData summary {
+	padding-block: 7px;
+	cursor: pointer;
+	color: var(--muted);
+	font-weight: 550;
+	width: fit-content;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.marketTable {
+	width: 100%;
+	border-collapse: collapse;
+	text-align: end;
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.45;
+}
+.marketTable caption {
+	text-align: start;
+	font-weight: 650;
+	font-size: 0.875rem;
+	padding-block: 16px 6px;
+}
+.marketTable :is(th, td) {
+	padding: 7px 2px;
+	border-block-end: 1px solid var(--line);
+	overflow-wrap: anywhere;
+}
+.marketTable th {
+	font-weight: 550;
+}
+.marketTable thead {
+	color: var(--muted);
+	font-size: 0.75rem;
+}
+.marketTable th:first-child {
+	text-align: start;
+}
+.marketTable .change {
+	font-size: inherit;
+}
+.marketTable .change svg {
+	flex-shrink: 0;
+}
+.marketRow .vertical b,
+.marketDetail .priceTitle b {
+	overflow-wrap: anywhere;
 }
 .study > div {
 	margin-top: 6px;
