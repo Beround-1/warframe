@@ -209,14 +209,15 @@
 }
 .top nav {
 	height: 100%;
-	gap: clamp(14px, 2vw, 35px);
+	gap: clamp(10px, 1.4vw, 24px);
 }
 .top nav a {
 	height: 100%;
 	position: relative;
 	font-weight: 560;
 	color: var(--muted);
-	gap: 7px;
+	gap: 6px;
+	white-space: nowrap;
 }
 .top nav a[aria-current],
 .top nav a:hover {

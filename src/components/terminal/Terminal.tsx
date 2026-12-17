@@ -3,28 +3,20 @@ import {
 	ArrowRight,
 	ChevronLeft,
 	ChevronRight,
-	Settings2,
 	Moon,
 	Sun,
-	CheckCheck,
 	ArrowUpRight,
 	Store,
 	Newspaper,
-	Menu,
-	X,
 	Clock3,
-	Aperture,
-	Orbit,
-	ChartNoAxesCombined,
-	Shield,
-	BookOpen,
 	RotateCw,
 	BriefcaseBusiness,
 } from 'lucide-react';
 import { withBase } from '../../utils/url';
 import { comparisonSummary } from '../../utils/tenno';
-import { Head, Emblem, Plat, Outside, RowLink } from './Atoms';
-import { useTerminal, names, type Model, clock, date, route, num, countdown } from './model';
+import { Head, Plat, Outside, RowLink } from './Atoms';
+import { SiteHeader } from './SiteHeader';
+import { useTerminal, type Model, clock, date, route, num, countdown } from './model';
 import { Farm, Fissures } from './Farm';
 import { Market, MarketPreview } from './Market';
 import { Baro, VisitTime } from './Baro';
@@ -32,80 +24,6 @@ import { Signals } from './Signals';
 const Builds = lazy(() => import('./Builds').then((x) => ({ default: x.Builds })));
 const Desk = lazy(() => import('./Desk').then((x) => ({ default: x.Desk })));
 
-function Header({ m }: { m: Model }) {
-	const [open, set] = useState(false);
-	const links = [
-		['#today', names.today, Aperture],
-		['#farm', names.farm, Orbit],
-		['#market', names.market, ChartNoAxesCombined],
-		['#baro', names.baro, Store],
-		['#builds', names.builds, Newspaper],
-		['#desk', names.desk, BriefcaseBusiness],
-		[withBase('/arsenal/'), 'Арсенал', Shield],
-		[withBase('/wiki/'), 'Кодекс', BookOpen],
-	] as const;
-	return (
-		<header
-			className="top"
-			onKeyDown={(e) => {
-				if (e.key === 'Escape') set(false);
-			}}
-		>
-			<div className="shell mast">
-				<a className="brand" href="#today" onClick={() => set(false)}>
-					<Emblem />
-					<span>
-						TENNO <b>OS</b>
-					</span>
-				</a>
-				<nav className={open ? 'open' : ''} id="nav" aria-label="Навигация" onClick={() => set(false)}>
-					{links.map(([link, name, Icon]) => (
-						<a key={link} href={link} aria-current={link === '#' + m.tab ? 'page' : undefined}>
-							<Icon size={17} />
-							{name}
-						</a>
-					))}
-				</nav>
-				<div className="tools">
-					<button
-						className="iconBtn"
-						aria-label="Задачи Тэнно"
-						title="Задачи Тэнно"
-						data-open-tenno-tasks=""
-					>
-						<CheckCheck />
-					</button>
-					<button
-						className="iconBtn"
-						aria-label="Сменить тему"
-						title="Сменить тему"
-						data-toggle-surface-mode=""
-					>
-						<Moon className="moon" />
-						<Sun className="sun" />
-					</button>
-					<button
-						className="iconBtn"
-						aria-label="Настроить интерфейс"
-						title="Настроить интерфейс"
-						data-open-hud-settings=""
-					>
-						<Settings2 />
-					</button>
-					<button
-						className="iconBtn burger"
-						aria-label="Меню"
-						aria-controls="nav"
-						aria-expanded={open}
-						onClick={() => set(!open)}
-					>
-						{open ? <X /> : <Menu />}
-					</button>
-				</div>
-			</div>
-		</header>
-	);
-}
 function Hero({ m, art }: { m: Model; art: string }) {
 	const [slide, setSlide] = useState(0);
 	const [paused, setPaused] = useState(false);
@@ -241,10 +159,10 @@ function Hero({ m, art }: { m: Model; art: string }) {
 						<div className="heroActions">
 							<a
 								className="primary"
-								href={withBase('/worlds/planet-rotations/')}
+								href={withBase('/star-chart/')}
 								tabIndex={slide === 1 ? undefined : -1}
 							>
-								Циклы миров <ArrowRight size={18} />
+								Звёздная карта <ArrowRight size={18} />
 							</a>
 							{cetus && (
 								<div className="heroMetric">
@@ -467,7 +385,7 @@ export default function Terminal({ art }: { art: string }) {
 			<a href="#content" className="skip">
 				Перейти к содержанию
 			</a>
-			<Header m={m} />
+			<SiteHeader active={m.tab} />
 			<main id="content" className={'shell ' + (m.id ? 'hasSelection' : '')}>
 				<Status m={m} />
 				{m.problem && <p className="warning">{m.problem}</p>}

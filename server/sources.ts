@@ -2,7 +2,7 @@ import { parseFissures, MISSION_NAMES } from '../src/utils/fissures.ts';
 import {
 	DAY,
 	HOUR,
-	parseCetus,
+	parseWorldCycles,
 	type World,
 	type Visit,
 	type Offer,
@@ -38,6 +38,16 @@ type WorldPayload = {
 	};
 	news: { message: string; date: string; link: string; translations?: { ru?: string } }[];
 	cetusCycle?: { activation?: string; expiry?: string; isDay?: boolean };
+	earthCycle?: { activation?: string; expiry?: string; isDay?: boolean; state?: string };
+	vallisCycle?: { activation?: string; expiry?: string; isWarm?: boolean; state?: string };
+	cambionCycle?: { activation?: string; expiry?: string; state?: string };
+	duviriCycle?: {
+		activation?: string;
+		expiry?: string;
+		state?: string;
+		choices?: { category?: string; choices?: unknown }[];
+	};
+	zarimanCycle?: { activation?: string; expiry?: string; isCorpus?: boolean; state?: string };
 };
 
 export function readWorld(raw: WorldPayload): World {
@@ -46,7 +56,9 @@ export function readWorld(raw: WorldPayload): World {
 	const start = Date.parse(baro.activation),
 		end = Date.parse(baro.expiry);
 	if (!Number.isFinite(stamp) || !(end > start)) throw Error('Invalid world state');
-	const cetus = parseCetus(raw.cetusCycle);
+	const cycles = parseWorldCycles(raw);
+	const cetus = cycles.cetus;
+	const hasCycles = Object.keys(cycles).length > 0;
 	return {
 		stamp,
 		fissures: parseFissures(raw.fissures),
@@ -62,6 +74,7 @@ export function readWorld(raw: WorldPayload): World {
 			.sort((a, b) => b.at - a.at)
 			.slice(0, 6),
 		...(cetus ? { cetus } : {}),
+		...(hasCycles ? { cycles } : {}),
 	};
 }
 

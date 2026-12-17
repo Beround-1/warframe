@@ -68,6 +68,10 @@ export default defineConfig({
 							link: '/',
 						},
 						{
+							label: 'Звёздная карта',
+							link: '/star-chart/',
+						},
+						{
 							label: 'Арсенал',
 							link: '/arsenal/',
 						},

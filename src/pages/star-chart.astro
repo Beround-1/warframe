@@ -1,0 +1,36 @@
+---
+import '@fontsource-variable/exo-2';
+import '@fontsource/orbitron/700.css';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/terminal.css';
+import '../styles/terminal-mobile.css';
+import '../styles/star-chart.css';
+import ThemeProvider from '../components/ThemeProvider.astro';
+import HudWorkspaceModals from '../components/HudWorkspaceModals.astro';
+import StarChart from '../components/star-chart/StarChart';
+import { withBase } from '../utils/url';
+---
+
+<!doctype html>
+<html lang="ru" dir="ltr" data-theme="light" data-wf-mode="platinum">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Звёздная карта и циклы миров · Warframe — Tenno OS</title>
+		<meta
+			name="description"
+			content="Интерактивная Звёздная карта Warframe: живые таймеры циклов Цетуса, Земли, Долины Сфер, Камбионского Дрейфа, Дувири и Заримана 10-0."
+		/>
+		<link rel="icon" href={withBase('/favicon.svg')} />
+		<ThemeProvider />
+	</head>
+	<body class="terminal">
+		<StarChart client:load />
+		<noscript>
+			Для живых таймеров Звёздной карты нужен JavaScript.{' '}
+			<a href={withBase('/worlds/planet-rotations/')}>Открыть расписание циклов</a>
+		</noscript>
+		<HudWorkspaceModals />
+	</body>
+</html>

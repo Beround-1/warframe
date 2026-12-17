@@ -9,12 +9,30 @@ export type Entry<T> = { data: T; at: number };
 export type Offer = { name: string; credits: number; ducats: number; slug?: string };
 export type Visit = { start: number; end: number; offers: Offer[]; location?: string };
 export type CetusCycle = { isDay: boolean; activation: number; expiry: number };
+export type WorldCycle<S extends string = string> = {
+	state: S;
+	activation: number;
+	expiry: number;
+};
+export type DuviriChoice = { category: string; choices: string[] };
+export type DuviriCycle = WorldCycle<'joy' | 'anger' | 'envy' | 'sorrow' | 'fear'> & {
+	choices?: DuviriChoice[];
+};
+export type WorldCycles = {
+	cetus?: CetusCycle;
+	earth?: WorldCycle<'day' | 'night'>;
+	vallis?: WorldCycle<'warm' | 'cold'>;
+	cambion?: WorldCycle<'fass' | 'vome'>;
+	duviri?: DuviriCycle;
+	zariman?: WorldCycle<'grineer' | 'corpus'>;
+};
 export type World = {
 	stamp: number;
 	fissures: Fissure[];
 	trader: Visit;
 	news: { title: string; link: string; at: number }[];
 	cetus?: CetusCycle;
+	cycles?: WorldCycles;
 };
 export type Item = {
 	name: string;
@@ -142,6 +160,57 @@ export function live(fissures: Fissure[], now: number) {
 
 const CETUS_DAY = 100 * 60_000;
 const CETUS_NIGHT = 50 * 60_000;
+const EARTH_PHASE = 4 * HOUR;
+const VALLIS_WARM = 400_000;
+const VALLIS_COLD = 1200_000;
+const ZARIMAN_PHASE = 150 * 60_000;
+const DUVIRI_PHASE = 2 * HOUR;
+
+export const CYCLE_SEQUENCES = {
+	cetus: [
+		{ state: 'day', duration: CETUS_DAY },
+		{ state: 'night', duration: CETUS_NIGHT },
+	],
+	earth: [
+		{ state: 'day', duration: EARTH_PHASE },
+		{ state: 'night', duration: EARTH_PHASE },
+	],
+	vallis: [
+		{ state: 'warm', duration: VALLIS_WARM },
+		{ state: 'cold', duration: VALLIS_COLD },
+	],
+	cambion: [
+		{ state: 'fass', duration: CETUS_DAY },
+		{ state: 'vome', duration: CETUS_NIGHT },
+	],
+	duviri: [
+		{ state: 'joy', duration: DUVIRI_PHASE },
+		{ state: 'anger', duration: DUVIRI_PHASE },
+		{ state: 'envy', duration: DUVIRI_PHASE },
+		{ state: 'sorrow', duration: DUVIRI_PHASE },
+		{ state: 'fear', duration: DUVIRI_PHASE },
+	],
+	zariman: [
+		{ state: 'grineer', duration: ZARIMAN_PHASE },
+		{ state: 'corpus', duration: ZARIMAN_PHASE },
+	],
+} as const;
+
+/** Parse a raw WarframeStat cycle payload into a validated WorldCycle anchor. */
+export function parseCycleState<S extends string>(
+	raw: { activation?: string; expiry?: string; state?: string } | undefined,
+	sequence: readonly { readonly state: S; readonly duration: number }[]
+): WorldCycle<S> | undefined {
+	if (!raw?.expiry || !raw.state) return undefined;
+	const normalized = raw.state.toLowerCase();
+	const entry = sequence.find((item) => item.state === normalized);
+	if (!entry) return undefined;
+	const expiry = Date.parse(raw.expiry);
+	if (!Number.isFinite(expiry) || expiry <= 0) return undefined;
+	const act = raw.activation ? Date.parse(raw.activation) : NaN;
+	const activation = Number.isFinite(act) && act < expiry ? act : expiry - entry.duration;
+	return { state: entry.state, activation, expiry };
+}
 
 /** Parse a raw WarframeStat cetusCycle payload into a validated CetusCycle anchor. */
 export function parseCetus(raw?: {
@@ -150,34 +219,123 @@ export function parseCetus(raw?: {
 	isDay?: boolean;
 }): CetusCycle | undefined {
 	if (!raw || typeof raw.isDay !== 'boolean' || !raw.expiry) return undefined;
-	const expiry = Date.parse(raw.expiry);
-	if (!Number.isFinite(expiry) || expiry <= 0) return undefined;
-	const act = raw.activation ? Date.parse(raw.activation) : NaN;
-	const activation =
-		Number.isFinite(act) && act < expiry ? act : expiry - (raw.isDay ? CETUS_DAY : CETUS_NIGHT);
-	return { isDay: raw.isDay, activation, expiry };
+	const parsed = parseCycleState(
+		{ activation: raw.activation, expiry: raw.expiry, state: raw.isDay ? 'day' : 'night' },
+		CYCLE_SEQUENCES.cetus
+	);
+	return parsed ? { isDay: parsed.state === 'day', activation: parsed.activation, expiry: parsed.expiry } : undefined;
+}
+
+/** Project any periodic cycle forward across phase transitions so timers never stall at 00:00:00. */
+export function projectCycle<S extends string>(
+	cycle: WorldCycle<S> | undefined,
+	sequence: readonly { readonly state: S; readonly duration: number }[],
+	now: number
+): WorldCycle<S> | undefined {
+	if (!cycle || !Number.isFinite(cycle.expiry) || cycle.expiry <= 0) return undefined;
+	let index = sequence.findIndex((item) => item.state === cycle.state);
+	if (index < 0) return undefined;
+	let { state, activation, expiry } = cycle;
+	if (!Number.isFinite(activation) || activation >= expiry) {
+		activation = expiry - sequence[index].duration;
+	}
+	if (now < expiry) return { state, activation, expiry };
+	const totalDuration = sequence.reduce((sum, item) => sum + item.duration, 0);
+	if (totalDuration <= 0) return { state, activation, expiry };
+	const skipped = Math.floor((now - expiry) / totalDuration);
+	if (skipped > 0) {
+		activation += skipped * totalDuration;
+		expiry += skipped * totalDuration;
+	}
+	while (now >= expiry) {
+		index = (index + 1) % sequence.length;
+		const next = sequence[index];
+		state = next.state;
+		activation = expiry;
+		expiry += next.duration;
+	}
+	return { state, activation, expiry };
 }
 
 /** Project a Cetus cycle anchor forward across transitions so the timer never stalls at 00:00:00. */
 export function cetusCycleAt(cetus: CetusCycle | undefined, now: number): CetusCycle | undefined {
-	if (!cetus || !Number.isFinite(cetus.expiry) || cetus.expiry <= 0) return undefined;
-	let { isDay, activation, expiry } = cetus;
-	if (!Number.isFinite(activation) || activation >= expiry) {
-		activation = expiry - (isDay ? CETUS_DAY : CETUS_NIGHT);
-	}
-	if (now < expiry) return { isDay, activation, expiry };
-	const fullCycle = CETUS_DAY + CETUS_NIGHT;
-	const skipped = Math.floor((now - expiry) / fullCycle);
-	if (skipped > 0) {
-		activation += skipped * fullCycle;
-		expiry += skipped * fullCycle;
-	}
-	while (now >= expiry) {
-		isDay = !isDay;
-		activation = expiry;
-		expiry += isDay ? CETUS_DAY : CETUS_NIGHT;
-	}
-	return { isDay, activation, expiry };
+	if (!cetus) return undefined;
+	const projected = projectCycle(
+		{ state: cetus.isDay ? 'day' : 'night', activation: cetus.activation, expiry: cetus.expiry },
+		CYCLE_SEQUENCES.cetus,
+		now
+	);
+	return projected
+		? { isDay: projected.state === 'day', activation: projected.activation, expiry: projected.expiry }
+		: undefined;
+}
+
+/** Parse all supported open-world and hub cycles from a WarframeStat /pc payload. */
+export function parseWorldCycles(raw: {
+	cetusCycle?: { activation?: string; expiry?: string; isDay?: boolean };
+	earthCycle?: { activation?: string; expiry?: string; isDay?: boolean; state?: string };
+	vallisCycle?: { activation?: string; expiry?: string; isWarm?: boolean; state?: string };
+	cambionCycle?: { activation?: string; expiry?: string; state?: string };
+	duviriCycle?: {
+		activation?: string;
+		expiry?: string;
+		state?: string;
+		choices?: { category?: string; choices?: unknown }[];
+	};
+	zarimanCycle?: { activation?: string; expiry?: string; isCorpus?: boolean; state?: string };
+}): WorldCycles {
+	const cetus = parseCetus(raw.cetusCycle);
+	const earth = parseCycleState(
+		raw.earthCycle
+			? {
+					activation: raw.earthCycle.activation,
+					expiry: raw.earthCycle.expiry,
+					state: raw.earthCycle.state ?? (raw.earthCycle.isDay ? 'day' : 'night'),
+				}
+			: undefined,
+		CYCLE_SEQUENCES.earth
+	);
+	const vallis = parseCycleState(
+		raw.vallisCycle
+			? {
+					activation: raw.vallisCycle.activation,
+					expiry: raw.vallisCycle.expiry,
+					state: raw.vallisCycle.state ?? (raw.vallisCycle.isWarm ? 'warm' : 'cold'),
+				}
+			: undefined,
+		CYCLE_SEQUENCES.vallis
+	);
+	const cambion = parseCycleState(raw.cambionCycle, CYCLE_SEQUENCES.cambion);
+	const duviriBase = parseCycleState(raw.duviriCycle, CYCLE_SEQUENCES.duviri);
+	const choices = Array.isArray(raw.duviriCycle?.choices)
+		? raw.duviriCycle.choices
+				.filter((c): c is { category: string; choices: string[] } =>
+					Boolean(c && typeof c.category === 'string' && Array.isArray(c.choices))
+				)
+				.map((c) => ({
+					category: c.category,
+					choices: c.choices.filter((v): v is string => typeof v === 'string'),
+				}))
+		: undefined;
+	const duviri = duviriBase ? { ...duviriBase, ...(choices?.length ? { choices } : {}) } : undefined;
+	const zariman = parseCycleState(
+		raw.zarimanCycle
+			? {
+					activation: raw.zarimanCycle.activation,
+					expiry: raw.zarimanCycle.expiry,
+					state: raw.zarimanCycle.state ?? (raw.zarimanCycle.isCorpus ? 'corpus' : 'grineer'),
+				}
+			: undefined,
+		CYCLE_SEQUENCES.zariman
+	);
+	return {
+		...(cetus ? { cetus } : {}),
+		...(earth ? { earth } : {}),
+		...(vallis ? { vallis } : {}),
+		...(cambion ? { cambion } : {}),
+		...(duviri ? { duviri } : {}),
+		...(zariman ? { zariman } : {}),
+	};
 }
 
 export function fits(tier: string, relic: Relic) {

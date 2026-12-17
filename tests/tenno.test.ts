@@ -12,6 +12,8 @@ import {
 	live,
 	parseCetus,
 	cetusCycleAt,
+	CYCLE_SEQUENCES,
+	projectCycle,
 	fits,
 	valueOfRelic,
 	farmSeries,
@@ -361,4 +363,39 @@ test('Cetus cycle parses from world state and projects across day/night transiti
 	assert.equal(nextDay.isDay, true);
 	assert.equal(nextDay.expiry, expiry + 150 * 60_000);
 	assert.equal(parseCetus({ isDay: true }), undefined);
+});
+test('all six open-world cycles parse from world state and advance smoothly across phases', () => {
+	const exp = t + 30 * 60_000;
+	const world = readWorld({
+		timestamp: new Date(t).toISOString(),
+		fissures: [],
+		voidTrader: {
+			activation: new Date(t - HOUR).toISOString(),
+			expiry: new Date(t + HOUR).toISOString(),
+			location: 'Kronia Relay',
+			inventory: [],
+		},
+		news: [],
+		cetusCycle: { isDay: true, expiry: new Date(exp).toISOString() },
+		earthCycle: { isDay: false, state: 'night', expiry: new Date(exp).toISOString() },
+		vallisCycle: { isWarm: false, state: 'cold', expiry: new Date(exp).toISOString() },
+		cambionCycle: { state: 'fass', expiry: new Date(exp).toISOString() },
+		duviriCycle: {
+			state: 'envy',
+			expiry: new Date(exp).toISOString(),
+			choices: [{ category: 'normal', choices: ['Ash', 'Frost', 'Nyx'] }],
+		},
+		zarimanCycle: { isCorpus: false, state: 'grineer', expiry: new Date(exp).toISOString() },
+	});
+	assert.equal(world.cycles?.earth?.state, 'night');
+	assert.equal(world.cycles?.vallis?.state, 'cold');
+	assert.equal(world.cycles?.cambion?.state, 'fass');
+	assert.equal(world.cycles?.duviri?.state, 'envy');
+	assert.deepEqual(world.cycles?.duviri?.choices?.[0].choices, ['Ash', 'Frost', 'Nyx']);
+	assert.equal(world.cycles?.zariman?.state, 'grineer');
+	assert.equal(projectCycle(world.cycles?.vallis, CYCLE_SEQUENCES.vallis, exp)?.state, 'warm');
+	assert.equal(projectCycle(world.cycles?.duviri, CYCLE_SEQUENCES.duviri, exp)?.state, 'sorrow');
+	assert.equal(projectCycle(world.cycles?.duviri, CYCLE_SEQUENCES.duviri, exp + 2 * HOUR)?.state, 'fear');
+	assert.equal(projectCycle(world.cycles?.duviri, CYCLE_SEQUENCES.duviri, exp + 4 * HOUR)?.state, 'joy');
+	assert.equal(projectCycle(world.cycles?.zariman, CYCLE_SEQUENCES.zariman, exp)?.state, 'corpus');
 });
