@@ -2179,6 +2179,11 @@ const simMods = [
 				transition: border-color 0.14s ease, background 0.14s ease;
 			}
 
+			.os-catalog-card[hidden],
+			.os-catalog-drawer[hidden] {
+				display: none !important;
+			}
+
 			.os-catalog-card:hover {
 				border-color: var(--wf-accent, #e11d48);
 			}

@@ -572,6 +572,11 @@ const CATEGORY_LABEL: Record<GlyphItem['category'], string> = {
 				border: 1px solid var(--line);
 				transition: border-color 0.15s ease, opacity 0.15s ease;
 			}
+			.gl-card[hidden],
+			.gl-empty[hidden],
+			.gl-thumb-fallback[hidden] {
+				display: none !important;
+			}
 			.gl-card:hover {
 				border-color: var(--accent);
 			}
