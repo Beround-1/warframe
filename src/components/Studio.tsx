@@ -47,6 +47,18 @@ const scenes = {
 	white: '#eceae5',
 	clear: '',
 };
+const vexColors = new Map(
+	Object.entries({
+		red: '#d52435',
+		blue: '#1466de',
+		green: '#31b880',
+		violet: '#8436ec',
+		gold: '#e0a643',
+		black: '#151820',
+		white: '#ffffff',
+		pink: '#f24092',
+	})
+);
 const galleryKey = 'tenno-fashion-v1';
 type Saved = { look: Look; thumb: string; title: string };
 type Frame = { slug: string; name: string; ru: string };
@@ -143,9 +155,16 @@ function getSaved(ids: string[]) {
 
 export default function Studio({ roster }: { roster: Frame[] }) {
 	const ids = roster.map((f) => f.slug);
-	const [look, set] = useState(
-		() => unpackLook(location.hash, ids) ?? newLook('excalibur', FASHION_PRESETS[1])
-	);
+	const [look, set] = useState(() => {
+		const shared = unpackLook(location.hash, ids);
+		if (shared) return shared;
+		const query = new URLSearchParams(location.search);
+		const id = query.get('frame') || '';
+		const result = newLook(ids.includes(id) ? id : 'excalibur', FASHION_PRESETS[1]);
+		const color = vexColors.get(query.get('color') ?? '');
+		if (color) result.colors.primary = color;
+		return result;
+	});
 	const [saved, save] = useState(() => getSaved(ids));
 	const [tab, show] = useState(0);
 	const [locked, compare] = useState<Look | null>(null);
@@ -159,6 +178,7 @@ export default function Studio({ roster }: { roster: Frame[] }) {
 	const stage = useRef<ArsenalStageHandle | null>(null),
 		reference = useRef<ArsenalStageHandle | null>(null);
 	const timer = useRef(0);
+	const initialized = useRef(false);
 	const frame = roster.find((f) => f.slug === look.frame)!;
 	const index = ids.indexOf(look.frame);
 	const [a, b] = formats[ratio],
@@ -166,6 +186,37 @@ export default function Studio({ roster }: { roster: Frame[] }) {
 	const width = Math.round(a * factor),
 		height = Math.round(b * factor);
 	const photo = tab === 1;
+	useEffect(() => {
+		const apply = (params: URLSearchParams) => {
+			const camera = params.get('camera');
+			if (camera === 'head' || camera === 'back' || camera === 'full') {
+				chooseTab(1);
+				view(camera);
+			}
+		};
+		if (!initialized.current) {
+			initialized.current = true;
+			apply(new URLSearchParams(location.search));
+		}
+		const handle = (event: Event) => {
+			const params = new URLSearchParams((event as CustomEvent<string>).detail);
+			const id = params.get('frame') ?? '';
+			const color = vexColors.get(params.get('color') ?? '');
+			if (color || ids.includes(id)) {
+				undo((p) => [...p.slice(-39), look]);
+				redo([]);
+				set((previous) => ({
+					...previous,
+					frame: ids.includes(id) ? id : previous.frame,
+					colors: color ? { ...previous.colors, primary: color, tintStrength: 1 } : previous.colors,
+				}));
+				show(0);
+			}
+			apply(params);
+		};
+		window.addEventListener('vex:studio', handle);
+		return () => window.removeEventListener('vex:studio', handle);
+	}, [look]);
 	function notify(text: string) {
 		say(text);
 		clearTimeout(timer.current);

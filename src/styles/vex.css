@@ -1,0 +1,300 @@
+.vexRoot {
+	position: fixed;
+	bottom: 18px;
+	right: 18px;
+	z-index: 120;
+	color: #eaf6ff;
+	font:
+		14px/1.48 'Inter Variable',
+		system-ui,
+		sans-serif;
+	text-align: left;
+	letter-spacing: normal;
+	--vx: #8bf5eb;
+	--vg: #eecf97;
+	--vl: #314451;
+	color-scheme: dark;
+}
+.vexRoot * {
+	box-sizing: border-box;
+}
+html .vexRoot button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 32px;
+	min-height: 34px;
+	padding: 5px;
+	background: none;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	color: #bbd1df;
+	font: inherit;
+	cursor: pointer;
+	transition: background 0.2s;
+}
+.vexRoot button:disabled {
+	opacity: 0.5;
+}
+html .vexRoot button:is(:hover, [aria-pressed='true']) {
+	color: var(--vx);
+	background: #18323b;
+}
+.vexRoot :focus-visible {
+	outline: 2px solid var(--vg);
+	outline-offset: 2px;
+}
+.vexRoot svg {
+	width: 17px;
+	height: 17px;
+}
+.vexRoot .vexCore {
+	width: 44px;
+	height: 44px;
+	filter: drop-shadow(0 0 7px #50f8ee60);
+	flex: none;
+}
+html .vexRoot .vexLaunch {
+	padding: 4px 11px 4px 4px;
+	background: linear-gradient(120deg, #102d38, #071322);
+	border: 1px solid #708889;
+	box-shadow:
+		0 5px 18px #0005,
+		inset 0 0 12px #6ff2ed18;
+	border-radius: 32px;
+	color: var(--vg);
+	gap: 3px;
+	font:
+		700 12px Orbitron,
+		system-ui;
+	letter-spacing: 0.1em;
+}
+body:has(.bridge) .vexRoot,
+body:has(.atelier) .vexRoot,
+body.atlasPage .vexRoot {
+	bottom: auto;
+	top: 94px;
+}
+body:has(.atelier) .vexRoot {
+	top: 145px;
+	right: calc(clamp(345px, 26vw, 415px) + 12px);
+}
+body.atlasPage .vexRoot {
+	top: auto;
+	bottom: 155px;
+	right: auto;
+	left: 14px;
+}
+.vexRoot .vexPanel {
+	position: fixed;
+	right: 16px;
+	bottom: 16px;
+	width: min(411px, calc(100vw - 32px));
+	height: min(620px, calc(100dvh - 32px));
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: 18px;
+	border: 1px solid #54707a;
+	background: radial-gradient(ellipse at 50% 26%, #123040, #08141fec 59%), #08131e;
+	box-shadow: 0 20px 90px #0009;
+	isolation: isolate;
+}
+.vexRoot .vexHead,
+.vexRoot form {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex: none;
+}
+.vexHead {
+	border-bottom: 1px solid var(--vl);
+	padding: 14px 13px;
+	background: #07111cc9;
+}
+.vexHead div {
+	margin-right: auto;
+	margin-left: 6px;
+}
+.vexHead strong {
+	display: block;
+	font:
+		700 17px Orbitron,
+		system-ui;
+	letter-spacing: 0.17em;
+	color: var(--vg);
+}
+.vexRoot small {
+	display: block;
+	color: var(--vx);
+	font:
+		500 11px/1.55 'JetBrains Mono Variable',
+		monospace;
+}
+.vexLog {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	flex: 1;
+	min-height: 0;
+	padding: 18px 19px;
+	scrollbar-color: #345064 transparent;
+}
+.vexIntro {
+	text-align: center;
+	padding: 8px 7px;
+}
+.vexIntro .vexCore {
+	display: block;
+	width: 98px;
+	height: 98px;
+	margin: 0 auto 16px;
+}
+.vexIntro strong {
+	font:
+		530 24px 'Exo 2 Variable',
+		system-ui;
+	color: white;
+}
+html .vexIntro p {
+	margin: 8px 0;
+	color: #b6cbd6;
+	font-size: 14px;
+	line-height: 1.6;
+}
+.vexLog > div:not(.vexIntro) {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	margin-bottom: 16px;
+}
+.vexUser {
+	background: #1e3c4b;
+	padding: 9px 14px;
+	border-radius: 13px 13px 2px 13px;
+	max-width: 86%;
+	margin-left: auto;
+	width: fit-content;
+}
+.vexReply small {
+	margin-bottom: 6px;
+}
+html .vexRoot .vexLink {
+	display: flex;
+	color: var(--vg);
+	padding: 5px 0;
+	margin-top: 6px;
+}
+.vexHints {
+	display: flex;
+	flex-wrap: wrap;
+	padding: 0 16px 10px;
+	gap: 6px;
+	overflow: auto;
+	max-height: 32%;
+}
+html .vexHints button {
+	padding: 6px 9px;
+	font-size: 12px;
+	color: #d6e7ef;
+	border: 1px solid #375262;
+	border-radius: 16px;
+	min-height: 32px;
+}
+.vexRoot form {
+	margin: 8px 14px 15px;
+	padding: 5px;
+	border-radius: 12px;
+	border: 1px solid #4e747f;
+	background: #0c202c;
+}
+html .vexRoot input {
+	background: transparent;
+	color: white;
+	flex: 1;
+	padding: 8px 4px;
+	font: inherit;
+	outline: 0;
+	min-width: 0;
+	border: none;
+	width: auto;
+}
+.vexRoot form:focus-within {
+	border-color: var(--vx);
+}
+html .vexRoot form button:last-child {
+	background: var(--vg);
+	color: #142028;
+	border-radius: 9px;
+	width: 36px;
+	height: 36px;
+}
+.vexToast {
+	position: fixed;
+	bottom: 28px;
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 10px 15px;
+	border: 1px solid var(--vl);
+	color: var(--vx);
+	background: #09182a;
+	border-radius: 12px;
+	z-index: 4;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.vexCore g:first-child {
+		transform-origin: center;
+		animation: vexOrbit 23s linear infinite;
+	}
+	.thinking .vexCore g:first-child {
+		animation-duration: 1.8s;
+	}
+	.vexIntro .vexCore {
+		animation: vexDrift 5s ease-in-out infinite;
+	}
+}
+@keyframes vexOrbit {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes vexDrift {
+	50% {
+		transform: translateY(-6px);
+		filter: drop-shadow(0 0 18px #33e4ed88);
+	}
+}
+@media (max-width: 880px) {
+	html .vexRoot .vexLaunch {
+		padding: 3px;
+	}
+	.vexLaunch b {
+		display: none;
+	}
+	.vexLaunch .vexCore {
+		width: 36px;
+		height: 36px;
+	}
+	body:has(.bridge) .vexRoot {
+		top: 39%;
+		right: 8px;
+	}
+	body:has(.atelier) .vexRoot {
+		top: 108px;
+		right: 8px;
+	}
+	body.atlasPage .vexRoot {
+		bottom: 161px;
+		left: 4px;
+	}
+	.vexRoot .vexPanel {
+		right: 6px;
+		bottom: 6px;
+		width: calc(100vw - 12px);
+		height: min(615px, calc(100dvh - 12px));
+	}
+	.vexIntro .vexCore {
+		width: 75px;
+		height: 75px;
+	}
+}

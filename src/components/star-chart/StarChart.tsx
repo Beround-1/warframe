@@ -293,6 +293,26 @@ function phaseProgress(c: WorldCycle<string> | undefined, now: number) {
 }
 
 export default function StarChart() {
+	useEffect(() => {
+		const query = new URLSearchParams(location.search);
+		const region = query.get('resource'),
+			destination = query.get('planet') as BodyId,
+			layer = query.get('layer');
+		const relicId = query.get('relic');
+		if (region && Object.hasOwn(resources, region)) {
+			setResource(region);
+			setLayer('materials');
+		} else if (relicId && /^[a-z]+ [a-z]\d+$/i.test(relicId)) {
+			setLayer('relic');
+			setRelic(relicId);
+		} else if (layer && Object.hasOwn(layers, layer)) setLayer(layer as Layer);
+		const body = bodies.get(destination);
+		if (body) {
+			choose(body);
+			const name = query.get('node');
+			if (name && missions(body.id, []).some((m) => m.name === name)) chooseNode(name, body.id);
+		}
+	}, []);
 	const [feed, setFeed] = useState<Feed>({ issues: [], market: { closed: {}, books: {} } });
 	const [fallbackCycles, setFallbackCycles] = useState<WorldCycles>();
 	const [now, setNow] = useState(() => Date.now());

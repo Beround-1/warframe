@@ -1,0 +1,6 @@
+---
+import Vex from './Vex';
+import {orderedTennoFrames,catalogMetaBySlug} from '../data/tennogenCatalogMeta';
+const frames=orderedTennoFrames.map(({slug,name})=>({slug,name,ru:catalogMetaBySlug.get(slug)?.baseRec?.ru??''}));
+---
+<Vex client:only="react" frames={frames}/>
