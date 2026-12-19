@@ -387,3 +387,9 @@
 		opacity: 1;
 	}
 }
+
+.bridge .bridgeProfile {color:var(--ice);font-size:14px}
+.bridgeProfile img {width:34px;height:34px;border:1px solid var(--gold);border-radius:50%;object-fit:cover}
+.bridge .location{overflow-wrap:anywhere}
+@media(max-width:1000px){.bridgeProfile span{display:none}}
+@media(max-width:395px){.bridgeLogo svg{display:none}.bridge header{padding:0 5px}.bridge .classic{font-size:11px}}

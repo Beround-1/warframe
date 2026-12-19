@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { alignTennoGen } from '../tennoAlignment';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { withBase } from '../../utils/url';
@@ -38,7 +39,10 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 		[3, 3, -3, 0x54eaff, 6],
 		[1, 0, 3, 0x80c6ff, 1.6],
 	]) {
-		const light = new T.DirectionalLight(color, power);
+		const light = new T.DirectionalLight(
+			power === 6 && el.dataset.accent ? el.dataset.accent : color,
+			power * Number(el.dataset.light || 1)
+		);
 		light.position.set(x, y, z);
 		scene.add(light);
 	}
@@ -55,7 +59,7 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 	const texture = new T.CanvasTexture(glowCanvas);
 	function glow(parent: T.Object3D, size: number, color: number) {
 		const sprite = new T.Sprite(
-			new T.SpriteMaterial({ map: texture, blending: T.AdditiveBlending, color, depthWrite: false }),
+			new T.SpriteMaterial({ map: texture, blending: T.AdditiveBlending, color, depthWrite: false })
 		);
 		sprite.scale.setScalar(size);
 		parent.add(sprite);
@@ -76,11 +80,11 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 				opacity: 0.72,
 				side: T.DoubleSide,
 				depthWrite: false,
-			}),
+			})
 		);
 		const planet = new T.Mesh(
 			new T.SphereGeometry([0.24, 0.34, 0.47, 0.32, 0.85, 0.7, 0.49][i], 24, 16),
-			new T.MeshBasicMaterial({ color: i === 2 ? 0xffd47d : 0xacfaff }),
+			new T.MeshBasicMaterial({ color: i === 2 ? 0xffd47d : 0xacfaff })
 		);
 		planet.position.x = r;
 		glow(planet, 3.8, i === 2 ? 0xffb644 : 0x23ceff);
@@ -100,7 +104,7 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 	for (let i = 0; i < 3; i++) {
 		const hull = new T.Mesh(
 			new T.ConeGeometry(0.26, 3.4, 5),
-			new T.MeshStandardMaterial({ color: 0x405276, metalness: 0.45 }),
+			new T.MeshStandardMaterial({ color: 0x405276, metalness: 0.45 })
 		);
 		hull.rotation.z = -Math.PI / 2;
 		hull.position.set(-i * 4, i === 1 ? 1.2 : -i * 0.55, 0);
@@ -116,8 +120,8 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 	dial.add(
 		new T.Points(
 			new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(dust, 3)),
-			new T.PointsMaterial({ color: 0x8beaff, size: 0.11, transparent: true, opacity: 0.75 }),
-		),
+			new T.PointsMaterial({ color: 0x8beaff, size: 0.11, transparent: true, opacity: 0.75 })
+		)
 	);
 	let alive = true,
 		paused = el.dataset.paused === 'true',
@@ -141,7 +145,7 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 			render();
 		},
 		undefined,
-		() => {},
+		() => {}
 	);
 	function select(slug: string) {
 		const version = ++revision;
@@ -150,6 +154,7 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 			({ scene: model }) => {
 				if (!alive || revision !== version) return release(model);
 				if (stand.children.length) release(stand.children[0]);
+				alignTennoGen(model, slug);
 				const bounds = new T.Box3().setFromObject(model);
 				const center = bounds.getCenter(new T.Vector3());
 				const scale = 46 / (bounds.max.y - bounds.min.y);
@@ -161,7 +166,7 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 			undefined,
 			() => {
 				if (alive && revision === version) fallback();
-			},
+			}
 		);
 	}
 	select(el.dataset.pilot!);
@@ -207,7 +212,7 @@ export function mountBridge(el: HTMLElement, fallback: () => void) {
 		convoy.position.set(
 			camera.right * (((time / 23 + 0.47) % 1) * 1.68 - 0.84),
 			30 + Math.sin(time * 0.12) * 3,
-			0,
+			0
 		);
 		last = now;
 		px += (tx - px) * 0.09;

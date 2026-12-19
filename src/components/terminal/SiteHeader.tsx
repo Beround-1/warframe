@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+	CircleUser,
 	Aperture,
 	BookOpen,
 	BriefcaseBusiness,
@@ -36,6 +37,7 @@ export function SiteHeader({ active, rootBase = false }: { active: string; rootB
 		['star-chart', withBase('/star-chart/'), 'Карта', Compass, 'Звёздная карта и циклы миров'],
 		['arsenal', withBase('/arsenal/'), 'Арсенал', Shield, undefined],
 		['glyphs', withBase('/glyphs/'), 'Глифы', Sparkles, 'Бесплатные промокоды и глифы авторов'],
+		['profile', withBase('/profile/'), 'Профиль', CircleUser, 'Профиль Тэнно'],
 		['wiki', withBase('/wiki/'), 'Кодекс', BookOpen, undefined],
 	] as const;
 
@@ -55,24 +57,14 @@ export function SiteHeader({ active, rootBase = false }: { active: string; rootB
 				</a>
 				<nav className={open ? 'open' : ''} id="nav" aria-label="Навигация" onClick={() => set(false)}>
 					{links.map(([id, link, name, Icon, title]) => (
-						<a
-							key={id}
-							href={link}
-							title={title}
-							aria-current={id === active ? 'page' : undefined}
-						>
+						<a key={id} href={link} title={title} aria-current={id === active ? 'page' : undefined}>
 							<Icon size={17} />
 							{name}
 						</a>
 					))}
 				</nav>
 				<div className="tools">
-					<button
-						className="iconBtn"
-						aria-label="Задачи Тэнно"
-						title="Задачи Тэнно"
-						data-open-tenno-tasks=""
-					>
+					<button className="iconBtn" aria-label="Задачи Тэнно" title="Задачи Тэнно" data-open-tenno-tasks="">
 						<CheckCheck />
 					</button>
 					<button

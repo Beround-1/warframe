@@ -1,3 +1,4 @@
+import { profiles } from './profile.ts';
 import { createDialog, gemini, quota } from './vex.ts';
 import { createServer } from 'node:http';
 import { gzip } from 'node:zlib';
@@ -22,6 +23,10 @@ if (!process.argv.includes('--dev') && !existsSync('dist/index.html')) {
 }
 const zip = promisify(gzip);
 const assets = sirv('dist', { dev: true, etag: true });
+const profile = profiles(
+	resolve(process.env.TENNO_DATA_DIR || '.tenno'),
+	process.argv.includes('--dev') ? 'http://127.0.0.1:' + port : undefined
+);
 const local = createServer();
 const starting = (_req: unknown, res: import('node:http').ServerResponse) => {
 	res.writeHead(503, { 'Retry-After': '2' }).end('Starting Tenno OS');
@@ -36,6 +41,8 @@ let last = -1,
 	cached: Buffer | undefined;
 local.on('request', async (req, res) => {
 	const path = req.url?.split('?')[0];
+	if (path?.startsWith('/api/tenno/profile/')) return profile(req, res);
+	if (path && /^\/profile\/[a-zA-Z0-9_-]{3,24}\/?$/.test(path)) req.url = '/profile/';
 	if (path?.startsWith('/api/tenno')) {
 		res.setHeader('Content-Type', 'application/json; charset=utf-8');
 		res.setHeader('Cache-Control', 'no-cache');

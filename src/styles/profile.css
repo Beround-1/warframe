@@ -1,0 +1,440 @@
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	background: radial-gradient(ellipse at 60% 10%, #152b42, transparent 60%), #040911;
+	color: #f1f6ff;
+	min-height: 100vh;
+	font:
+		16px/1.5 'Exo 2 Variable',
+		sans-serif;
+}
+.tennoProfile {
+	--cyan: #a2eaff;
+	--gold: #eac68a;
+	max-width: 1180px;
+	margin: auto;
+	padding: 0 28px 120px;
+}
+.tennoProfile :where(header, .bio, .row, .line, .progress, nav, button, .primary, header a) {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.tennoProfile header,
+.line,
+.progress {
+	justify-content: space-between;
+}
+.tennoProfile header {
+	height: 76px;
+}
+.tennoProfile header a:first-child {
+	font: 700 16px Orbitron;
+	letter-spacing: 0.15em;
+	color: white;
+}
+.tennoProfile a {
+	color: var(--cyan);
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+.tennoProfile :is(button, select, input),
+.tennoProfile .primary {
+	font: inherit;
+	cursor: pointer;
+	border: 1px solid #85bed336;
+	background: #101f30;
+	color: #e0ecfc;
+	border-radius: 5px;
+	padding: 10px 15px;
+	justify-content: center;
+	min-width: 0;
+}
+.tennoProfile :is(button:hover, a:hover, [aria-pressed='true'], input:focus, select:focus) {
+	border-color: var(--cyan);
+	color: var(--cyan);
+	background-color: #19364a;
+}
+.tennoProfile :disabled {
+	opacity: 0.52;
+	cursor: default;
+}
+.tennoProfile .primary {
+	background: var(--cyan);
+	color: #061322;
+	font-weight: 650;
+	margin-top: 24px;
+}
+.tennoProfile .primary:hover {
+	background: white;
+	color: #071323;
+}
+.tennoProfile svg {
+	width: 19px;
+	height: 19px;
+	flex: none;
+}
+.tennoProfile h1,
+.tennoProfile h2,
+.tennoProfile h3 {
+	margin: 4px 0 16px;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+}
+.tennoProfile h1 {
+	font-size: clamp(36px, 5vw, 68px);
+	margin: 5px 0;
+}
+.tennoProfile h2 {
+	font-size: 29px;
+	font-weight: 560;
+}
+.tennoProfile h3 {
+	line-height: 1.5;
+	font-weight: 500;
+}
+.tennoProfile p,
+.tennoProfile span,
+.tennoProfile label {
+	color: #aac0d8;
+}
+.tennoProfile p {
+	margin: 18px 0 9px;
+}
+.tennoProfile small {
+	font: 650 12px 'Exo 2 Variable';
+	letter-spacing: 0.15em;
+	color: var(--gold);
+	text-transform: uppercase;
+}
+.tennoProfile strong {
+	color: var(--cyan);
+	font-weight: 550;
+}
+.dossier {
+	min-height: 320px;
+	display: grid;
+	grid-template-columns: 60% 40%;
+	background-size: cover;
+	background-position: center;
+	border: 1px solid #acdbf93b;
+	border-radius: 12px 12px 0 0;
+}
+.tennoProfile .bio {
+	padding: 38px;
+	gap: 32px;
+	min-width: 0;
+}
+.bio p {
+	margin: 5px 0;
+}
+.badge {
+	width: clamp(100px, 13vw, 156px);
+	aspect-ratio: 1;
+	flex: none;
+	position: relative;
+	border-radius: 50%;
+	box-shadow:
+		0 0 0 5px #050d18,
+		0 0 0 6px var(--gold),
+		0 0 60px #52c6ff45;
+}
+.badge img {
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	object-fit: cover;
+	background: #0e2335;
+}
+.tennoProfile .badge svg {
+	position: absolute;
+	bottom: -15px;
+	left: 50%;
+	transform: translateX(-50%);
+	color: var(--gold);
+	width: 44px;
+	height: 44px;
+	padding: 8px;
+	background: #071222;
+	border: 1px solid;
+	border-radius: 50%;
+}
+.figure {
+	position: relative;
+	min-width: 0;
+	background: radial-gradient(ellipse, #9dd5ff30, transparent 67%);
+	overflow: hidden;
+}
+.figure > div,
+.figure img,
+.figure canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+.figure small {
+	position: absolute;
+	bottom: 12px;
+	right: 18px;
+	text-shadow: 0 1px 6px black;
+}
+.tennoProfile .progress {
+	padding: 22px 36px;
+	background: #0e1a29;
+	border: 1px solid #82adcc2b;
+	border-radius: 0 0 12px 12px;
+}
+.progress > div {
+	width: 28%;
+}
+.progress span {
+	font-size: 14px;
+	margin-left: 5px;
+}
+.progress > div > div {
+	background: #243649;
+	margin-top: 8px;
+}
+.progress b,
+.bars b {
+	height: 4px;
+	display: block;
+	background: linear-gradient(100deg, #5286ac, var(--cyan));
+}
+.tennoProfile .progress button {
+	border: 0;
+	background: none;
+	gap: 4px;
+}
+.tennoProfile nav {
+	margin-top: 24px;
+	border-bottom: 1px solid #92bfde33;
+	gap: 4px;
+	flex-wrap: wrap;
+}
+.tennoProfile nav button {
+	background: none;
+	border: none;
+	padding: 16px 20px;
+	border-radius: 0;
+	color: #b7cbe1;
+	border-bottom: 2px solid transparent;
+}
+.tennoProfile nav button[aria-pressed='true'] {
+	color: var(--cyan);
+	border-color: currentColor;
+	background: linear-gradient(transparent, #64dfff14);
+}
+.notice {
+	font-size: 14px;
+	color: var(--cyan);
+	min-height: 29px;
+	padding-top: 4px;
+}
+.columns,
+.pair,
+.tiles {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 20px;
+}
+.tennoProfile article,
+.look {
+	border: 1px solid #91c6f029;
+	padding: 26px;
+	background: linear-gradient(145deg, #101e30, #081320);
+	border-radius: 9px;
+	margin-bottom: 16px;
+	overflow-wrap: anywhere;
+}
+.tennoProfile :is(input, select):not([type='checkbox']) {
+	display: block;
+	width: 100%;
+	margin-top: 6px;
+	background: #071320;
+	color: white;
+	min-height: 46px;
+}
+.pair {
+	gap: 14px;
+}
+.tennoProfile .row {
+	flex-wrap: wrap;
+	margin: 10px 0 16px;
+	align-items: end;
+}
+.row label {
+	min-width: 0;
+	flex: 1;
+}
+.tennoProfile .row .primary {
+	margin: 0;
+}
+.tennoProfile .covers button {
+	flex: 1;
+	background-size: cover;
+	background-position: center;
+	height: 62px;
+	border-width: 2px;
+}
+.tennoProfile i {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	display: inline-block;
+	margin-right: 4px;
+}
+.tiles {
+	grid-template-columns: repeat(auto-fit, minmax(min(198px, 100%), 1fr));
+	gap: 10px;
+	margin: 20px 0;
+}
+.tennoProfile .tiles button {
+	flex-direction: column;
+	padding: 18px 6px;
+	gap: 6px;
+}
+.tiles small,
+.tiles span {
+	font-size: 12px;
+}
+.tennoProfile fieldset {
+	margin: 0;
+	padding: 0;
+	border: none;
+	min-width: 0;
+}
+.cloud code {
+	overflow-wrap: anywhere;
+	color: var(--gold);
+}
+.cloud section {
+	border-top: 1px solid var(--gold);
+	padding-top: 16px;
+}
+.cloud summary {
+	cursor: pointer;
+}
+.bars {
+	display: flex;
+	justify-content: space-between;
+	font-size: 13px;
+	gap: 3px;
+	align-items: end;
+}
+.bars div {
+	text-align: center;
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.bars b {
+	width: 66%;
+	margin: 6px auto;
+}
+.line strong {
+	flex: none;
+}
+.tennoProfile meter {
+	width: 100%;
+}
+@media (max-width: 850px) {
+	.columns {
+		grid-template-columns: 1fr;
+		gap: 0;
+	}
+	.tennoProfile .bio {
+		padding: 26px;
+		gap: 20px;
+	}
+	.tennoProfile nav button {
+		padding: 12px;
+		font-size: 14px;
+	}
+	.tennoProfile .progress {
+		padding: 12px;
+	}
+	.progress span {
+		display: block;
+		margin: 0;
+	}
+	.tennoProfile .progress button {
+		padding: 4px;
+		display: block;
+	}
+}
+@media (max-width: 620px) {
+	.tennoProfile {
+		padding: 0 12px 90px;
+		font-size: 15px;
+	}
+	.tennoProfile header {
+		height: 58px;
+	}
+	.dossier {
+		min-height: 230px;
+		grid-template-columns: 57% 43%;
+	}
+	.tennoProfile .bio {
+		flex-direction: column;
+		align-items: start;
+		padding: 20px;
+		gap: 13px;
+	}
+	.badge {
+		width: 68px;
+	}
+	.tennoProfile .badge svg {
+		width: 29px;
+		height: 29px;
+		bottom: -6px;
+		padding: 5px;
+	}
+	.tennoProfile h1 {
+		font-size: 27px;
+	}
+	.tennoProfile small,
+	.progress span {
+		font-size: 10px;
+	}
+	.tennoProfile .progress {
+		gap: 2px;
+		padding: 10px 6px;
+	}
+	.tennoProfile .progress button {
+		padding: 2px;
+	}
+	.tennoProfile nav {
+		margin-top: 12px;
+		justify-content: center;
+	}
+	.tennoProfile nav button {
+		gap: 5px;
+		padding: 10px 6px;
+	}
+	.tennoProfile article {
+		padding: 16px;
+	}
+	.tennoProfile .row {
+		gap: 6px;
+	}
+	.tennoProfile .row label {
+		flex-basis: 100%;
+	}
+	.tennoProfile :is(button, input, select) {
+		padding: 9px;
+	}
+	.tennoProfile .pair {
+		gap: 8px;
+	}
+	.tennoProfile .tiles {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.tennoProfile .figure small {
+		right: 7px;
+	}
+}

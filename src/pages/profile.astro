@@ -1,0 +1,22 @@
+---
+import VexPanel from '../components/VexPanel.astro';
+import '@fontsource-variable/exo-2';
+import '@fontsource/orbitron/700.css';
+import '@fontsource-variable/inter';
+import '../styles/profile.css';
+import Profile from '../components/Profile';
+import {withBase} from '../utils/url';
+---
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Профиль Тэнно — Tenno OS</title>
+<link rel="icon" href={withBase('/favicon.svg')}/>
+</head>
+<body>
+<Profile client:only="react"><div slot="fallback">Загрузка профиля…</div></Profile>
+<VexPanel />
+	</body>
+</html>

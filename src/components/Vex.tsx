@@ -143,7 +143,7 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 	}
 	function navigate(path: string, label: string) {
 		if (
-			!/^\/(?:#(?:ops|orbiter|today|baro|market|desk|farm|builds)|(?:studio|star-chart|glyphs|arsenal|warframes|wiki|intro|events|worlds|trader)\/)/.test(
+			!/^\/(?:#(?:ops|orbiter|today|baro|market|desk|farm|builds)|(?:profile|studio|star-chart|glyphs|arsenal|warframes|wiki|intro|events|worlds|trader)\/)/.test(
 				path
 			)
 		)

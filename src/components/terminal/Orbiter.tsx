@@ -35,7 +35,16 @@ const destinations = [
 	['/glyphs/', 'Глифы', Sparkles],
 	['/wiki/', 'Кодекс', BookOpen],
 ] as const;
-const frames = ['Excalibur', 'Mag', 'Volt'];
+import { roster, themes, identity, profileKey } from '../../utils/profile';
+const starters = ['Excalibur', 'Mag', 'Volt'];
+const frames = [...starters, ...roster.map((x) => x.name).filter((x) => !starters.includes(x))];
+function readIdentity() {
+	try {
+		return identity(JSON.parse(localStorage.getItem(profileKey) || '{}'));
+	} catch {
+		return identity();
+	}
+}
 function engine() {
 	const audio = new AudioContext();
 	const output = audio.createGain();
@@ -73,7 +82,7 @@ export function Orbiter({ m }: { m: Model }) {
 	const [paused, setPaused] = useState(
 		() =>
 			matchMedia('(prefers-reduced-motion: reduce)').matches ||
-			document.documentElement.dataset.wfMotion === 'off',
+			document.documentElement.dataset.wfMotion === 'off'
 	);
 	const [frame, choose] = useState(() => {
 		try {
@@ -84,6 +93,9 @@ export function Orbiter({ m }: { m: Model }) {
 	});
 	const [fallback, setFallback] = useState(false);
 	const pilot = frames[frame];
+	const slug = roster.find((x) => x.name === pilot)!.slug;
+	const [person] = useState(readIdentity);
+	const [, accent, gold, angle] = themes[person.theme];
 	const scene = useRef<ReturnType<typeof import('./bridgeScene').mountBridge> | null>(null);
 	useEffect(() => {
 		let alive = true;
@@ -115,8 +127,8 @@ export function Orbiter({ m }: { m: Model }) {
 		try {
 			localStorage.setItem('tenno-pilot', pilot);
 		} catch {}
-		scene.current?.select(pilot.toLowerCase());
-	}, [pilot]);
+		scene.current?.select(slug);
+	}, [pilot, slug]);
 	useEffect(() => {
 		scene.current?.pause(paused);
 	}, [paused]);
@@ -124,17 +136,26 @@ export function Orbiter({ m }: { m: Model }) {
 		if (sound) return engine();
 	}, [sound]);
 	const best = m.routes.find(
-		(r) => r.ready && (m.person.mode === 'all' || r.f.mode === m.person.mode) && r.f.expiresAt > m.now,
+		(r) => r.ready && (m.person.mode === 'all' || r.f.mode === m.person.mode) && r.f.expiresAt > m.now
 	);
 	const cetus = m.cetus;
 	const cycle = cetus?.isDay ? <Sun /> : <Moon />;
 	return (
-		<main className="bridge">
+		<main className="bridge" style={{ '--ice': accent, '--gold': gold } as React.CSSProperties}>
 			<header>
 				<div className="bridgeLogo">
 					<Emblem />
 					TENNO <b>OS</b>
 				</div>
+				<a
+					className="bridgeProfile"
+					href={withBase('/profile/')}
+					aria-label="Профиль Тэнно"
+					title="Профиль Тэнно"
+				>
+					<img alt="" src={withBase('/portraits/' + person.avatar + '.webp')} />
+					<span>Профиль</span>
+				</a>
 				{cetus && (
 					<span className="cycle">
 						{cycle} Цетус · {cetus.isDay ? 'День' : 'Ночь'} <b>{countdown(cetus.expiry, m.now)}</b>
@@ -168,11 +189,24 @@ export function Orbiter({ m }: { m: Model }) {
 					Терминал
 				</a>
 			</header>
-			<div className="viewport" ref={stage} data-paused={paused} data-pilot={pilot.toLowerCase()}>
-				<div className="panorama" style={{ backgroundImage: 'url(' + withBase('/bridge.webp') + ')' }} />
+			<div
+				className="viewport"
+				ref={stage}
+				data-paused={paused}
+				data-pilot={slug}
+				data-light={person.light}
+				data-accent={person.theme ? accent : undefined}
+			>
+				<div
+					className="panorama"
+					style={{
+						filter: 'hue-rotate(' + angle + 'deg) brightness(' + person.light + ')',
+						backgroundImage: 'url(' + withBase('/bridge.webp') + ')',
+					}}
+				/>
 				<canvas aria-hidden="true" />
 				<section className="brief">
-					<span className="location">Орбита Земли</span>
+					<span className="location">{person.name.slice(0, 15)} · Земля</span>
 					<h1>Орбитер</h1>
 					<div className="mission">
 						<small>
@@ -195,7 +229,7 @@ export function Orbiter({ m }: { m: Model }) {
 					Звёздная карта
 				</a>
 				<div className="pilot">
-					<a onClick={depart} className="hotspot" href={withBase('/arsenal/?frame=' + pilot.toLowerCase())}>
+					<a onClick={depart} className="hotspot" href={withBase('/arsenal/?frame=' + slug)}>
 						<Shield />
 						Арсенал
 					</a>
