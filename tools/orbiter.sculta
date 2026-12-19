@@ -1,0 +1,4 @@
+# Annular projector with a segmented radial dial, Z up.
+rim = pipe(0.51,0.505,0.012,segs=96) | mat("Ivory",color=(0.85,0.64,0.29),metallic=0.45)
+dial = box(0.036,0.006,0.008) | radial(72,r=0.475) | mat("Ice",color=(0.3,0.81,1),emissive=(0.2,0.74,1))
+core = pipe(0.41,0.407,0.01,segs=96) | mat("Arc",color=(0.3,0.93,1),emissive=(0.2,0.74,1))

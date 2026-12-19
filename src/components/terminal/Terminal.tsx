@@ -1,3 +1,4 @@
+import { Orbiter } from './Orbiter';
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import {
 	ArrowRight,
@@ -380,6 +381,7 @@ function Status({ m }: { m: Model }) {
 }
 export default function Terminal({ art }: { art: string }) {
 	const m = useTerminal();
+	if (m.bridge) return <Orbiter m={m} />;
 	return (
 		<>
 			<a href="#content" className="skip">

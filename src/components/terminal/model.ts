@@ -96,6 +96,7 @@ export function useTerminal() {
 	const [failedItem, setFailed] = useState('');
 	const [now, setNow] = useState(0);
 	const [hash, setHash] = useState('');
+	const [bridge, setBridge] = useState(false);
 	const [options, setOptions] = useState(initial);
 	const [request, setRequest] = useState(0);
 	const [error, setError] = useState(false);
@@ -144,6 +145,12 @@ export function useTerminal() {
 			if (window.location.hash === '#content') return;
 			tick();
 			setHash(window.location.hash);
+			let classic = false;
+			try {
+				if (location.hash === '#orbiter') localStorage.removeItem('tenno-classic');
+				classic = localStorage.getItem('tenno-classic') === '1';
+			} catch {}
+			setBridge(location.hash === '#orbiter' || (!location.hash && !classic));
 			window.scrollTo({ top: 0, behavior: 'instant' });
 		};
 		change();
@@ -436,6 +443,7 @@ export function useTerminal() {
 		now,
 		options,
 		update,
+		bridge,
 		tab,
 		id,
 		key,

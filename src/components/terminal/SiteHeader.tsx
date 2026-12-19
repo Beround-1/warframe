@@ -46,7 +46,7 @@ export function SiteHeader({ active, rootBase = false }: { active: string; rootB
 			}}
 		>
 			<div className="shell mast">
-				<a className="brand" href={rootBase ? withBase('/') : '#today'} onClick={() => set(false)}>
+				<a className="brand" title="В Орбитер" href={tabHref('orbiter')} onClick={() => set(false)}>
 					<Emblem />
 					<span>
 						TENNO <b>OS</b>
