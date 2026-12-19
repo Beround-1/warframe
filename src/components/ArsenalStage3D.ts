@@ -204,7 +204,7 @@ function installTintShader(mat: THREE.MeshStandardMaterial, shared: FashionUnifo
 	const tintMap = mat.userData?.wfTintMap as THREE.Texture | undefined;
 	if (!tintMap || mat.userData.__wfShaderPatched) return;
 	mat.userData.__wfShaderPatched = true;
-	mat.customProgramCacheKey = () => 'wf-tennogen-tint-v2';
+	mat.customProgramCacheKey = () => 'wf-tennogen-tint-v3';
 
 	mat.onBeforeCompile = (shader) => {
 		shader.uniforms.wfTintMap = { value: tintMap };
@@ -224,6 +224,15 @@ function installTintShader(mat: THREE.MeshStandardMaterial, shared: FashionUnifo
 			uniform float wfTintMix;
 			` + shader.fragmentShader;
 
+		// Packed TennoGen energy maps can have a bright green utility channel.
+		// Use the red mask for intensity and the chosen energy colour for hue.
+		shader.fragmentShader = shader.fragmentShader.replace(
+			'#include <emissivemap_fragment>',
+			`#ifdef USE_EMISSIVEMAP
+				totalEmissiveRadiance *= texture2D(emissiveMap, vEmissiveMapUv).r;
+			#endif`
+		);
+
 		shader.fragmentShader = shader.fragmentShader.replace(
 			'#include <map_fragment>',
 			`
@@ -235,7 +244,12 @@ function installTintShader(mat: THREE.MeshStandardMaterial, shared: FashionUnifo
     float tone = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
     vec3 inferred = mix(wfTint1,wfTint2,smoothstep(.025,.082,tone));
     inferred = mix(inferred,wfTint0,smoothstep(.11,.175,tone));
-    inferred = mix(inferred,wfTint3,smoothstep(.22,.29,tone));
+    // Neutral fallback textures have a constant blue-grey base, not gold trim.
+    if (distance(diffuseColor.rgb, vec3(.319,.332,.371)) < .014) {
+        inferred = wfTint2;
+    } else {
+        inferred = mix(inferred,wfTint3,smoothstep(.22,.29,tone));
+    }
     vec3 wfTintCol = vec3(1.0);
 				wfTintCol = mix(wfTintCol, wfTint0, wfTm.r);
 				wfTintCol = mix(wfTintCol, wfTint1, wfTm.g);
@@ -345,6 +359,43 @@ function disposeObject(root: THREE.Object3D): void {
 		}
 	});
 	seenTex.forEach((t) => t.dispose());
+}
+
+// Some SDK scenes include unmounted accessories in a different scale or axis.
+// Keep the wearable mesh set together before computing the camera bounds.
+const detached: Record<string, RegExp> = {
+	follie: /^InkblotArmBrush/,
+	temple: /^(?!Temple)|^TempleSpeaker/,
+	yareli: /^(Fingers|Thumb)/,
+	zephyr: /^TenguRDangle/,
+	oraxia: /^Oraxia(Inner|Outer)/,
+	lavos: /^TGenLavos(Snake|Flask[AB]|FlaskGlass)/,
+	ivara: /^ArcherBow/,
+	styanax: /^StyanaxExalted/,
+	oberon: /^PaladinFlaps/,
+	wukong: /^MonkeyKing/,
+};
+function alignTennoGen(root: THREE.Group, slug: string) {
+	const zUp = ['follie', 'temple', 'yareli', 'zephyr', 'oraxia'].includes(slug);
+	const loose: THREE.Mesh[] = [];
+	root.traverse((part) => {
+		if (!(part instanceof THREE.Mesh)) return;
+		if (detached[slug]?.test(part.name)) {
+			loose.push(part);
+			return;
+		}
+		if (slug === 'limbo' || slug === 'nyx') {
+			// These exports already contain world-space vertices, including the helmet.
+			part.position.set(0, 0, 0);
+			part.quaternion.identity();
+			part.scale.setScalar(1);
+		}
+		if (slug === 'ivara' && /^ArcherHelmet(Helm|FL|FR)/.test(part.name)) {
+			part.position.add(new THREE.Vector3(0, -0.36, 0.15));
+		}
+		if (zUp) part.rotateX(-Math.PI / 2);
+	});
+	for (const part of loose) part.removeFromParent();
 }
 
 export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageHandle | null {
@@ -805,6 +856,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 					return;
 				}
 				const group = gltf.scene;
+				alignTennoGen(group, slug);
 				prepareFrameMeshes(group);
 				cacheFrame(slug, group);
 				if (seq === loadSeq && currentFrameId === slug) {
