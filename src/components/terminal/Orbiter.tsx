@@ -26,6 +26,7 @@ import { withBase } from '../../utils/url';
 import '../../styles/orbiter.css';
 
 const destinations = [
+	['#ops', 'Штаб', Crosshair],
 	['#farm', 'Разломы', Orbit],
 	['#market', 'Рынок', ChartNoAxesCombined],
 	['#builds', 'Сборки', Layers],

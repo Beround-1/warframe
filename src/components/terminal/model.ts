@@ -25,6 +25,7 @@ import { dailyFile, type Board } from '../../utils/daily';
 export const modes = { normal: 'Обычный', 'steel-path': 'Стальной путь', storm: 'Буря Бездны' };
 export const names = {
 	today: 'Сегодня',
+	ops: 'Штаб',
 	farm: 'Фарм',
 	market: 'Рынок',
 	baro: 'Баро',
@@ -157,18 +158,30 @@ export function useTerminal() {
 		tick();
 		setOptions(preferences());
 		const timer = setInterval(() => {
-			if (document.hidden) return;
+			if (document.hidden) {
+				setNow((t) => (Date.now() - t >= 30000 ? Date.now() : t));
+				return;
+			}
 			if (/^#(market|baro|builds|farm\/compare|desk\/)/.test(location.hash))
 				setNow((t) => (Math.floor(t / 60000) === Math.floor(Date.now() / 60000) ? t : Date.now()));
 			else tick();
 		}, 1000);
 		document.addEventListener('visibilitychange', tick);
 		window.addEventListener('hashchange', change);
-		try {
-			const list = JSON.parse(localStorage.getItem('tenno-watch') ?? '[]');
-			if (Array.isArray(list)) setFavorites(list.filter((k) => typeof k === 'string'));
-		} catch {}
+		function readWatch() {
+			try {
+				const list = JSON.parse(localStorage.getItem('tenno-watch') ?? '[]');
+				if (Array.isArray(list)) setFavorites(list.filter((k) => typeof k === 'string'));
+			} catch {}
+		}
+		readWatch();
+		function sync(e: StorageEvent) {
+			if (!e.key || e.key === 'tenno-watch') readWatch();
+			if (!e.key || e.key === preferencesKey) setOptions(preferences());
+		}
+		window.addEventListener('storage', sync);
 		return () => {
+			window.removeEventListener('storage', sync);
 			clearInterval(timer);
 			window.removeEventListener('hashchange', change);
 			document.removeEventListener('visibilitychange', tick);

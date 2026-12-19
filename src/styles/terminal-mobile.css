@@ -84,6 +84,17 @@
 		font-size: 12px;
 	}
 }
+@media (min-width: 936px) and (max-width: 1370px) {
+	.top nav a svg {
+		display: none;
+	}
+	.terminal .top .mast nav {
+		gap: clamp(6px, calc(5vw - 41px), 18px);
+	}
+	.terminal .top .mast {
+		gap: 8px;
+	}
+}
 @media (max-width: 935px) {
 	.shell {
 		width: min(94%, 780px);

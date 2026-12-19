@@ -27,6 +27,7 @@ export function SiteHeader({ active, rootBase = false }: { active: string; rootB
 	const tabHref = (key: string) => (rootBase ? withBase('/#' + key) : '#' + key);
 	const links = [
 		['today', tabHref('today'), names.today, Aperture, undefined],
+		['ops', tabHref('ops'), names.ops, Orbit, undefined],
 		['farm', tabHref('farm'), names.farm, Orbit, undefined],
 		['market', tabHref('market'), names.market, ChartNoAxesCombined, undefined],
 		['baro', tabHref('baro'), names.baro, Store, undefined],

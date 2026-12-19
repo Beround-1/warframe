@@ -152,6 +152,7 @@ export function command(input: string, frames: Frame[]): Result | 'feed' | undef
 					return jump(chart('planet', id) + '&node=' + encodeURIComponent(place.name), 'Узел ' + place.name);
 			}
 	const pages = [
+		['штаб|операци|вторжени|вылазк|арбитраж|ночная волна', '/#ops', 'Штаб операций'],
 		['орбитер|домой', '/#orbiter', 'Орбитер'],
 		['арсенал', '/arsenal/', 'Арсенал'],
 		['звездн|карт', '/star-chart/', 'Звёздная карта'],

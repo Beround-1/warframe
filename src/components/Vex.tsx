@@ -12,7 +12,7 @@ const examples = [
 	'Где нейродатчики?',
 	'Цена Volt Prime Set',
 	'Открой Сатурн',
-	'Когда ночь на Цетусе?',
+	'Открой штаб',
 	'Покрась Вольта в синий',
 ];
 const model = 'qwen3.5:4b';
@@ -182,7 +182,7 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 	}
 	function navigate(path: string, label: string) {
 		if (
-			!/^\/(?:#(?:orbiter|today|baro|market|desk|farm|builds)|(?:studio|star-chart|glyphs|arsenal|warframes|wiki|intro|events|worlds|trader)\/)/.test(
+			!/^\/(?:#(?:ops|orbiter|today|baro|market|desk|farm|builds)|(?:studio|star-chart|glyphs|arsenal|warframes|wiki|intro|events|worlds|trader)\/)/.test(
 				path
 			)
 		)
@@ -201,6 +201,16 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 		}
 		location.assign(url.href);
 	}
+	useEffect(() => {
+		function receive(e: Event) {
+			const text = (e as CustomEvent<string>).detail;
+			if (typeof text !== 'string') return;
+			if (!abort.current) store([...rows, { text, source: 'VEX · Штаб', path: '/#ops', label: 'Штаб' }]);
+			if (voice) say(text);
+		}
+		window.addEventListener('vex:signal', receive);
+		return () => window.removeEventListener('vex:signal', receive);
+	}, [rows, voice]);
 	function say(line: string) {
 		const synth = window.speechSynthesis;
 		const ru = synth?.getVoices().find((v) => v.localService && v.lang.startsWith('ru'));

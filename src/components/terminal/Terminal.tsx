@@ -1,3 +1,5 @@
+import { useOperations } from './useOperations';
+import '../../styles/operations.css';
 import { Orbiter } from './Orbiter';
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import {
@@ -22,6 +24,7 @@ import { Farm, Fissures } from './Farm';
 import { Market, MarketPreview } from './Market';
 import { Baro, VisitTime } from './Baro';
 import { Signals } from './Signals';
+const Operations = lazy(() => import('./Operations'));
 const Builds = lazy(() => import('./Builds').then((x) => ({ default: x.Builds })));
 const Desk = lazy(() => import('./Desk').then((x) => ({ default: x.Desk })));
 
@@ -381,9 +384,32 @@ function Status({ m }: { m: Model }) {
 }
 export default function Terminal({ art }: { art: string }) {
 	const m = useTerminal();
-	if (m.bridge) return <Orbiter m={m} />;
+	const ops = useOperations(m);
+	const signal =
+		ops.notice && ops.settings.enabled ? (
+			<a role="status" className="opNotice" href="#ops" onClick={() => ops.notify('')}>
+				<b>◇ VEX</b> {ops.notice}
+			</a>
+		) : null;
+	if (m.bridge)
+		return (
+			<>
+				<Orbiter m={m} />
+				{signal}
+			</>
+		);
+	if (m.tab === 'ops')
+		return (
+			<>
+				{signal}
+				<Suspense fallback={<p className="empty">Устанавливаю связь со штабом…</p>}>
+					<Operations m={m} o={ops} />
+				</Suspense>
+			</>
+		);
 	return (
 		<>
+			{signal}
 			<a href="#content" className="skip">
 				Перейти к содержанию
 			</a>

@@ -1,0 +1,341 @@
+body:has(.ops) {
+	background: #050d18;
+	color: #ebf3ff;
+	color-scheme: dark;
+}
+.ops {
+	--gold: #f5d296;
+	--cyan: #7fe7e0;
+	--line: #293d50;
+	--muted: #a6b9cb;
+	max-width: 1330px;
+	margin: auto;
+	padding: 0 4vw 95px;
+	overflow-wrap: anywhere;
+}
+.ops header,
+.ops .opRow,
+.ops .opFlex,
+.ops header a,
+.ops .opTabs {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.ops header,
+.ops .opRow {
+	justify-content: space-between;
+}
+.ops header {
+	height: 68px;
+}
+.ops header b {
+	font: 700 15px Orbitron;
+	letter-spacing: 0.16em;
+	color: var(--gold);
+}
+.ops header a {
+	min-height: 40px;
+}
+.ops .opHero {
+	padding: 38px 3% 24px;
+	background-position: 50% 46%;
+	background-size: cover;
+	border-block: 1px solid #9c855a;
+}
+.ops h1 {
+	font-size: clamp(36px, 4.2vw, 64px);
+	font-weight: 500;
+	letter-spacing: -0.04em;
+	margin-bottom: 32px;
+}
+.ops .opCycles {
+	display: grid;
+	grid-template-columns: repeat(6, 1fr);
+	background: #05121eeb;
+	padding: 12px 0;
+	font-size: 12px;
+	color: #bacadc;
+}
+.opCycles div {
+	padding: 0 12%;
+	border-left: 1px solid #345367;
+}
+.opCycles strong {
+	display: block;
+	font: 570 18px var(--display);
+	color: white;
+	margin: 1px 0 4px;
+}
+.ops time,
+.ops .opClock {
+	color: var(--cyan);
+	font: 500 14px var(--mono);
+	font-variant-numeric: tabular-nums;
+}
+.ops .opClock {
+	font-size: 25px;
+}
+.ops .opGrid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+	gap: 28px;
+}
+.ops section {
+	padding: 21px 0;
+	border-bottom: 1px solid var(--line);
+}
+.ops section > * + *,
+.ops details,
+.ops .opPlan > * + * {
+	margin-top: 12px;
+}
+.ops h2 {
+	font-size: 22px;
+	font-weight: 540;
+	margin-bottom: 18px;
+}
+.ops h2 svg,
+.ops summary,
+.ops .opPlan strong,
+.ops small a,
+.ops p a {
+	color: var(--gold);
+}
+.ops summary {
+	cursor: pointer;
+	padding: 6px 0;
+}
+.ops .opRow {
+	padding: 11px 0;
+	border-bottom: 1px solid #23344799;
+	margin-top: 0;
+	gap: 8px;
+}
+.ops .opRow > :first-child {
+	flex: 1;
+	min-width: 135px;
+}
+.ops .opRow b {
+	font-size: 15px;
+}
+.ops small {
+	display: block;
+	color: var(--muted);
+	line-height: 1.55;
+}
+.ops .opRow small {
+	margin-top: 3px;
+}
+.ops .opFlex {
+	align-items: flex-end;
+	gap: 8px;
+}
+.ops label {
+	font-size: 12px;
+	color: #c0cada;
+	min-width: 0;
+	max-width: 100%;
+}
+.ops input,
+.ops select,
+.ops button {
+	border: 1px solid #3d5266;
+	border-radius: 5px;
+	padding: 9px 11px;
+	font-size: 14px;
+	max-width: 100%;
+	min-height: 40px;
+	background: #0e1d2d;
+	color: #eff6ff;
+}
+.ops input,
+.ops select {
+	display: block;
+	margin-top: 4px;
+}
+.ops input {
+	width: 95px;
+}
+.ops .opSearch,
+.ops .opGrow select {
+	width: 100%;
+}
+.terminal .ops :is(input[type='number'], select) {
+	color: #f0f7ff;
+	background: #0e1d2d;
+	border-color: #3d5266;
+}
+.ops .opGrow {
+	flex: 1 1 190px;
+}
+.ops button {
+	color: var(--gold);
+}
+.ops .opGold {
+	background: var(--gold);
+	color: #101725;
+	font-weight: 650;
+	flex: 1 1 175px;
+}
+.ops button:hover,
+.ops button[aria-pressed='true'] {
+	background: #133442;
+	border-color: var(--cyan);
+	color: var(--cyan);
+}
+.ops a:hover,
+.ops summary:hover {
+	color: var(--cyan);
+}
+.ops .opPlan {
+	background: linear-gradient(110deg, #123045, #0c1927);
+	padding: 6px 17px 15px;
+	border-left: 2px solid var(--cyan);
+}
+.ops em {
+	font: 700 12px Orbitron;
+	color: var(--cyan);
+	margin-right: 7px;
+}
+.ops .opTabs {
+	gap: 6px;
+	margin-bottom: 12px;
+}
+.ops .opTabs button {
+	font-size: 13px;
+	padding: 6px 9px;
+}
+.ops .opScroll {
+	max-height: 410px;
+	overflow: auto;
+	scrollbar-color: #34536a transparent;
+	padding-right: 6px;
+}
+.ops .opMeter {
+	height: 5px;
+	position: relative;
+	background: var(--line);
+}
+.ops .opMeter i {
+	background: var(--gold);
+	position: absolute;
+	height: 100%;
+}
+.ops .opMeter i + i {
+	background: var(--cyan);
+}
+.ops .opGrid > div > a {
+	display: inline-block;
+	padding: 16px 0;
+	color: var(--gold);
+}
+.terminal a.opNotice {
+	position: fixed;
+	top: 76px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 110;
+	width: min(450px, 90vw);
+	background: #071827fa;
+	color: #ecf7ff;
+	border: 1px solid #5ebaba;
+	border-radius: 7px;
+	padding: 15px;
+	box-shadow: 0 12px 35px #0008;
+}
+.opNotice b {
+	color: #77e5db;
+	margin-right: 7px;
+}
+.ops.opMini {
+	max-width: 630px;
+}
+.ops.opMini .opGrid {
+	display: block;
+}
+.ops.opMini .opHero {
+	background: none !important;
+	padding: 5px 0;
+}
+.ops.opMini h1 {
+	display: none;
+}
+@media (max-width: 960px) {
+	.ops .opGrid {
+		display: block;
+	}
+	.ops .opCycles {
+		grid-template-columns: repeat(3, 1fr);
+		row-gap: 12px;
+	}
+}
+@media (max-width: 740px) {
+	body:has(.ops) .vexRoot {
+		position: absolute;
+		top: 6px;
+		right: 3vw;
+		bottom: auto;
+	}
+	.ops header {
+		padding-right: 58px;
+	}
+	.ops .opFlex.opLoot {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.ops .opLoot .opGrow {
+		grid-column: 1/-1;
+		grid-row: 1;
+	}
+	.ops .opLoot select {
+		width: 100%;
+	}
+	.ops .opLoot button {
+		min-height: 42px;
+	}
+}
+@media (max-width: 600px) {
+	.ops header {
+		height: 56px;
+	}
+	.ops:not(.opMini) header b {
+		display: none;
+	}
+	.ops .opHero {
+		padding: 19px 0 0;
+	}
+	.ops h1 {
+		padding-left: 10px;
+		margin-bottom: 20px;
+	}
+	.ops .opCycles div {
+		padding: 0 8px;
+	}
+	.ops .opCycles time {
+		font-size: 12px;
+	}
+	.ops .opClock {
+		font-size: 21px;
+	}
+	.ops .opPlan {
+		padding-inline: 10px;
+	}
+	.ops .opFlex label:not(.opGrow) {
+		flex: 1;
+	}
+	.ops label input,
+	.ops label select {
+		width: 100%;
+	}
+	.ops .opRow .opFlex {
+		width: 100%;
+	}
+	.ops .opRow .opFlex input {
+		flex: 1;
+	}
+	.ops .opGold {
+		flex-basis: 100%;
+	}
+}
