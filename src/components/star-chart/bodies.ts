@@ -46,6 +46,28 @@ function ringSystem(textures: ReturnType<typeof atlasTextures>) {
 	ring.rotation.order = 'ZXY';
 	ring.rotation.x = 1.26;
 	ring.rotation.z = 0.33;
+	const rng = randomSequence(5751);
+	const ice = [];
+	for (let i = 0; i < 6200; i++) {
+		const a = rng() * Math.PI * 2;
+		const r = 1.23 + rng() * 0.86;
+		if (r > 1.72 && r < 1.81) continue;
+		ice.push(Math.cos(a) * r, Math.sin(a) * r, (rng() - 0.5) * 0.035);
+	}
+	const grit = new THREE.BufferGeometry();
+	grit.setAttribute('position', new THREE.Float32BufferAttribute(ice, 3));
+	const particles = new THREE.Points(
+		grit,
+		new THREE.PointsMaterial({
+			color: 0xffe8b5,
+			size: 1.15,
+			transparent: true,
+			opacity: 0.44,
+			depthWrite: false,
+			sizeAttenuation: false,
+		})
+	);
+	ring.add(particles);
 	return ring;
 }
 
@@ -179,7 +201,8 @@ export function createBody(
 		if (id === 'Kuva Fortress') core.scale.setScalar(0.84);
 		solid.add(core);
 	}
-	if (id === 'Saturn') solid.add(ringSystem(textures));
+	const rings = id === 'Saturn' ? ringSystem(textures) : null;
+	if (rings) solid.add(rings);
 	if (id === 'Uranus') solid.add(iceRingSystem());
 	if (id === 'Lua') solid.add(fragments(353, 110));
 	const tendrils = id === 'Deimos' ? growths(solid) : null;
@@ -218,6 +241,29 @@ export function createBody(
 			}
 		);
 	};
+	const flotilla = new THREE.Group();
+	if (id === 'Earth' || id === 'Venus' || id === 'Saturn') {
+		root.add(flotilla);
+		modelLoader.load(
+			withBase('/models/solar_relay.glb'),
+			({ scene }) => {
+				if (disposed) return releaseScene(scene);
+				scene.scale.setScalar(0.21);
+				scene.rotation.set(0.4, 0.6, 0.28);
+				flotilla.add(scene);
+				const ship = new THREE.Mesh(
+					new THREE.ConeGeometry(0.025, 0.17, 5),
+					new THREE.MeshStandardMaterial({ color: 0x91cfe6, emissive: 0x16406c })
+				);
+				ship.rotation.z = -1.1;
+				ship.position.set(0.22, -0.12, 0.05);
+				flotilla.add(ship);
+				refresh();
+			},
+			undefined,
+			() => {}
+		);
+	}
 	if (id === 'Zariman') {
 		attachModel('/models/zariman.glb', 2.08, [0.16, -0.78, -0.46], (mat) => {
 			if (mat.name === 'ZarimanStone') {
@@ -285,7 +331,15 @@ export function createBody(
 	let lastColor: string | undefined;
 	return {
 		root,
-		animate(time: number, spin: number, tilt: number, focus: number, x: number, phaseColor?: string) {
+		animate(time: number, spin: number, tilt: number, focus: number, x: number, phaseColor?: string, y = 0) {
+			if (rings) {
+				rings.children[0].visible = focus > 0.3;
+				rings.children[0].rotation.z = time * 0.08;
+			}
+			flotilla.visible = focus > 0.5;
+			const path = time * 0.086 + 0.67;
+			flotilla.position.set(Math.sin(path) * 1.39, Math.cos(path) * 0.58 + 0.27, Math.cos(path) * 1.55);
+			flotilla.rotation.y = time * 0.19;
 			const drift =
 				portal || id === 'Saturn' || id === 'Deimos'
 					? Math.sin(time * 0.26) * 0.16
@@ -296,8 +350,12 @@ export function createBody(
 				skin.uniforms.time.value = time;
 				// Retain a lit crescent in overview and a broad three-quarter key at every destination.
 				skin.uniforms.key.value.set(
-					THREE.MathUtils.lerp(-0.85 * Math.tanh(x / 52), -0.66, focus),
-					0.47,
+					THREE.MathUtils.lerp(
+						-x / Math.max(1, Math.hypot(x, y)),
+						-0.66 + 0.13 * Math.sin(time * 0.11),
+						focus
+					),
+					THREE.MathUtils.lerp(-y / Math.max(1, Math.hypot(x, y)), 0.47, focus),
 					0.29 + focus * 0.22
 				);
 			}

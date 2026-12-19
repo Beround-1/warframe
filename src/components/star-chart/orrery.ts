@@ -1,3 +1,4 @@
+import { rift, traffic, transit } from './effects';
 import * as THREE from 'three';
 import { createBody, randomSequence, releaseScene } from './bodies';
 import { bodies, destinations, type BodyId } from './origin';
@@ -101,13 +102,23 @@ function makeJunctions() {
 	});
 	const links = new THREE.LineSegments(geometry, material);
 	links.position.z = -260;
+	links.frustumCulled = false;
 	const byId = new Map(destinations.map((d) => [d.id, d]));
 	let lastNarrow: boolean | null = null;
 	let lastCos = Number.NaN,
 		lastSin = Number.NaN;
 	let lastGx = 0,
 		lastGy = 0;
-	function sync(narrow: boolean, cos: number, sin: number, gx: number, gy: number, offsetX: number, offsetY: number, opacity: number) {
+	function sync(
+		narrow: boolean,
+		cos: number,
+		sin: number,
+		gx: number,
+		gy: number,
+		offsetX: number,
+		offsetY: number,
+		opacity: number
+	) {
 		links.position.set(offsetX, offsetY, -260);
 		material.opacity = opacity;
 		links.visible = opacity > 0.01;
@@ -208,6 +219,8 @@ function makeBelt() {
 
 export type AtlasView = {
 	focus: BodyId | null;
+	signals?: Set<BodyId>;
+	highlights?: Set<BodyId>;
 	deimos: string;
 	duviri: string;
 };
@@ -232,11 +245,23 @@ export function mountOrrery(
 	key.position.set(-4, 5, 4);
 	const back = new THREE.DirectionalLight(0x75d6ff, 3.5);
 	back.position.set(4, 2, -3);
+	const streaks = transit(),
+		flows = traffic(solarRails.length);
+	scene.add(streaks, flows.sparks);
+	let jump = 1;
 	const guides = makeGuides(),
 		junctions = makeJunctions(),
 		stars = makeStars(),
 		belt = makeBelt();
-	scene.add(guides, junctions.links, stars, belt, key, back, new THREE.HemisphereLight(0xdbeaff, 0x614835, 1.1));
+	scene.add(
+		guides,
+		junctions.links,
+		stars,
+		belt,
+		key,
+		back,
+		new THREE.HemisphereLight(0xdbeaff, 0x614835, 1.1)
+	);
 	let dirty = true,
 		disposed = false;
 	function refresh() {
@@ -246,12 +271,14 @@ export function mountOrrery(
 	const worlds = destinations.map((body) => ({
 		body,
 		model: createBody(body, textures, refresh),
+		flare: rift(),
 		pin: pins.get(body.id)!,
 		x: 0,
 		y: 0,
 		radius: 0,
 		progress: 0,
 	}));
+	for (const w of worlds) w.model.root.add(w.flare);
 	const sol = createBody(null, textures, refresh);
 	scene.add(sol.root, ...worlds.map((w) => w.model.root));
 	host.prepend(canvas);
@@ -349,7 +376,13 @@ export function mountOrrery(
 			const targetY = selected
 				? (height - detailHeight) / 2 + (body.id === 'Deimos' ? 0.12 * detailRadius : 0)
 				: gy * (y * cos + x * sin) + offsetY;
-			const radius = selected ? detailRadius * scale : unit * body.size * scale * disk;
+			const radius = selected
+				? detailRadius * scale
+				: unit *
+					body.size *
+					scale *
+					disk *
+					(state.current.highlights && !state.current.highlights.has(body.id) ? 0.61 : 1);
 			w.x = lerp(w.x, targetX, speed);
 			w.y = lerp(w.y, targetY, speed);
 			w.radius = lerp(w.radius, radius, speed);
@@ -377,24 +410,46 @@ export function mountOrrery(
 		if (!onScreen || document.hidden) return;
 		const next = state.current;
 		if (focus !== next.focus) {
+			jump = initial || reduced() ? 1 : 0;
 			focus = next.focus;
 			if (focus) textures.focus(bodies.get(focus));
 			reset();
 		}
 		const calm = reduced();
-		if (!dirty && settled && (calm || now - last < 31)) return;
+		if (calm) jump = 1;
+		if (!dirty && ((settled && calm) || now - last < 24)) return;
 		const dt = Math.min((now - last) / 1000, 0.06);
 		last = now;
 		if (!calm) time += dt;
-		if (!settled || dirty) arrange(initial || calm ? 1 : 1 - Math.exp(-dt * 10));
+		if (!settled || dirty) arrange(initial || calm ? 1 : 1 - Math.exp(-dt * (jump < 0.3 ? 4 : 10)));
 		initial = false;
 		dirty = false;
 		sol.animate(time, 0, 0, 0, 0);
 		belt.rotation.z = time * 0.007 + yaw;
-		for (const { model, body, progress, x } of worlds) {
+		jump = Math.min(1, jump + dt / 0.78);
+		streaks.visible = jump < 1;
+		if (streaks.visible) {
+			const ease = jump * jump;
+			streaks.scale.set(width * (0.4 + ease), height * (0.4 + ease), 1);
+			streaks.position.set((detailWidth - width) * 0.5, (height - detailHeight) * 0.5, -180);
+			streaks.material.opacity = Math.sin(Math.PI * jump) * 0.85;
+		}
+		flows.update(junctions.links, time);
+		for (const { model, body, progress, x, y, flare } of worlds) {
 			if (!model.root.visible) continue;
+			flare.visible = !!next.signals?.has(body.id);
+			flare.material.uniforms.clock.value = time + body.wide[0];
+			flare.material.uniforms.opacity.value = 1 - progress * 0.3;
 			const phase = body.id === 'Deimos' ? next.deimos : body.id === 'Duviri' ? next.duviri : undefined;
-			model.animate(time, spin * progress, tilt * progress, progress, x, phase);
+			model.animate(
+				time,
+				spin * progress,
+				tilt * progress,
+				progress,
+				x - panX * width,
+				phase,
+				y - panY * height
+			);
 		}
 		renderer.render(scene, camera);
 	}

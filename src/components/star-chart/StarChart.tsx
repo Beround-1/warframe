@@ -1,3 +1,4 @@
+import { NodeGuide } from './NodeGuide';
 import { useEffect, useMemo, useState, useRef, type CSSProperties } from 'react';
 import {
 	ArrowRight,
@@ -33,7 +34,7 @@ import {
 import { withBase } from '../../utils/url';
 import { Outside } from '../terminal/Atoms';
 import { SiteHeader } from '../terminal/SiteHeader';
-import { clock, countdown, date } from '../terminal/model';
+import { clock, countdown, date, minutes, route } from '../terminal/model';
 import { StarChartMap3D } from './StarChartMap3D';
 import { DestinationSearch } from './DestinationSearch';
 import {
@@ -46,7 +47,18 @@ import {
 	type WorldId,
 	type Destination,
 } from './origin';
-import { displayFissure, type Fissure } from '../../utils/fissures';
+import {
+	layers,
+	resources,
+	regional,
+	enemies,
+	factionNames,
+	dropsByWorld,
+	valuations,
+	profitable,
+	type Layer,
+} from './layers';
+import { RELIC_TIERS, displayFissure, type Fissure } from '../../utils/fissures';
 
 type PhaseMeta = {
 	label: string;
@@ -286,6 +298,10 @@ export default function StarChart() {
 	const [now, setNow] = useState(() => Date.now());
 	const [selected, setSelected] = useState<WorldId>('cetus');
 	const [focus, setFocus] = useState<BodyId | null>(null);
+	const [layer, setLayer] = useState<Layer>('system');
+	const [resource, setResource] = useState('Нейроды');
+	const [tier, setTier] = useState('');
+	const [relic, setRelic] = useState('');
 	const [node, setNode] = useState('');
 	const [expanded, setExpanded] = useState(false);
 	const stage = useRef<HTMLElement>(null);
@@ -372,7 +388,25 @@ export default function StarChart() {
 		};
 	}, [world, fallbackCycles]);
 
-	const active = live(feed.direct?.fissures ?? world?.fissures ?? [], now).map(displayFissure);
+	const snapshot =
+		feed.direct && feed.direct.stamp > (world?.stamp ?? 0) && feed.direct.stamp <= now + 60000
+			? feed.direct
+			: world;
+	const active = live(snapshot?.fissures ?? [], now).map(displayFissure);
+	const fresh = !!snapshot && now - snapshot.stamp <= 360000;
+	const bucket = Math.floor(now / 60000);
+	const prices = useMemo(
+		() => (layer === 'profit' ? valuations(feed, bucket * 60000) : undefined),
+		[layer, feed, bucket]
+	);
+	const drops = useMemo(() => dropsByWorld(feed.catalog?.data.relics ?? []), [feed.catalog]);
+	const relicIds = useMemo(
+		() =>
+			Array.from(new Set([...drops.values()].flat().map((d) => d.id))).sort((a, b) =>
+				a.localeCompare(b, 'en', { numeric: true })
+			),
+		[drops]
+	);
 	const byBody = new Map<BodyId, Fissure[]>();
 	for (const fissure of active) {
 		const id = fissure.node.match(/\(([^()]+)\)$/)?.[1] as BodyId;
@@ -380,8 +414,28 @@ export default function StarChart() {
 		if (!byBody.has(id)) byBody.set(id, []);
 		byBody.get(id)!.push(fissure);
 	}
+	const markers = new Map<BodyId, string>();
+	const filterDrops = (id: BodyId) => (drops.get(id) ?? []).filter((d) => !relic || d.id === relic);
+	const eventsFor = (id: BodyId) =>
+		(byBody.get(id) ?? []).filter((f) => layer !== 'fissure' || !tier || f.tier === tier);
+	const bids = (id: BodyId) => (prices && fresh ? profitable(eventsFor(id), prices, now, minutes) : []);
+	for (const body of destinations) {
+		const id = body.id;
+		if (layer === 'materials' && resources[resource]?.includes(id)) markers.set(id, '◆');
+		if (layer === 'standing' && body.world && body.world !== 'duviri')
+			markers.set(id, WORLDS.find((w) => w.id === body.world)!.hub);
+		if (layer === 'fissure' && eventsFor(id).length) markers.set(id, String(eventsFor(id).length));
+		if (layer === 'relic') {
+			const hit = filterDrops(id)[0];
+			if (hit) markers.set(id, hit.chance.toLocaleString('ru-RU') + '%');
+		}
+		if (layer === 'profit') {
+			const top = bids(id)[0];
+			if (top) markers.set(id, '≈ ' + Math.round(top.rate));
+		}
+	}
 	const destination = focus ? bodies.get(focus) : undefined;
-	const locations = focus ? missions(focus, byBody.get(focus) ?? []) : [];
+	const locations = focus ? missions(focus, eventsFor(focus)) : [];
 	const currentNode = locations.find((item) => item.name === node);
 	const clocks = WORLDS.map((info) => {
 		const cycle = cycleFor(info.id, cycles, now);
@@ -394,7 +448,13 @@ export default function StarChart() {
 	function choose(body: Destination, id = body.world) {
 		setFocus(body.id);
 		if (id) setSelected(id);
-		setNode('');
+		const target =
+			layer === 'profit' ? bids(body.id)[0]?.f : layer === 'fissure' ? eventsFor(body.id)[0] : undefined;
+		setNode(
+			layer === 'relic'
+				? (filterDrops(body.id)[0]?.node ?? '')
+				: (target?.node.replace(/ \([^)]+\)$/, '') ?? '')
+		);
 	}
 	function chooseNode(name: string, body = focus) {
 		setNode(name);
@@ -450,6 +510,24 @@ export default function StarChart() {
 		locations.find((item) => item.fissures.length) ??
 		locations[0];
 
+	const loot = focus ? regional(focus) : [];
+	const rewards = focus
+		? (layer === 'relic' ? filterDrops(focus) : (drops.get(focus) ?? [])).filter(
+				(d) => d.node === picked?.name
+			)
+		: [];
+	const enemy = picked?.fissures[0]?.enemy || enemies[picked?.name + ' (' + focus + ')'];
+	const best = focus ? bids(focus)[0] : undefined;
+	const hints: Record<Layer, string> = {
+		system: '',
+		fissure: 'Число активных разломов',
+		materials: 'Ресурсы региона, не гарантия за миссию',
+		relic: 'Лучший шанс за ротацию',
+		standing: 'Поселения и синдикаты',
+		profit: !fresh
+			? 'Нет свежей сводки'
+			: '≈ пл./ч · Соло, нетронутые из запаса · ' + (prices?.reference ? 'WFInfo' : '24 ч'),
+	};
 	return (
 		<>
 			<a href="#content" className="skip">
@@ -503,6 +581,86 @@ export default function StarChart() {
 						</button>
 					</div>
 				</div>
+				<div className="scLayers">
+					<div className="scModes" role="group" aria-label="Слои карты">
+						{(Object.keys(layers) as Layer[]).map((key) => (
+							<button
+								key={key}
+								aria-pressed={layer === key}
+								onClick={() => {
+									setLayer(key);
+									setFocus(null);
+								}}
+							>
+								{layers[key]}
+							</button>
+						))}
+					</div>
+					<select
+						className="scCompact"
+						aria-label="Слой карты"
+						value={layer}
+						onChange={(e) => {
+							setLayer(e.target.value as Layer);
+							setFocus(null);
+						}}
+					>
+						{Object.entries(layers).map(([k, v]) => (
+							<option key={k} value={k}>
+								{v}
+							</option>
+						))}
+					</select>
+					{layer === 'materials' && (
+						<select
+							aria-label="Ресурс"
+							value={resource}
+							onChange={(e) => {
+								setResource(e.target.value);
+								setFocus(null);
+							}}
+						>
+							{Object.keys(resources).map((r) => (
+								<option key={r}>{r}</option>
+							))}
+						</select>
+					)}
+					{layer === 'relic' && (
+						<select
+							aria-label="Реликвия"
+							value={relic}
+							onChange={(e) => {
+								setRelic(e.target.value);
+								setFocus(null);
+							}}
+						>
+							<option value="">Все реликвии</option>
+							{relicIds.map((r) => (
+								<option key={r}>{r}</option>
+							))}
+						</select>
+					)}
+					{layer === 'fissure' && (
+						<select
+							aria-label="Эра разлома"
+							value={tier}
+							onChange={(e) => {
+								setTier(e.target.value);
+								setFocus(null);
+							}}
+						>
+							<option value="">Все эры</option>
+							{RELIC_TIERS.map((r) => (
+								<option key={r}>{r}</option>
+							))}
+						</select>
+					)}
+					{layer !== 'system' && (
+						<span role="status">
+							{hints[layer]} · {markers.size} из {destinations.length}
+						</span>
+					)}
+				</div>
 				<section className="scSpace" aria-label="Звёздная карта Системы Источника">
 					<StarChartMap3D
 						view={{
@@ -515,7 +673,9 @@ export default function StarChart() {
 								spiralColors[clocks.find((item) => item.info.id === 'duviri')?.cycle?.state ?? ''] ??
 								'#b889ff',
 						}}
-						counts={new Map(Array.from(byBody, ([key, items]) => [key, items.length]))}
+						markers={markers}
+						filtered={layer !== 'system'}
+						counts={new Map(Array.from(byBody, ([key]) => [key, eventsFor(key).length]))}
 						onSelect={choose}
 					/>
 					{destination && (
@@ -547,7 +707,14 @@ export default function StarChart() {
 														onClick={() => chooseNode(place.name)}
 														aria-pressed={picked === place}
 													>
-														<span>{nameOf[place.name] ?? place.name}</span>
+														<span>
+															{nameOf[place.name] ?? place.name}
+															{layer === 'relic' &&
+															focus &&
+															filterDrops(focus).some((d) => d.node === place.name)
+																? ' ◆'
+																: ''}
+														</span>
 														<i aria-hidden="true" />
 													</button>
 												);
@@ -577,7 +744,10 @@ export default function StarChart() {
 										<MapPin size={18} />
 										<div aria-live="polite">
 											<strong>{nameOf[picked.name] ?? picked.name}</strong>
-											<span>{picked.mode}</span>
+											<span>
+												{picked.mode}
+												{enemy ? ' · ' + (factionNames[enemy] ?? enemy) : ''}
+											</span>
 										</div>
 										<label className="scPick">
 											<Waypoints size={16} /> {locations.length} <ChevronDown size={14} />
@@ -595,6 +765,64 @@ export default function StarChart() {
 										</label>
 									</div>
 								)}
+								<div className="scIntel">
+									{best && (
+										<a href={withBase('/' + route(best.f, best.relic))}>
+											{best.f.node} · {best.relic.id} · ≈ {Math.round(best.rate)} пл./ч ↗
+										</a>
+									)}
+									{layer === 'standing' && current && current.info.id !== 'duviri' && (
+										<strong>
+											{current.info.hub} · {current.info.syndicate}
+										</strong>
+									)}
+									{loot.length > 0 && (
+										<div>
+											{loot.map((r) => (
+												<button
+													key={r}
+													aria-pressed={layer === 'materials' && r === resource}
+													onClick={() => {
+														setResource(r);
+														setLayer('materials');
+														setFocus(null);
+													}}
+												>
+													{r}
+												</button>
+											))}
+										</div>
+									)}
+									{rewards.length > 0 && (
+										<details key={picked?.name} open={layer === 'relic'}>
+											<summary>Реликвии · {rewards.length}</summary>
+											{rewards.map((d, i) => (
+												<button
+													key={i}
+													onClick={() => {
+														setRelic(d.id);
+														setLayer('relic');
+														setFocus(null);
+													}}
+												>
+													{d.id} · {d.rotation || 'награда'} · {d.chance}%
+												</button>
+											))}
+										</details>
+									)}
+									{picked && (
+										<NodeGuide
+											node={picked.name + ' (' + destination.id + ')'}
+											mode={picked.mode}
+											enemy={enemy}
+										/>
+									)}
+									{picked?.fissures.map((f) => (
+										<a key={f.id} href={withBase('/' + route(f))}>
+											{f.tier} · Подобрать реликвию ↗
+										</a>
+									))}
+								</div>
 								{current && (
 									<div className={'scDetails tone-' + current.phase?.tone}>
 										{destination.id === 'Earth' && (
@@ -680,13 +908,13 @@ export default function StarChart() {
 												</button>
 											))
 										)}
-									{!byBody.has(destination.id) && (
+									{!eventsFor(destination.id).length && (
 										<p>
 											{loading
 												? 'Загрузка…'
 												: !feed.direct && !world
 													? 'Нет данных о разломах'
-													: 'Активных разломов здесь нет'}
+													: 'Подходящих разломов здесь нет'}
 										</p>
 									)}
 								</section>
@@ -733,14 +961,14 @@ export default function StarChart() {
 							? 'Синхронизация…'
 							: error
 								? 'Повторить обновление'
-								: world
-									? 'Данные на ' + clock(world.stamp)
+								: snapshot
+									? 'Данные на ' + clock(snapshot?.stamp ?? now)
 									: 'Обновить'}
 					</button>
 					{!focus ? (
 						<span className="scLegend">
 							<i />
-							Разлом Бездны
+							{layer === 'system' ? 'Разлом Бездны' : 'Слой · ' + layers[layer]}
 						</span>
 					) : (
 						<span className="scLegend">
@@ -785,6 +1013,7 @@ export default function StarChart() {
 					<Outside url="https://warframestat.us/">WFCD</Outside>
 					<Outside url="https://warframe.market/">Warframe.market</Outside>
 					<Outside url="https://wiki.warframe.com/">Warframe Wiki</Outside>
+					<Outside url="https://wiki.warframe.com/w/Resources">Ресурсы</Outside>
 					<a href={withBase('/textures/origin/credits.txt')}>Текстуры и данные</a>
 				</div>
 			</footer>

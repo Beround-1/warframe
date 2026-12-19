@@ -15,17 +15,25 @@ export function StarChartMap3D({
 	view,
 	onSelect,
 	counts,
+	markers,
+	filtered,
 }: {
 	view: AtlasView;
 	onSelect: (body: Destination) => void;
 	counts: Map<BodyId, number>;
+	markers: Map<BodyId, string>;
+	filtered: boolean;
 }) {
 	const host = useRef<HTMLDivElement>(null);
 	const frame = useRef<HTMLDivElement>(null);
 	const pins = useRef(new Map<BodyId, HTMLButtonElement>());
 	const scene = useRef<ReturnType<typeof mountOrrery> | null>(null);
 	const state = useRef(view);
-	state.current = view;
+	state.current = {
+		...view,
+		signals: new Set([...counts].filter(([id, n]) => n && (!filtered || markers.has(id))).map(([id]) => id)),
+		highlights: filtered ? new Set(markers.keys()) : undefined,
+	};
 	const [status, setStatus] = useState<'loading' | 'ready' | 'static'>('loading');
 
 	useEffect(() => {
@@ -55,7 +63,7 @@ export function StarChartMap3D({
 	}, []);
 	useEffect(() => {
 		scene.current?.refresh();
-	}, [view.focus, view.deimos, view.duviri]);
+	}, [view.focus, view.deimos, view.duviri, filtered, [...markers.keys()].join(), [...counts.keys()].join()]);
 	const active = destinations.find((body) => body.id === view.focus);
 
 	return (
@@ -79,7 +87,7 @@ export function StarChartMap3D({
 						<button
 							key={body.id}
 							type="button"
-							className="scPin"
+							className={'scPin' + (filtered ? (markers.has(body.id) ? ' matched' : ' muted') : '')}
 							aria-label={body.name}
 							title={count ? body.name + ' · Разломы Бездны ' + count : body.name}
 							style={
@@ -101,8 +109,9 @@ export function StarChartMap3D({
 						>
 							<span className="scHit" />
 							<span className="scLabel">
-								{count > 0 && <i aria-hidden="true" />}
+								{!filtered && count > 0 && <i aria-hidden="true" />}
 								{body.name}
+								{markers.has(body.id) && <b>{markers.get(body.id)}</b>}
 							</span>
 						</button>
 					);
