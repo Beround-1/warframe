@@ -292,6 +292,7 @@ const simMods = [
 						<nav class="os-top-actions" aria-label="Быстрые модули интерфейса">
 							<a class="os-top-btn" href={withBase('/')}>Сегодня</a>
 							<a class="os-top-btn" href={withBase('/star-chart/')}>Карта</a>
+							<a class="os-top-btn studio-entry" href={withBase('/studio/')} data-studio>Фотостудия</a>
 							<button type="button" class="os-top-btn is-active" data-menu-action="roster">
 								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 									<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
@@ -478,6 +479,7 @@ const simMods = [
 							</div>
 
 							<div class="os-fashion-bar" id="os-fashion-bar" aria-label="Палитра Фэшн-фрейма и камера 3D">
+								<a class="studio-entry" href={withBase('/studio/')} data-studio>Fashion Frame · Фотостудия ↗</a>
 								<div class="os-fashion-presets" role="group" aria-label="Пресеты окраса">
 									<button type="button" class="os-fashion-chip is-active" data-fashion-preset="original">
 										Оригинал
@@ -797,7 +799,8 @@ const simMods = [
 				type ArsenalStageHandle,
 				type FashionPalette,
 			} from '../components/ArsenalStage3D';
-			import { cetusCycleAt, metrics, type Feed } from '../utils/tenno';
+			import { newLook, packLook, unpackLook } from '../utils/studio';
+   import { cetusCycleAt, metrics, type Feed } from '../utils/tenno';
 			import {
 				formatUtcWeeklyCountdown,
 				playHudTone,
@@ -1427,6 +1430,29 @@ const simMods = [
 				selectFrame(queryFrame, true);
 			}
 
+			const incoming = unpackLook(location.hash, frameIds);
+			if (incoming && incoming.frame === currentFrameId) {
+				currentPalette = incoming.colors;
+				syncColorInputs(currentPalette);
+				activePresetId = 'custom';
+				document.querySelectorAll('[data-fashion-preset]').forEach((b) => b.classList.remove('is-active'));
+				stage3d?.setColors(currentPalette);
+				if (incoming.blade) bladeBtn?.click();
+				if (incoming.syandana) syandanaBtn?.click();
+			}
+			for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-studio]')) {
+				const sync = () => {
+					const look = incoming
+						? { ...incoming, frame: currentFrameId, colors: currentPalette }
+						: newLook(currentFrameId, currentPalette);
+					look.blade = bladeBtn?.getAttribute('aria-pressed') === 'true';
+					look.syandana = syandanaBtn?.getAttribute('aria-pressed') === 'true';
+					link.hash = packLook(look);
+				};
+				link.addEventListener('click', sync);
+				link.addEventListener('auxclick', sync);
+				link.addEventListener('contextmenu', sync);
+			}
 			// Кнопка цикличной смены фрейма в подсказках
 			document.getElementById('os-hint-next')?.addEventListener('click', () => {
 				const nextIdx = (frameIds.indexOf(currentFrameId) + 1) % frameIds.length;
@@ -1501,6 +1527,9 @@ const simMods = [
 		</script>
 
 		<style>
+   .os-shell .studio-entry{font:600 13px var(--os-font-mono,monospace);text-align:center;text-decoration:none;color:#ffdf9d;background:#112338;padding:7px 12px;border:1px solid #ad955c;border-radius:5px}
+   .os-shell .studio-entry:hover{background:#203f59;color:white}
+   .os-fashion-bar .studio-entry{width:100%}
 			:root {
 				--os-font-body: 'Inter Variable', 'Inter', sans-serif;
 				--os-font-display: 'Exo 2 Variable', 'Exo 2', sans-serif;

@@ -302,8 +302,11 @@ def build_optimized_texture_sets(extract_dir: Path, tex_out_dir: Path, frame_slu
                 tscale = min(1.0, tint_dim / max(tw, th))
                 tsize = (max(64, int(round(tw * tscale))), max(64, int(round(th * tscale))))
                 if rgba.size != tsize:
-                    rgba = rgba.resize(tsize, Image.Resampling.LANCZOS)
-                rgba.save(t_out, "WEBP", lossless=True)
+                    # Alpha is a fourth dye mask. Never premultiply the other masks by it.
+                    rgba = Image.merge("RGBA", tuple(
+                        channel.resize(tsize, Image.Resampling.LANCZOS) for channel in rgba.split()
+                    ))
+                rgba.save(t_out, "WEBP", lossless=True, exact=True)
             info["tintWebpPath"] = str(t_out)
 
         prepared[slot] = info

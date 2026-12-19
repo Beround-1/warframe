@@ -1,3 +1,4 @@
+import { defaults, type Styling } from '../utils/studio';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -133,6 +134,9 @@ export type ArsenalCameraView = 'full' | 'head' | 'back';
 export type ArsenalAttachmentKind = 'syandana' | 'blade';
 
 export interface ArsenalStageHandle {
+	style: (config: Styling) => void;
+	capture: (width: number, height: number) => HTMLCanvasElement;
+
 	setFrame: (slug: string, options?: { preferRawPbr?: boolean }) => void;
 	setColors: (palette: FashionPalette) => void;
 	setAutoSpin: (enabled: boolean) => void;
@@ -147,6 +151,7 @@ export interface MountArsenalStageOptions {
 	host: HTMLElement;
 	baseUrl: string;
 	initialFrame: string;
+	studio?: boolean;
 	onFrameLoaded?: (slug: string) => void;
 	onLoadProgress?: (pct: number | null) => void;
 	onError?: (err: unknown) => void;
@@ -199,7 +204,7 @@ function installTintShader(mat: THREE.MeshStandardMaterial, shared: FashionUnifo
 	const tintMap = mat.userData?.wfTintMap as THREE.Texture | undefined;
 	if (!tintMap || mat.userData.__wfShaderPatched) return;
 	mat.userData.__wfShaderPatched = true;
-	mat.customProgramCacheKey = () => 'wf-tennogen-tint-v1';
+	mat.customProgramCacheKey = () => 'wf-tennogen-tint-v2';
 
 	mat.onBeforeCompile = (shader) => {
 		shader.uniforms.wfTintMap = { value: tintMap };
@@ -225,14 +230,20 @@ function installTintShader(mat: THREE.MeshStandardMaterial, shared: FashionUnifo
 			#include <map_fragment>
 			#ifdef USE_MAP
 				vec4 wfTm = texture2D(wfTintMap, vMapUv);
-				vec3 wfTintCol = vec3(1.0);
+				// Older WebP exports lost unassociated RGB in fully transparent texels.
+    // Approximate these zones from the neutral albedo, preserving available masks.
+    float tone = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
+    vec3 inferred = mix(wfTint1,wfTint2,smoothstep(.025,.082,tone));
+    inferred = mix(inferred,wfTint0,smoothstep(.11,.175,tone));
+    inferred = mix(inferred,wfTint3,smoothstep(.22,.29,tone));
+    vec3 wfTintCol = vec3(1.0);
 				wfTintCol = mix(wfTintCol, wfTint0, wfTm.r);
 				wfTintCol = mix(wfTintCol, wfTint1, wfTm.g);
 				wfTintCol = mix(wfTintCol, wfTint2, wfTm.b);
 				wfTintCol = mix(wfTintCol, wfTint3, wfTm.a);
 				float wfMaskCov = clamp(wfTm.r + wfTm.g + wfTm.b + wfTm.a, 0.0, 1.0);
 				// Compensate Warframe DE neutral ~0.55 base albedo luminance for tinted plates
-				vec3 wfBoosted = mix(vec3(1.0), wfTintCol * 1.48, wfMaskCov);
+				vec3 wfBoosted = mix(inferred, wfTintCol, wfMaskCov) * 1.48;
 				diffuseColor.rgb *= mix(vec3(1.0), wfBoosted, wfTintMix);
 			#endif
 			`
@@ -372,23 +383,25 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	const envRT = pmrem.fromScene(room, 0.04);
 	room.dispose();
 	scene.environment = envRT.texture;
-	scene.environmentIntensity = 0.92;
+	scene.environmentIntensity = opts.studio ? 0.52 : 0.92;
 
 	const camera = new THREE.PerspectiveCamera(33, width / height, 0.1, 40);
 	const defaultCamPos = new THREE.Vector3(0.45, 1.46, 3.32);
 	const defaultTarget = new THREE.Vector3(0, 1.08, 0);
+	if (opts.studio) defaultCamPos.set(0.54, 1.24, 3.96);
 	camera.position.copy(defaultCamPos);
 
 	const controls = new OrbitControls(camera, renderer.domElement);
 	controls.enableDamping = true;
 	controls.dampingFactor = 0.07;
-	controls.enablePan = false;
+	controls.enablePan = !!opts.studio;
+	controls.screenSpacePanning = true;
 	controls.minDistance = 1.55;
-	controls.maxDistance = 4.8;
+	controls.maxDistance = opts.studio ? 8 : 4.8;
 	controls.minPolarAngle = Math.PI * 0.18;
 	controls.maxPolarAngle = Math.PI * 0.57;
 	controls.target.copy(defaultTarget);
-	controls.autoRotate = !prefersReducedMotion();
+	controls.autoRotate = !opts.studio && !prefersReducedMotion();
 	controls.autoRotateSpeed = 0.68;
 	controls.update();
 
@@ -418,7 +431,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	rimLight.position.set(-2.4, 2.6, -2.6);
 	scene.add(rimLight);
 
-	const voidGlowLight = new THREE.PointLight(0x4be3ff, 1.9, 4.8, 1.8);
+	const voidGlowLight = new THREE.PointLight(0x4be3ff, opts.studio ? 0.52 : 1.9, 4.8, 1.8);
 	voidGlowLight.position.set(0, 0.45, 0.25);
 	scene.add(voidGlowLight);
 
@@ -451,10 +464,16 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		depthWrite: false,
 		blending: THREE.AdditiveBlending,
 	});
-	const holoRingInner = new THREE.Mesh(new THREE.RingGeometry(0.92, 0.945, 72, 1, 0.25, Math.PI * 1.45), holoRingInnerMat);
+	const holoRingInner = new THREE.Mesh(
+		new THREE.RingGeometry(0.92, 0.945, 72, 1, 0.25, Math.PI * 1.45),
+		holoRingInnerMat
+	);
 	holoRingInner.rotation.x = -Math.PI * 0.5;
 	holoRingInner.position.y = 0.19;
-	const holoRingOuter = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.21, 84, 1, 1.1, Math.PI * 1.2), holoRingOuterMat);
+	const holoRingOuter = new THREE.Mesh(
+		new THREE.RingGeometry(1.18, 1.21, 84, 1, 1.1, Math.PI * 1.2),
+		holoRingOuterMat
+	);
 	holoRingOuter.rotation.x = -Math.PI * 0.5;
 	holoRingOuter.position.y = 0.11;
 	pedestalSlot.add(holoRingInner, holoRingOuter);
@@ -549,7 +568,60 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	let currentFrameId = opts.initialFrame;
 	let currentPalette: FashionPalette = { ...initialPal };
 	let activeModel: THREE.Group | null = null;
-	let userAutoSpin = true;
+	let userAutoSpin = !opts.studio;
+	let styling: Styling = { ...defaults };
+	let loadedSlug = '';
+	const originals = new WeakMap<
+		THREE.MeshStandardMaterial,
+		[number, number, THREE.Texture | null, THREE.Texture | null]
+	>();
+	function finish() {
+		if (!activeModel) return;
+		activeModel.traverse((obj) => {
+			if (!(obj instanceof THREE.Mesh)) return;
+			for (const mat of [obj.material].flat()) {
+				if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+				if (!originals.has(mat))
+					originals.set(mat, [mat.metalness, mat.roughness, mat.metalnessMap, mat.roughnessMap]);
+				const [m, r, mm, rm] = originals.get(mat)!;
+				const raw = styling.finish === 'native';
+				const metal = raw ? mm : null,
+					rough = raw ? rm : null;
+				if (mat.metalnessMap !== metal || mat.roughnessMap !== rough) mat.needsUpdate = true;
+				mat.metalnessMap = metal;
+				mat.roughnessMap = rough;
+				mat.metalness = raw ? m : styling.finish === 'metal' ? 0.91 : 0.06;
+				mat.roughness = raw
+					? r
+					: styling.finish === 'satin'
+						? 0.81
+						: styling.finish === 'ceramic'
+							? 0.21
+							: 0.32;
+			}
+		});
+	}
+	function style(config: Styling) {
+		styling = config;
+		const [key, fill, edgeColor] = {
+			day: [0xfff5e4, 0xcfe4ff, 0xffcca0],
+			void: [0x92cdff, 0x807bfd, 0x46f8ff],
+			amber: [0xffb567, 0xde837b, 0xffde91],
+			neon: [0xff6ca8, 0x33ccff, 0xc473ff],
+		}[config.light];
+		keyLight.color.set(key);
+		fillLight.color.set(fill);
+		edge.color.set(edgeColor);
+		keyLight.position.x = config.light === 'amber' ? -3 : 2.4;
+		renderer.toneMappingExposure = config.exposure;
+		pedestalSlot.visible = config.pedestal;
+		particles.visible = config.fx !== 'none';
+		particleMat.size = config.fx === 'vortex' ? 0.135 : config.fx === 'frost' ? 0.055 : 0.075;
+		particleMat.opacity = config.fx === 'vortex' ? 0.98 : 0.72;
+		finish();
+		dirty = true;
+	}
+
 	let disposed = false;
 	let rafId = 0;
 	let loadSeq = 0;
@@ -641,6 +713,8 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			frameSlot.remove(activeModel);
 		}
 		activeModel = source;
+		loadedSlug = slug;
+		if (opts.studio) finish();
 		frameSlot.add(activeModel);
 
 		// Reset position/scale cleanly before computing world bounds
@@ -678,6 +752,18 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		opts.onFrameLoaded?.(slug);
 	};
 
+	const disposeFrame = (model: THREE.Group) => {
+		model.traverse((o) => {
+			if (o instanceof THREE.Mesh)
+				for (const m of [o.material].flat()) {
+					const orig = originals.get(m);
+					if (!orig) continue;
+					m.metalnessMap = orig[2];
+					m.roughnessMap = orig[3];
+				}
+		});
+		disposeObject(model);
+	};
 	const cacheFrame = (slug: string, group: THREE.Group) => {
 		if (frameCache.has(slug)) {
 			frameCache.delete(slug);
@@ -689,12 +775,13 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			const oldGroup = frameCache.get(oldestKey);
 			frameCache.delete(oldestKey);
 			if (oldGroup && oldGroup !== activeModel) {
-				disposeObject(oldGroup);
+				disposeFrame(oldGroup);
 			}
 		}
 	};
 
 	const loadFrameModel = (slug: string) => {
+		const seq = ++loadSeq;
 		const cached = frameCache.get(slug);
 		if (cached) {
 			// Touch LRU position
@@ -703,13 +790,17 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			attachFrame(slug, cached);
 			return;
 		}
-		const seq = ++loadSeq;
+
 		opts.onLoadProgress?.(5);
 		const modelUrl = joinBase(baseUrl, `models/tennogen/${slug}.glb`);
 		loader.load(
 			modelUrl,
 			(gltf) => {
 				if (disposed) {
+					disposeObject(gltf.scene);
+					return;
+				}
+				if (seq !== loadSeq) {
 					disposeObject(gltf.scene);
 					return;
 				}
@@ -728,7 +819,8 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			},
 			(err) => {
 				console.error('[ArsenalStage3D] loadFrameModel error:', err);
-				if (seq === loadSeq) opts.onLoadProgress?.(null);
+				if (seq !== loadSeq) return;
+				opts.onLoadProgress?.(null);
 				opts.onError?.(err);
 			}
 		);
@@ -747,6 +839,18 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 				if (o instanceof THREE.Mesh) {
 					o.castShadow = true;
 					o.receiveShadow = true;
+					if (opts.studio)
+						for (const m of [o.material].flat()) {
+							if (
+								m instanceof THREE.MeshStandardMaterial &&
+								!m.name.toLowerCase().includes('energy') &&
+								m.emissive.r + m.emissive.g + m.emissive.b <= 0.15
+							) {
+								m.color.multiplyScalar(0.12);
+								m.metalness = 0.65;
+								m.roughness = 0.4;
+							}
+						}
 				}
 			});
 
@@ -770,7 +874,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			pedestalSlot.add(ped);
 			applyEnergyTintToPedestal(ped, currentPalette.emissive);
 
-			if (activeModel) {
+			if (activeModel && loadedSlug === currentFrameId) {
 				attachFrame(currentFrameId, activeModel);
 			}
 		},
@@ -799,12 +903,12 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	function setCameraView(view: ArsenalCameraView) {
 		if (view === 'head') {
 			moveTo = {
-				position: new THREE.Vector3(0.28, 1.66, 1.38),
-				target: new THREE.Vector3(0, 1.56, 0),
+				position: new THREE.Vector3(0.33, 1.75, 1.65),
+				target: new THREE.Vector3(0, 1.66, 0),
 			};
 		} else if (view === 'back') {
 			moveTo = {
-				position: new THREE.Vector3(0.38, 1.44, -2.95),
+				position: new THREE.Vector3(0.38, 1.44, opts.studio ? -3.96 : -2.95),
 				target: new THREE.Vector3(0, 1.15, 0),
 			};
 		} else {
@@ -836,12 +940,12 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 		rafId = requestAnimationFrame(animate);
 		if (!visible || document.hidden) return;
 		const reduced = prefersReducedMotion();
-		controls.autoRotate = !reduced && userAutoSpin;
+		controls.autoRotate = (opts.studio || !reduced) && userAutoSpin;
 		const dt = Math.min((now - lastTime) / 1000, 0.05);
 		lastTime = now;
 
 		if (moveTo) {
-			const k = 1 - Math.exp(-8 * dt);
+			const k = reduced ? 1 : 1 - Math.exp(-8 * dt);
 			camera.position.lerp(moveTo.position, k);
 			controls.target.lerp(moveTo.target, k);
 			if (
@@ -855,7 +959,12 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			dirty = true;
 		}
 
-		if (reduced && !dirty && !controls.autoRotate) return;
+		if (
+			(reduced || (opts.studio && !userAutoSpin && styling.fx === 'none')) &&
+			!dirty &&
+			!controls.autoRotate
+		)
+			return;
 		dirty = false;
 
 		if (!reduced) {
@@ -866,7 +975,13 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			const pos = particleGeo.getAttribute('position') as THREE.BufferAttribute;
 			for (let i = 0; i < particleCount; i++) {
 				pPhases[i] = (pPhases[i] + dt * pSpeeds[i]) % 1;
-				const y = 0.16 + pPhases[i] * 2.15;
+				const y = 0.16 + (styling.fx === 'frost' ? 1 - pPhases[i] : pPhases[i]) * 2.15;
+				if (styling.fx === 'vortex') {
+					const a = pPhases[i] * 10 + t * 1.2 + (i % 2) * Math.PI;
+					const r = 0.52 + 0.09 * Math.sin(a * 2 + t);
+					pos.setXYZ(i, Math.cos(a) * r, y, Math.sin(a) * r);
+					continue;
+				}
 				const baseAngle = (i / particleCount) * Math.PI * 2 + t * 0.25;
 				pos.setXYZ(i, Math.cos(baseAngle) * pRadii[i], y, Math.sin(baseAngle) * pRadii[i]);
 			}
@@ -881,6 +996,41 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 	rafId = requestAnimationFrame(animate);
 
 	return {
+		style,
+		capture(w, h) {
+			if (
+				!activeModel ||
+				loadedSlug !== currentFrameId ||
+				(!pedestalObj && pedestalSlot.visible) ||
+				Object.keys(attachmentState).some(
+					(k) => attachmentState[k as ArsenalAttachmentKind] && !attachmentModels[k as ArsenalAttachmentKind]
+				)
+			)
+				throw Error('Модель ещё не готова');
+			const previous = renderer.getSize(new THREE.Vector2()),
+				ratio = renderer.getPixelRatio(),
+				aspect = camera.aspect;
+			const out = document.createElement('canvas');
+			out.width = w;
+			out.height = h;
+			const ctx = out.getContext('2d');
+			if (!ctx) throw Error('Недостаточно памяти');
+			try {
+				camera.aspect = w / h;
+				camera.updateProjectionMatrix();
+				renderer.setDrawingBufferSize(w, h, 1);
+				const gl = renderer.getContext();
+				if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) throw Error('Разрешение недоступно');
+				renderer.render(scene, camera);
+				ctx.drawImage(renderer.domElement, 0, 0);
+				return out;
+			} finally {
+				camera.aspect = aspect;
+				camera.updateProjectionMatrix();
+				renderer.setDrawingBufferSize(previous.x, previous.y, ratio);
+				renderer.render(scene, camera);
+			}
+		},
 		setFrame(slug: string) {
 			currentFrameId = slug;
 			loadFrameModel(slug);
@@ -933,7 +1083,7 @@ export function mountArsenalStage(opts: MountArsenalStageOptions): ArsenalStageH
 			holoRingOuter.geometry.dispose();
 			holoRingInnerMat.dispose();
 			holoRingOuterMat.dispose();
-			frameCache.forEach((grp) => disposeObject(grp));
+			frameCache.forEach(disposeFrame);
 			frameCache.clear();
 			particleGeo.dispose();
 			particleMat.dispose();

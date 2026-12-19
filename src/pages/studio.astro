@@ -1,0 +1,22 @@
+---
+import '@fontsource-variable/exo-2';
+import '@fontsource/orbitron/700.css';
+import '@fontsource-variable/inter';
+import '../styles/studio.css';
+import {orderedTennoFrames,catalogMetaBySlug} from '../data/tennogenCatalogMeta';
+import Studio from '../components/Studio';
+import {withBase} from '../utils/url';
+const roster=orderedTennoFrames.map(({slug,name})=>({slug,name,ru:catalogMetaBySlug.get(slug)?.baseRec?.ru??''}));
+---
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Fashion Frame · Фотостудия — Tenno OS</title>
+<link rel="icon" href={withBase('/favicon.svg')}/>
+</head>
+<body>
+<Studio client:only="react" roster={roster}><div slot="fallback">Загрузка фотостудии…</div></Studio>
+</body>
+</html>
