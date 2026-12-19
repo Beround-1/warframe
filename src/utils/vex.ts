@@ -36,6 +36,12 @@ export function command(input: string, frames: Frame[]): Result | 'feed' | undef
 		return jump(chart('layer', 'profit'), 'Доходность на карте');
 	if (/^(открой|покажи) цетус$/.test(q)) return jump(chart('planet', 'Earth') + '&node=Cetus', 'Цетус');
 	if (/^(не |не надо )/.test(q)) return { text: 'Остаёмся здесь.' };
+	if (
+		/^(уведоми|сообщи|оповести|поставь сигнал)|что продать|что продавать|из портфеля|из инвентаря|продать мои|перепродаж|что подешевело|скачки цен/.test(
+			q
+		)
+	)
+		return 'feed';
 	if (/^(привет|здравствуй|ку|ты кто|кто ты|помощь|команды|что ты умеешь)$/.test(q))
 		return {
 			text: 'Я VEX, бортовой цефалон. Назови ресурс, планету или фрейм. Могу подобрать разлом, проверить цену или настроить студию. Например, «Покрась Вольта в красный».',
@@ -135,6 +141,8 @@ export function command(input: string, frames: Frame[]): Result | 'feed' | undef
 					'»'
 			);
 	}
+	if (/^(открой |покажи )?(маркет про|market pro|торговый терминал)$/.test(q))
+		return jump('/#market/pro', 'Market Pro');
 	if (/платин|заработ|что фармить|фарм на|выгодн|лучший разлом|план на|сколько разлом/.test(q)) return 'feed';
 	const f = frames.find((f) =>
 		[f.name, f.ru, f.ru + 'а', f.ru + 'у', f.ru.replace(/а$/, 'у')].some((s) => s.length > 1 && match(q, s))
@@ -362,6 +370,30 @@ export function intel(
 		);
 	const goal = Number(q.match(/(\d+) *пл/)?.[1] ?? 0);
 	const { f, r, runs, minutes, expected } = plan;
+	const opportunities = r.rewards
+		.flatMap((reward) => {
+			const k = reward.key;
+			const item = feed.catalog?.data.items[k];
+			const entry = feed.market.closed[k];
+			const m = entry && metrics(entry, 1, now);
+			const book = feed.market.books[k]?.at(-1);
+			if (!item || !m?.usable || m.stale || !book?.buyers || now - book.t > 5 * 3600000) return [];
+			return [{ item, volume: m.volume, buyers: book.buyers, price: m.price }];
+		})
+		.sort((a, b) => b.price - a.price);
+	const top = opportunities[0];
+	const score = top
+		? ' Из наград с покупателями дороже всего ' +
+			top.item.name +
+			' · ' +
+			top.price.toFixed(1) +
+			' пл., объём ' +
+			top.volume +
+			', заявок на покупку ' +
+			top.buyers +
+			'. Уверенность в цене ' +
+			(top.volume >= 40 && top.buyers >= 3 ? 'высокая.' : 'умеренная.')
+		: ' Нет свежего подтверждения спроса на награды.';
 	return link(
 		f.mission +
 			' · ' +
@@ -385,7 +417,8 @@ export function intel(
 				: '') +
 			'\nСоло, нетронутые из запаса. ' +
 			(prices.reference ? 'Цены WFInfo.' : 'Цены за 24 ч.') +
-			' Продажа не гарантирована.',
+			' Продажа не гарантирована.' +
+			score,
 		'/#farm/' + encodeURIComponent(f.id) + '/' + encodeURIComponent(r.id),
 		'К маршруту'
 	);

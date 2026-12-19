@@ -20,6 +20,7 @@ import { PriceTransfer } from './PriceTransfer';
 import { boardRow, recentBoard } from '../../utils/daily';
 import { currentOffer, marketWindows } from '../../utils/market';
 
+const Pro = lazy(() => import('./MarketPro'));
 const Chart = lazy(() => import('./PriceChart'));
 const Sets = lazy(() => import('./Sets').then((x) => ({ default: x.Sets })));
 const categories = ['Объём', 'Рост', 'Снижение', 'Дорогие', 'Избранное'];
@@ -63,14 +64,11 @@ function ranked(m: Model, mode: number, q = '', group = 'all', directory = false
 			const p = m.prices[k],
 				item = catalog.items[k];
 			if (group !== 'all' && item.group !== group) return false;
-			if (![item.name, item.ru].join(' ').toLowerCase().includes(q.toLowerCase().trim()))
-				return false;
+			if (![item.name, item.ru].join(' ').toLowerCase().includes(q.toLowerCase().trim())) return false;
 			if (mode === 4) return true;
 			if (p?.stale || !p?.usable) return mode === 0;
 			if (mode === 1 || mode === 2)
-				return (
-					p && p.volume >= 5 && p.n >= 2 && (mode === 1 ? (p.change ?? 0) > 0 : (p.change ?? 0) < 0)
-				);
+				return p && p.volume >= 5 && p.n >= 2 && (mode === 1 ? (p.change ?? 0) > 0 : (p.change ?? 0) < 0);
 			return mode === 0 || p;
 		})
 		.sort((a, b) => {
@@ -78,8 +76,7 @@ function ranked(m: Model, mode: number, q = '', group = 'all', directory = false
 				y = m.prices[b];
 			if (Boolean(x?.stale) !== Boolean(y?.stale)) return x?.stale ? 1 : -1;
 			if (mode === 3) return (y?.price ?? 0) - (x?.price ?? 0);
-			if (mode === 1 || mode === 2)
-				return ((y?.change ?? 0) - (x?.change ?? 0)) * (mode === 1 ? 1 : -1);
+			if (mode === 1 || mode === 2) return ((y?.change ?? 0) - (x?.change ?? 0)) * (mode === 1 ? 1 : -1);
 			return (y?.volume ?? 0) - (x?.volume ?? 0);
 		});
 }
@@ -110,8 +107,8 @@ function Quotes({ m, slug }: { m: Model; slug: string }) {
 			</div>
 			<p className="help">
 				Объявления онлайн · {date(book.t, true)}
-				{m.now - book.t > 6 * HOUR ? ' · устарели' : ''}. Время округлено до часа. Число заявок не
-				считается объёмом продаж.
+				{m.now - book.t > 6 * HOUR ? ' · устарели' : ''}. Время округлено до часа. Число заявок не считается
+				объёмом продаж.
 			</p>
 		</>
 	);
@@ -218,8 +215,7 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 		!compact && !prime && (!stat || stat.stale) && !freshBook && recentBoard(m.board, m.now)
 			? boardRow(m.board, item)?.at(-1)
 			: undefined;
-	const unopened =
-		!compact && m.id !== slug && !stat && !snapshots?.length && !prime && !paused && !quote;
+	const unopened = !compact && m.id !== slug && !stat && !snapshots?.length && !prime && !paused && !quote;
 	if (unopened)
 		return (
 			<>
@@ -245,35 +241,25 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 			</div>
 			{(item.subtype || item.sculpture) && (
 				<small className="muted">
-					Вариант ·{' '}
-					{item.sculpture ? 'Без звёзд' : item.subtype === 'regular' ? 'Обычный' : item.subtype}
+					Вариант · {item.sculpture ? 'Без звёзд' : item.subtype === 'regular' ? 'Обычный' : item.subtype}
 				</small>
 			)}
-			{!compact &&
-				item.subtype === 'regular' &&
-				!m.feed.market.closed[slug] &&
-				!!snapshots?.length && (
-					<p className="help">
-						Истории закрытых ордеров для обычной версии пока нет. Цены без указания версии и
-						предложения Atragraph исключены.
-					</p>
-				)}
+			{!compact && item.subtype === 'regular' && !m.feed.market.closed[slug] && !!snapshots?.length && (
+				<p className="help">
+					Истории закрытых ордеров для обычной версии пока нет. Цены без указания версии и предложения
+					Atragraph исключены.
+				</p>
+			)}
 			{quote && m.board && (
 				<div className="offerHint">
 					<b>Дневные заявки · {date(m.board.dates.at(-1)!, true)}</b>
 					<p>
 						{quote[0]
-							? 'Продают от ' +
-								num(quote[0]) +
-								' пл.' +
-								((quote[2] ?? 1) > 1 ? ' × ' + quote[2] : '')
+							? 'Продают от ' + num(quote[0]) + ' пл.' + ((quote[2] ?? 1) > 1 ? ' × ' + quote[2] : '')
 							: 'Нет продавцов'}
 						{' · '}
 						{quote[1]
-							? 'Покупают за ' +
-								num(quote[1]) +
-								' пл.' +
-								((quote[3] ?? 1) > 1 ? ' × ' + quote[3] : '')
+							? 'Покупают за ' + num(quote[1]) + ' пл.' + ((quote[3] ?? 1) > 1 ? ' × ' + quote[3] : '')
 							: 'Нет покупателей'}
 					</p>
 					<small>Цена за штуку. История предложений за 30 дней приведена ниже.</small>
@@ -286,8 +272,7 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 			)}
 			{prime && !compact && m.id !== slug && (
 				<a className="textLink" href={itemUrl(slug)}>
-					{paused ? 'Открыть историю WFInfo' : 'Загрузить цены и объявления'}{' '}
-					<ChevronRight size={16} />
+					{paused ? 'Открыть историю WFInfo' : 'Загрузить цены и объявления'} <ChevronRight size={16} />
 				</a>
 			)}
 			{!paused && m.failedItem === slug && (
@@ -304,9 +289,7 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 					{prime && referenceAt
 						? 'Осталась сводка WFInfo от ' + date(referenceAt, true) + '.'
 						: book && snapshots?.length
-							? 'Остались снимки объявлений от ' +
-								date(snapshots.at(-1)!.t, true) +
-								' (не объём продаж).'
+							? 'Остались снимки объявлений от ' + date(snapshots.at(-1)!.t, true) + ' (не объём продаж).'
 							: quote && m.board
 								? 'Остались дневные заявки Yumeo от ' + date(m.board.dates.at(-1)!, true) + '.'
 								: stat
@@ -339,9 +322,7 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 			) : (
 				!quote &&
 				m.fetching !== slug && (
-					<p className="empty">
-						За этот период нет цен. Выбери другое окно или проверь объявления.
-					</p>
+					<p className="empty">За этот период нет цен. Выбери другое окно или проверь объявления.</p>
 				)
 			)}
 			{records.length > 0 && (
@@ -364,9 +345,8 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 			)}
 			{prime && reference && referenceAt && (
 				<p className="help">
-					WFInfo · {date(referenceAt, true)}. Объём с начала дня на момент снимка ·{' '}
-					{num(reference.today)}. Берём последний снимок каждого интервала. Пропуски оставляем
-					пустыми.
+					WFInfo · {date(referenceAt, true)}. Объём с начала дня на момент снимка · {num(reference.today)}.
+					Берём последний снимок каждого интервала. Пропуски оставляем пустыми.
 				</p>
 			)}
 			{!prime &&
@@ -379,15 +359,13 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 							Оценка WFInfo · {num(reference.avg)} <Plat />
 						</b>
 						<p>
-							Объём сегодня · {num(reference.today)}. Получено {date(m.feed.primes.at, true)}. Эта
-							сводка считается отдельно от графика.
+							Объём сегодня · {num(reference.today)}. Получено {date(m.feed.primes.at, true)}. Эта сводка
+							считается отдельно от графика.
 						</p>
 					</div>
 				)}
 			{!prime && !book && stat && !stat.usable && (
-				<p className="warning">
-					Мало наблюдений или резкий выброс. Эта цена исключена из расчёта дохода.
-				</p>
+				<p className="warning">Мало наблюдений или резкий выброс. Эта цена исключена из расчёта дохода.</p>
 			)}
 			{!compact && (
 				<>
@@ -400,12 +378,15 @@ function Price({ m, slug, compact = false }: { m: Model; slug: string; compact?:
 					{m.feed.market.closed[slug] && !stat?.stale && (
 						<p className="help">
 							Закрытые ордера · {date(m.feed.market.closed[slug].at, true)}. Цена взвешена по объёму.
-							Изменение рассчитано к предыдущему периоду той же длины. Закрытие ордера не
-							подтверждает сделку в игре.
+							Изменение рассчитано к предыдущему периоду той же длины. Закрытие ордера не подтверждает сделку
+							в игре.
 						</p>
 					)}
 					<Quotes m={m} slug={slug} />
 					<div className="between actions">
+						<a className="textLink" href={'#market/pro/' + slug}>
+							Market Pro ↗
+						</a>
 						<Outside url={'https://warframe.market/items/' + slug}>На Warframe.market</Outside>
 						{item.ducats != null && <small>{item.ducats} дук.</small>}
 					</div>
@@ -432,15 +413,10 @@ export function MarketPreview({ m }: { m: Model }) {
 			.slice(0, 5);
 		return (
 			<section className="panel marketPreview">
-				<Head
-					icon={<ChartNoAxesCombined />}
-					label="Прайм-рынок"
-					href="#market/prime"
-					action="Все цены"
-				/>
+				<Head icon={<ChartNoAxesCombined />} label="Прайм-рынок" href="#market/prime" action="Все цены" />
 				<p className="help">
-					WFInfo · {date(m.feed.primes.at, true)}. Оценка и объём за текущий день. История закрытых
-					ордеров устарела или неполна.
+					WFInfo · {date(m.feed.primes.at, true)}. Оценка и объём за текущий день. История закрытых ордеров
+					устарела или неполна.
 				</p>
 				{refs.map(([slug, p]) => (
 					<a className="earnRow" href={itemUrl(slug)} key={slug}>
@@ -531,16 +507,15 @@ function Related({ m, slug }: { m: Model; slug: string }) {
 	const patches = itemPatchNotes(item, m.feed.notes?.data, visits.length > 0);
 	const relics = m.all.filter((x) => x.r.rewards.some((w) => w.key === slug));
 	const used = loadouts.filter((b) => b.mods.some((name) => m.lookup(name) === slug));
-	const methods =
-		m.catalog?.methods?.filter((method) => method.drops.some((w) => w.key === slug)) ?? [];
+	const methods = m.catalog?.methods?.filter((method) => method.drops.some((w) => w.key === slug)) ?? [];
 	return (
 		<>
 			{patches.length > 0 && (
 				<section className="panel">
 					<Head icon={<Activity />} label="Упоминания в патчах" count={patches.length} />
 					<p className="help">
-						Эти обновления PC затрагивают связанную тему ({patches[0].topics.join(', ')}). Проверь
-						изменения перед оценкой цены.
+						Эти обновления PC затрагивают связанную тему ({patches[0].topics.join(', ')}). Проверь изменения
+						перед оценкой цены.
 					</p>
 					{patches.map((n) => (
 						<RowLink key={n.version} href={n.url}>
@@ -554,17 +529,17 @@ function Related({ m, slug }: { m: Model; slug: string }) {
 				<section className="panel">
 					<Head icon={<Store />} label="Визиты Баро" count={visits.length} />
 					<p className="help">
-						Сравниваем 3 полных дня до прибытия с 3 днями после отъезда по UTC. На цену могли
-						повлиять и другие события.
+						Сравниваем 3 полных дня до прибытия с 3 днями после отъезда по UTC. На цену могли повлиять и
+						другие события.
 					</p>
 					<div className="headline">
 						<h3>Сценарий повторной поставки</h3>
 						{scenario.priceDelta ? (
 							<>
 								<p>
-									Сопоставимых визитов: {scenario.comparable} из {scenario.totalVisits}. Цена
-									менялась от {num(scenario.priceDelta.min)}% до {num(scenario.priceDelta.max)}%
-									(медиана {num(scenario.priceDelta.mid)}%).
+									Сопоставимых визитов: {scenario.comparable} из {scenario.totalVisits}. Цена менялась от{' '}
+									{num(scenario.priceDelta.min)}% до {num(scenario.priceDelta.max)}% (медиана{' '}
+									{num(scenario.priceDelta.mid)}%).
 									{scenario.volumeDelta &&
 										` Объём: от ${num(scenario.volumeDelta.min)}% до ${num(scenario.volumeDelta.max)}% (медиана ${num(scenario.volumeDelta.mid)}%).`}
 								</p>
@@ -577,8 +552,8 @@ function Related({ m, slug }: { m: Model; slug: string }) {
 							</>
 						) : (
 							<p>
-								Прогноз по повторному визиту не строится: {scenario.refusalReason} Ниже приведены
-								все доступные прошлые визиты ({scenario.totalVisits}).
+								Прогноз по повторному визиту не строится: {scenario.refusalReason} Ниже приведены все
+								доступные прошлые визиты ({scenario.totalVisits}).
 							</p>
 						)}
 					</div>
@@ -645,6 +620,12 @@ export function Market({ m }: { m: Model }) {
 		() => ranked(m, category, query, group, true),
 		[m.prices, m.catalog, m.favorites, query, group, category]
 	);
+	if (m.id === 'pro')
+		return (
+			<Suspense fallback={<p>Загрузка Market Pro…</p>}>
+				{m.catalog?<Pro m={m} />:<p>Загрузка каталога…</p>}
+			</Suspense>
+		);
 	if (m.id === 'prime' || m.id === 'rivens') return <Reports key={m.id} m={m} />;
 	if (m.id === 'daily') return <DailyPage m={m} />;
 	if (m.id === 'outlook') return <Scenarios m={m} />;
@@ -724,9 +705,7 @@ export function Market({ m }: { m: Model }) {
 						</p>
 					)}
 					{(category === 1 || category === 2) && (
-						<p className="help">
-							От пяти единиц за период и двух точек. Динамика к предыдущему периоду.
-						</p>
+						<p className="help">От пяти единиц за период и двух точек. Динамика к предыдущему периоду.</p>
 					)}
 					<div className="marketRow labels">
 						<span>Предмет</span>
@@ -813,9 +792,7 @@ export function Market({ m }: { m: Model }) {
 					{slug && (
 						<>
 							<Forecast m={m} slug={slug} />
-							{boardRow(m.board, m.catalog?.items[slug]) && (
-								<DailyChart m={m} slug={slug} key={slug} />
-							)}
+							{boardRow(m.board, m.catalog?.items[slug]) && <DailyChart m={m} slug={slug} key={slug} />}
 							<Related m={m} slug={slug} />
 						</>
 					)}

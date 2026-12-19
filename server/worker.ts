@@ -1,3 +1,5 @@
+import { mergeHistory, type Depth, type ProData } from '../src/utils/pro.ts';
+import { type Point, type Series } from '../src/utils/tenno.ts';
 import { setTimeout as wait } from 'node:timers/promises';
 import { existsSync } from 'node:fs';
 import { writeFile, rename, mkdir, readdir, unlink, readFile } from 'node:fs/promises';
@@ -9,6 +11,7 @@ import {
 	readWorld,
 	readVisits,
 	readClosed,
+	readDepth,
 	readBook,
 	demandOrder,
 	expandTracking,
@@ -93,9 +96,7 @@ export async function worker(dir: string) {
 	let nextCommunity =
 		Math.max(feed.communityBuilds.at, (await store.load('community-attempt'))?.at ?? 0) + DAY;
 	const boardFile = dir + '/daily-board.json';
-	let board: Board = existsSync(boardFile)
-		? JSON.parse(await readFile(boardFile, 'utf8'))
-		: emptyBoard();
+	let board: Board = existsSync(boardFile) ? JSON.parse(await readFile(boardFile, 'utf8')) : emptyBoard();
 	let checkBoard = 0;
 	let primeLog = (await store.load<PrimeLog>('prime-log'))?.data ?? [];
 	if (feed.primes) primeLog = samplePrimes(primeLog, feed.primes);
@@ -189,22 +190,34 @@ export async function worker(dir: string) {
 				if (feed.catalog) feed.catalog.data = expandTracking(feed.catalog.data, demandOrder(data));
 			});
 	}
+	const depth = new Map<string, Depth>();
+	const historyKey = (id: string, rank?: number) => 'wfm-bars:' + id + ':' + (rank ?? -1);
+	function cacheBook(id: string, value: Depth) {
+		if (depth.size >= 180) depth.delete(depth.keys().next().value!);
+		depth.set(id, value);
+	}
 	const pending = new Map<string, Promise<void>>();
-	async function syncItem(slug: string) {
+	async function syncItem(slug: string, pro = false) {
 		if (gate.current() || stopped) return;
 		const item = feed.catalog?.data.items[slug];
 		if (!item?.slug || item.slug !== slug) return;
 		const { rank } = item,
 			identity = storageKey(slug, item);
 		const { closed, books } = feed.market;
+		const key = historyKey(identity, rank);
+		const archived = pro ? await store.load<Series>(key) : undefined;
 		if (
-			(!closed[slug] || Date.now() - closed[slug].at > 2 * HOUR) &&
+			(!closed[slug] || Date.now() - closed[slug].at > 2 * HOUR || (pro && !archived)) &&
 			(emptyHistory.get(identity) ?? 0) <= Date.now()
 		)
 			await run('market/' + slug, async () => {
 				const raw = await json(marketUrl + '/v1/items/' + slug + '/statistics');
 				try {
-					const data = readClosed(raw, rank, item);
+					const full = readClosed(raw, rank, item);
+					const old = archived ?? (await store.load<Series>(key));
+					await store.save(key, mergeHistory(old?.data, full, Date.now()), Date.now());
+					const compact = ({ t, price, volume }: Point) => ({ t, price, volume });
+					const data = { hourly: full.hourly.map(compact), daily: full.daily.map(compact) };
 					const at = Date.now();
 					await store.savePrice(identity, rank, data, at);
 					closed[slug] = { data, at };
@@ -214,9 +227,17 @@ export async function worker(dir: string) {
 				}
 			});
 		if (gate.current()) return;
-		if (!books[slug]?.length || Date.now() - books[slug].at(-1)!.t > 4 * HOUR)
+		if (
+			!books[slug]?.length ||
+			Date.now() - books[slug].at(-1)!.t > 4 * HOUR ||
+			(pro && Date.now() - (depth.get(key)?.at ?? 0) > 120000)
+		)
 			await run('market-book/' + slug, async () => {
-				const data = readBook(await json(marketUrl + '/v2/orders/item/' + slug), Date.now(), rank, item);
+				const raw = await json(marketUrl + '/v2/orders/item/' + slug);
+				const at = Date.now();
+				cacheBook(key, readDepth(raw, at, item));
+				const data = readBook(raw, at, rank, item);
+				if (books[slug]?.at(-1)?.t === data.t) return;
 				await store.savePrice(identity, rank, data, Date.now());
 				books[slug] = [
 					...(books[slug] ?? []).filter((b) => b.t !== data.t && b.t > data.t - 31 * DAY),
@@ -224,10 +245,10 @@ export async function worker(dir: string) {
 				].sort((a, b) => a.t - b.t);
 			});
 	}
-	function ensure(slug: string) {
+	function ensure(slug: string, pro = false) {
 		const existing = pending.get(slug);
 		if (existing) return existing;
-		const job = syncItem(slug).finally(() => pending.delete(slug));
+		const job = syncItem(slug, pro).finally(() => pending.delete(slug));
 		pending.set(slug, job);
 		return job;
 	}
@@ -331,6 +352,20 @@ export async function worker(dir: string) {
 			stopped = true;
 			for (const timer of timers) clearTimeout(timer);
 			await store.db.close();
+		},
+		async pro(slug: string): Promise<ProData | undefined> {
+			const item = feed.catalog?.data.items[slug];
+			if (!/^[a-z0-9_]{1,150}$/.test(slug) || item?.slug !== slug) return;
+			const key = historyKey(storageKey(slug, item), item.rank);
+			if (!pending.has(slug) && pending.size >= 5) throw Error('Busy');
+			// The collector may already be running a lighter refresh for this item.
+			if (pending.has(slug)) await pending.get(slug);
+			await ensure(slug, true);
+			return {
+				depth: depth.get(key),
+				history: (await store.load<Series>(key)) ?? feed.market.closed[slug],
+				retry: gate.current()?.until,
+			};
 		},
 		async detail(slug: string) {
 			if (!/^[a-z0-9_]{1,150}$/.test(slug) || feed.catalog?.data.items[slug]?.slug !== slug) return;

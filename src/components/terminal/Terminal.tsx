@@ -1,3 +1,4 @@
+import { useProAlerts } from './proMonitor';
 import { useOperations } from './useOperations';
 import '../../styles/operations.css';
 import { Orbiter } from './Orbiter';
@@ -92,11 +93,7 @@ function Hero({ m, art }: { m: Model; art: string }) {
 						{best ? (
 							<div className="lead">
 								<b>{best.best?.r.id}</b> <i /> {best.f.mission} · {best.f.node}
-								{best.f.mode === 'steel-path'
-									? ' · Стальной путь'
-									: best.f.mode === 'storm'
-										? ' · Буря'
-										: ''}
+								{best.f.mode === 'steel-path' ? ' · Стальной путь' : best.f.mode === 'storm' ? ' · Буря' : ''}
 							</div>
 						) : (
 							<div className="lead">
@@ -138,9 +135,7 @@ function Hero({ m, art }: { m: Model; art: string }) {
 				</div>
 
 				<div
-					className={
-						'heroSlide ' + (cetus ? (cetus.isDay ? 'heroSlide--day' : 'heroSlide--night') : '')
-					}
+					className={'heroSlide ' + (cetus ? (cetus.isDay ? 'heroSlide--day' : 'heroSlide--night') : '')}
 					aria-hidden={slide !== 1}
 				>
 					<div className="heroBody">
@@ -152,28 +147,20 @@ function Hero({ m, art }: { m: Model; art: string }) {
 						</p>
 						{cetus ? (
 							<div className="lead">
-								{cetus.isDay
-									? 'Заказы Острон, рыбалка и добыча руды'
-									: 'Охота на Эйдолонов и ночная рыбалка'}{' '}
+								{cetus.isDay ? 'Заказы Острон, рыбалка и добыча руды' : 'Охота на Эйдолонов и ночная рыбалка'}{' '}
 								<i /> {cetus.isDay ? 'Ночь' : 'Рассвет'} в {clock(cetus.expiry)}
 							</div>
 						) : (
 							<div className="lead">Синхронизация цикла Цетуса…</div>
 						)}
 						<div className="heroActions">
-							<a
-								className="primary"
-								href={withBase('/star-chart/')}
-								tabIndex={slide === 1 ? undefined : -1}
-							>
+							<a className="primary" href={withBase('/star-chart/')} tabIndex={slide === 1 ? undefined : -1}>
 								Звёздная карта <ArrowRight size={18} />
 							</a>
 							{cetus && (
 								<div className="heroMetric">
 									<strong>{countdown(cetus.expiry, m.now)}</strong>
-									<span>
-										{cetus.isDay ? 'До ночи' : 'До рассвета'} · 100/50 мин
-									</span>
+									<span>{cetus.isDay ? 'До ночи' : 'До рассвета'} · 100/50 мин</span>
 								</div>
 							)}
 						</div>
@@ -254,8 +241,8 @@ function News({ m }: { m: Model }) {
 						Мэг и разломы Omnia <ArrowUpRight size={17} />
 					</h3>
 					<p>
-						Для большинства снарядов вернули прежнее поведение в поле Мэг. В конвоях Omnia исправили сбой
-						при нехватке реагента.
+						Для большинства снарядов вернули прежнее поведение в поле Мэг. В конвоях Omnia исправили сбой при
+						нехватке реагента.
 					</p>
 				</a>
 			)}
@@ -278,14 +265,12 @@ function Status({ m }: { m: Model }) {
 	const summary = comparisonSummary(feed, m.now);
 	const fallback =
 		m.catalog?.tracked.filter(
-			(s) =>
-				!m.prices[s] && m.now - (m.books[s]?.at(-1)?.t ?? 0) < 6 * 3600000 && !m.feed.market.closed[s]
+			(s) => !m.prices[s] && m.now - (m.books[s]?.at(-1)?.t ?? 0) < 6 * 3600000 && !m.feed.market.closed[s]
 		).length ?? 0;
 	const showDetails =
 		expanded ??
 		Boolean(m.error || (m.tab === 'today' && (stale || (!m.direct && feed.issues.includes('world')))));
-	const ok =
-		!!(m.direct || m.world) && !m.error && !stale && (!!m.direct || !feed.issues.includes('world'));
+	const ok = !!(m.direct || m.world) && !m.error && !stale && (!!m.direct || !feed.issues.includes('world'));
 	const label = m.loading
 		? 'Загрузка'
 		: m.error
@@ -353,22 +338,19 @@ function Status({ m }: { m: Model }) {
 					{feed.preview && <p>Закрытое превью. Сводки обновляются, пока сайт открыт.</p>}
 					{feed.marketRetryAt && feed.marketRetryAt > m.now && (
 						<p className="warning">
-							Warframe.market отклонил запрос. Следующая попытка не раньше{' '}
-							{date(feed.marketRetryAt, true)}. При нехватке свежих цен используем отдельные оценки
-							WFInfo.
+							Warframe.market отклонил запрос. Следующая попытка не раньше {date(feed.marketRetryAt, true)}.
+							При нехватке свежих цен используем отдельные оценки WFInfo.
 						</p>
 					)}
 					<p>
 						История закрытых ордеров за последние 4 ч · {fresh} из {total} предметов (в сравнении: 24 ч —{' '}
-						{summary.fresh24h}, 7 дн. — {summary.fresh7d}). Только объявления · {fallback}. Снимки
-						объявлений · {Object.keys(m.books).length}
+						{summary.fresh24h}, 7 дн. — {summary.fresh7d}). Только объявления · {fallback}. Снимки объявлений
+						· {Object.keys(m.books).length}
 						{summary.latestClosedAt ? ' (закрытые до ' + date(summary.latestClosedAt, true) + ')' : ''}
 						{summary.latestBookAt ? ' (заявки до ' + date(summary.latestBookAt, true) + ')' : ''}. Объём
 						заявок не считается объёмом продаж. Время местное, ось графика в UTC.
 					</p>
-					{m.error && (
-						<p className="warning">Сервер временно недоступен. Повторим попытку автоматически.</p>
-					)}
+					{m.error && <p className="warning">Сервер временно недоступен. Повторим попытку автоматически.</p>}
 					{m.archiveStale && <p className="warning">Архив Баро не обновлялся больше суток.</p>}
 					{feed.issues.some((s) => s !== 'market' || !feed.marketRetryAt) && (
 						<p className="warning">
@@ -385,12 +367,16 @@ function Status({ m }: { m: Model }) {
 export default function Terminal({ art }: { art: string }) {
 	const m = useTerminal();
 	const ops = useOperations(m);
-	const signal =
-		ops.notice && ops.settings.enabled ? (
-			<a role="status" className="opNotice" href="#ops" onClick={() => ops.notify('')}>
-				<b>◇ VEX</b> {ops.notice}
-			</a>
-		) : null;
+	const pro = useProAlerts();
+	const signal = pro.alert ? (
+		<a role="status" className="opNotice" href={'#market/pro/' + pro.alert.slug} onClick={pro.dismiss}>
+			<b>Market Pro</b> {pro.alert.text}
+		</a>
+	) : ops.notice && ops.settings.enabled ? (
+		<a role="status" className="opNotice" href="#ops" onClick={() => ops.notify('')}>
+			<b>◇ VEX</b> {ops.notice}
+		</a>
+	) : null;
 	if (m.bridge)
 		return (
 			<>

@@ -81,6 +81,7 @@ export function readPrimes(raw: string, catalog: Catalog) {
 	return result;
 }
 const topics: Record<string, RegExp> = {
+ 'Prime Vault':/prime (?:vault|resurgence|legends)|(?:enter|leav)(?:ing|es?) (?:the )?vault|(?:un)?vaulted prime/i,
 	Мэг: /\bMag\b|Magnetize|Polarize/i,
 	Вольт: /\bVolt\b|Electric Shield/i,
 	Экскалибур: /Excalibur|Radial Blind|Exalted Blade/i,

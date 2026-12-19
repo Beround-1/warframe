@@ -229,8 +229,16 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 				try {
 					person = JSON.parse(localStorage.getItem('tenno-desk-v1') ?? 'null');
 				} catch {}
+				const feed = await r.json();
+				const { marketAnswer } = await import('../utils/proVex');
+				const answer = await marketAnswer(
+					query,
+					feed,
+					Date.now(),
+					location.hash.match(/^#market\/pro\/([a-z0-9_]+)$/)?.[1]
+				);
 				result = {
-					...intel(query, await r.json(), Date.now(), minutes, person),
+					...(answer ?? intel(query, feed, Date.now(), minutes, person)),
 					source:
 						'Tenno OS · ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
 				};

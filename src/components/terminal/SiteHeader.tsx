@@ -31,7 +31,7 @@ export function SiteHeader({ active, rootBase = false }: { active: string; rootB
 		['today', tabHref('today'), names.today, Aperture, undefined],
 		['ops', tabHref('ops'), names.ops, Orbit, undefined],
 		['farm', tabHref('farm'), names.farm, Orbit, undefined],
-		['market', tabHref('market'), names.market, ChartNoAxesCombined, undefined],
+		['market', tabHref('market/pro'), names.market, ChartNoAxesCombined, 'Tenno Market Pro'],
 		['baro', tabHref('baro'), names.baro, Store, undefined],
 		['builds', tabHref('builds'), names.builds, Newspaper, undefined],
 		['desk', tabHref('desk'), names.desk, BriefcaseBusiness, undefined],

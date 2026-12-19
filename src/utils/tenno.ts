@@ -61,7 +61,7 @@ export type Catalog = {
 	tracked: string[];
 	methods?: Method[];
 };
-export type Point = { t: number; price: number; volume: number };
+export type Point = {bar?:[number,number,number,number]; t: number; price: number; volume: number };
 export type Series = { hourly: Point[]; daily: Point[] };
 export type Quote = {
 	t: number;

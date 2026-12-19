@@ -175,20 +175,14 @@ export function readCatalog(
 			continue;
 		}
 		const idx = ['Intact', 'Exceptional', 'Flawless', 'Radiant'].indexOf(state);
-		if (
-			idx < 0 ||
-			rewards.length !== 6 ||
-			Math.abs(100 - rewards.reduce((n, r) => n + r.chance, 0)) > 0.2
-		)
+		if (idx < 0 || rewards.length !== 6 || Math.abs(100 - rewards.reduce((n, r) => n + r.chance, 0)) > 0.2)
 			continue;
 		const record: Relic = all.get(id) ?? { id, tier, sources: [], rewards: [] };
 		for (const { itemName, chance } of rewards) {
 			const key = register(itemName);
 			let r = record.rewards.find((r) => r.key === key);
 			if (!r) {
-				const bound = /Forma Blueprint|Exilus Weapon Adapter Blueprint|Kuva$|Riven Sliver/.test(
-					itemName
-				);
+				const bound = /Forma Blueprint|Exilus Weapon Adapter Blueprint|Kuva$|Riven Sliver/.test(itemName);
 				r = { key, chances: [], bound };
 				record.rewards.push(r);
 			}
@@ -204,8 +198,7 @@ export function readCatalog(
 			if (
 				rule &&
 				['A', 'B', 'C'].every(
-					(k) =>
-						Array.isArray(groups[k]) && Math.abs(groups[k].reduce((s, x) => s + x.chance, 0) - 100) < 0.3
+					(k) => Array.isArray(groups[k]) && Math.abs(groups[k].reduce((s, x) => s + x.chance, 0) - 100) < 0.3
 				)
 			) {
 				const [mode, objective, rotation, minutes] = rule;
@@ -252,9 +245,7 @@ export function readCatalog(
 	const relics = [...all.values()].filter(
 		(r) =>
 			(r.rewards.length === 6 || r.id === 'Requiem Eterna') &&
-			r.rewards.every((w) =>
-				[0, 1, 2, 3].every((i) => Number.isFinite(w.chances[i]) && w.chances[i] > 0)
-			)
+			r.rewards.every((w) => [0, 1, 2, 3].every((i) => Number.isFinite(w.chances[i]) && w.chances[i] > 0))
 	);
 	for (const r of relics) {
 		r.sources.sort((a, b) => b.chance - a.chance);
@@ -284,6 +275,10 @@ export function expandTracking(catalog: Catalog, demand: string[]) {
 }
 
 type RawPoint = {
+	open_price?: number;
+	closed_price?: number;
+	min_price?: number;
+	max_price?: number;
 	datetime: string;
 	mod_rank?: number;
 	volume: number;
@@ -302,7 +297,20 @@ export function readClosed(raw: History, rank?: number, item?: Item): Series {
 			if (item?.sculpture && (r.amber_stars !== 0 || r.cyan_stars !== 0)) continue;
 			const t = Date.parse(r.datetime);
 			if (rank !== r.mod_rank || !Number.isFinite(t) || !(r.wa_price > 0 && r.volume > 0)) continue;
-			series.set(t, { t, price: r.wa_price, volume: r.volume });
+			const point: Point = { t, price: r.wa_price, volume: r.volume };
+			const bar: [number, number, number, number] = [
+				r.open_price!,
+				r.max_price!,
+				r.min_price!,
+				r.closed_price!,
+			];
+			if (
+				bar.every((v) => Number.isFinite(v) && v > 0) &&
+				Math.max(...bar) === bar[1] &&
+				Math.min(...bar) === bar[2]
+			)
+				point.bar = bar;
+			series.set(t, point);
 		}
 		return [...series.values()].sort((a, b) => a.t - b.t);
 	}
@@ -323,17 +331,47 @@ type Order = {
 	type: string;
 	user: { status: string };
 };
+export function readDepth(raw: { data: Order[] }, at: number, item: Item) {
+	const levels = new Map<string, import('../src/utils/pro.ts').Level>();
+	for (const o of raw.data) {
+		if (
+			(item.subtype && o.subtype !== item.subtype) ||
+			(item.sculpture && (o.amberStars !== 0 || o.cyanStars !== 0))
+		)
+			continue;
+		const status = o.user?.status,
+			lot = o.perTrade ?? 1;
+		if (
+			!o.visible ||
+			o.rank !== item.rank ||
+			!Number.isFinite(o.platinum) ||
+			o.platinum <= 0 ||
+			!Number.isSafeInteger(lot) ||
+			lot < 1 ||
+			(o.type !== 'buy' && o.type !== 'sell')
+		)
+			continue;
+		const key = [o.type, o.platinum, lot].join('/');
+		const row: import('../src/utils/pro.ts').Level = levels.get(key) ?? {
+			side: o.type,
+			price: o.platinum,
+			lot,
+			online: 0,
+			ingame: 0,
+			offline: 0,
+		};
+		if (status === 'ingame' || status === 'online') row[status]++;
+		else row.offline++;
+		levels.set(key, row);
+	}
+	return { at, levels: [...levels.values()] };
+}
 export function readBook(raw: { data: Order[] }, t: number, rank?: number, item?: Item): Quote {
 	const book: Quote = { t: Math.floor(t / HOUR) * HOUR, buyers: 0, sellers: 0 };
 	for (const o of raw.data) {
 		if (item?.subtype && o.subtype !== item.subtype) continue;
 		if (item?.sculpture && (o.amberStars !== 0 || o.cyanStars !== 0)) continue;
-		if (
-			o.rank !== rank ||
-			!o.visible ||
-			!['ingame', 'online'].includes(o.user.status) ||
-			!(o.platinum > 0)
-		)
+		if (o.rank !== rank || !o.visible || !['ingame', 'online'].includes(o.user.status) || !(o.platinum > 0))
 			continue;
 		if (o.type === 'buy') {
 			book.buyers++;

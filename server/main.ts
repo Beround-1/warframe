@@ -33,7 +33,7 @@ const starting = (_req: unknown, res: import('node:http').ServerResponse) => {
 };
 local.on('request', starting);
 await new Promise<void>((done, fail) => local.once('error', fail).listen(port, '127.0.0.1', done));
-const { feed, revision, stop, detail, board, pause, backups } = await worker(
+const { feed, revision, stop, pro, detail, board, pause, backups } = await worker(
 	resolve(process.env.TENNO_DATA_DIR || '.tenno')
 );
 local.removeListener('request', starting);
@@ -60,6 +60,19 @@ local.on('request', async (req, res) => {
 				res.setHeader('Content-Encoding', 'gzip');
 				res.end(await zip(body));
 			} else res.end(body);
+			return;
+		}
+		if (path.startsWith('/api/tenno/pro/')) {
+			try {
+				const value = await pro(path.slice('/api/tenno/pro/'.length));
+				if (!value) {
+					res.writeHead(404).end('{}');
+					return;
+				}
+				res.end(JSON.stringify(value));
+			} catch {
+				res.writeHead(503, { 'Retry-After': '5' }).end('{}');
+			}
 			return;
 		}
 		if (path.startsWith('/api/tenno/items/')) {

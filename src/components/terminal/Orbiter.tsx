@@ -29,7 +29,7 @@ import '../../styles/orbiter.css';
 const destinations = [
 	['#ops', 'Штаб', Crosshair],
 	['#farm', 'Разломы', Orbit],
-	['#market', 'Рынок', ChartNoAxesCombined],
+	['#market/pro', 'Рынок', ChartNoAxesCombined],
 	['#builds', 'Сборки', Layers],
 	['#desk', 'Мой план', BriefcaseBusiness],
 	['#baro', 'Баро', Store],
