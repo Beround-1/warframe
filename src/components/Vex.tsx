@@ -1,3 +1,4 @@
+import { validateReply } from '../utils/vexDialog';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, ArrowUpRight, Volume2, VolumeX, Trash2, X, Square } from 'lucide-react';
 import { withBase } from '../utils/url';
@@ -6,7 +7,6 @@ import '../styles/vex.css';
 
 type Line = Result & { user?: boolean; source?: string };
 const key = 'tenno-vex-session';
-const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 const examples = [
 	'Фарм на 30 минут',
 	'Где нейродатчики?',
@@ -15,17 +15,6 @@ const examples = [
 	'Открой штаб',
 	'Покрась Вольта в синий',
 ];
-const model = 'qwen3.5:4b';
-const endpoint = 'http://127.0.0.1:11434/api/';
-const links: Record<string, [string, string]> = {
-	map: ['/star-chart/', 'Карта'],
-	studio: ['/studio/', 'Фотостудия'],
-	market: ['/#market', 'Рынок'],
-	farm: ['/#farm', 'Фарм'],
-	builds: ['/#builds', 'Сборки'],
-	arsenal: ['/arsenal/', 'Арсенал'],
-	desk: ['/#desk', 'Мой план'],
-};
 function memory(): Line[] {
 	try {
 		const rows = JSON.parse(sessionStorage.getItem(key) ?? '[]');
@@ -34,59 +23,17 @@ function memory(): Line[] {
 		return [];
 	}
 }
-async function chat(text: string, history: Line[], signal: AbortSignal): Promise<Line> {
-	const { guidance } = await import('../utils/vexGuides');
-	const { notes, path } = guidance(text);
-	const response = await fetch(endpoint + 'chat', {
+async function chat(question: string, signal: AbortSignal): Promise<Line> {
+	const response = await fetch(withBase('/api/tenno/vex'), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
-		signal: AbortSignal.any([signal, AbortSignal.timeout(75000)]),
-		body: JSON.stringify({
-			model,
-			stream: false,
-			think: false,
-			keep_alive: '3m',
-			options: { temperature: 0.2, num_ctx: 4096, num_predict: 320, num_gpu: 0 },
-			format: {
-				type: 'object',
-				properties: {
-					answer: { type: 'string' },
-					destination: { type: 'string', enum: ['none', ...Object.keys(links)] },
-				},
-				required: ['answer', 'destination'],
-			},
-			messages: [
-				{
-					role: 'system',
-					content:
-						'Ты VEX, бортовой цефалон Tenno OS. Отвечай на русском кратко, по делу, до 5 предложений без Markdown. Тема — Warframe. Не выдумывай факты, таймеры, цены, действия, доступ к игре или ссылки. Актуальные цены и маршруты получает интерфейс по командам «Цена Volt Prime Set», «Фарм на 30 минут», «Где нейроды?». У тебя нет инструментов. Если уместно, предложи раздел сайта в destination: map — звёздная карта, builds — сборки, farm — фарм, market — рынок, studio — покраска, arsenal — арсенал, desk — план, иначе none. Никогда не утверждай, что открыл раздел. Текущая страница: ' +
-						location.pathname +
-						(notes
-							? '\nВыдержки из местного Кодекса. Используй только относящиеся к вопросу сведения из них:\n' +
-								notes
-							: ''),
-				},
-				...history
-					.slice(-6)
-					.map((row) => ({ role: row.user ? 'user' : 'assistant', content: row.text.slice(0, 900) })),
-				{ role: 'user', content: text },
-			],
-		}),
+		signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
+		body: JSON.stringify({ question }),
 	});
+	if (response.status === 429) return { text: 'Лимит запросов к ИИ исчерпан. Команды и Кодекс доступны.' };
 	if (!response.ok) throw Error();
-	const message = JSON.parse((await response.json()).message.content);
-	if (typeof message.answer !== 'string' || !message.answer.trim()) throw Error();
-	const action = Object.hasOwn(links, message.destination)
-		? links[message.destination]
-		: path
-			? [path, 'Открыть статью']
-			: undefined;
-	return {
-		text: message.answer.trim(),
-		source: 'Qwen · ИИ может ошибаться',
-		path: action?.[0],
-		label: action?.[1],
-	};
+	const { answer, provider } = validateReply(await response.json());
+	return { text: answer, source: provider + ' · ИИ может ошибаться' };
 }
 
 function Core() {
@@ -112,8 +59,27 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 	const [open, toggle] = useState(() => new URLSearchParams(location.search).get('vex') === '1'),
 		[text, type] = useState(''),
 		[rows, setRows] = useState(memory);
-	const [ready, connect] = useState(false),
-		[busy, status] = useState(''),
+	const [provider, setProvider] = useState(''),
+		[consent, allow] = useState(false);
+	const dialogEnabled = !!provider && consent;
+	useEffect(() => {
+		if (!open) {
+			allow(false);
+			setProvider('');
+			return;
+		}
+		const ctrl = new AbortController();
+		fetch(withBase('/api/tenno/status'), {
+			signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(6000)]),
+		})
+			.then((r) => (r.ok ? r.json() : null))
+			.then((data) => {
+				if (!ctrl.signal.aborted && data?.vexProvider === 'Google Gemini') setProvider(data.vexProvider);
+			})
+			.catch(() => {});
+		return () => ctrl.abort();
+	}, [open]);
+	const [busy, status] = useState(''),
 		[voice, speak] = useState(false);
 	const [notice, note] = useState(''),
 		[suggest, hints] = useState(true);
@@ -162,11 +128,6 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 		if (open) {
 			note('');
 			input.current?.focus({ preventScroll: true });
-			if (local)
-				fetch(endpoint + 'tags', { signal: AbortSignal.timeout(2500) })
-					.then((r) => r.json())
-					.then((d) => connect(d.models.some((m: { name: string }) => m.name === model)))
-					.catch(() => connect(false));
 		}
 		return () => window.removeEventListener('keydown', keydown, true);
 	}, [open]);
@@ -259,23 +220,32 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 						'Tenno OS · ' + new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
 				};
 			} else if (action) result = action;
-			else if (local) {
+			else if (dialogEnabled) {
 				ai = true;
-				status('Qwen обдумывает ответ…');
-				result = await chat(query, rows, control.signal);
-				connect(true);
-			} else
-				result = { text: 'Свободный диалог доступен в локальной версии. Попробуй команду из подсказок.' };
+				status('VEX обдумывает ответ…');
+				result = await chat(query, control.signal);
+			} else {
+				const { guidance } = await import('../utils/vexGuides');
+				const { path, notes } = guidance(query);
+				result =
+					path && notes
+						? { source: 'Кодекс · Похожий фрагмент', text: notes, path, label: 'Открыть статью' }
+						: {
+								text: 'Свободный диалог пока отключён. Могу найти ресурс, проверить цену или составить маршрут. Попробуй «Фарм на 30 минут».',
+								path: '/#ops',
+								label: 'Открыть штаб',
+							};
+			}
 		} catch {
 			if (control.signal.aborted) {
 				status('');
 				abort.current = null;
 				return;
 			}
-			if (ai) connect(false);
+
 			result = {
 				text: ai
-					? 'Локальная модель не ответила. Команды карты, фарма и студии по-прежнему доступны.'
+					? 'Сервис ИИ не ответил. Команды карты, фарма и студии по-прежнему доступны.'
 					: 'Нет связи с Tenno OS. Попробуй ещё раз.',
 			};
 		}
@@ -311,7 +281,7 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 						<Core />
 						<div>
 							<strong>VEX</strong>
-							<small>{ready ? 'Qwen 3.5 4B · локально' : 'Бортовые команды'}</small>
+							<small>{dialogEnabled ? 'Команды и ИИ' : 'Команды и Кодекс'}</small>
 						</div>
 						<button
 							title="Озвучивание"
@@ -342,6 +312,20 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 							<X />
 						</button>
 					</div>
+					{provider && (
+						<label className="vexConsent">
+							<input
+								type="checkbox"
+								checked={consent}
+								disabled={!!busy}
+								onChange={(e) => allow(e.target.checked)}
+							/>
+							<span>
+								Спрашивать {provider} до закрытия чата. Передаётся только текущий вопрос, если команды и
+								Кодекс не дали точного ответа. Не вводи личные данные.
+							</span>
+						</label>
+					)}
 					<div className="vexLog" role="log" ref={log}>
 						{!rows.length && (
 							<div className="vexIntro">

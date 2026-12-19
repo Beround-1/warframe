@@ -1,3 +1,4 @@
+import { createDialog, gemini, quota } from './vex.ts';
 import { createServer } from 'node:http';
 import { gzip } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -8,6 +9,12 @@ import sirv from 'sirv';
 import { worker } from './worker.ts';
 import { comparisonSummary } from '../src/utils/tenno.ts';
 
+const dailyLimit = Number(process.env.VEX_DAILY_LIMIT ?? 0);
+const provider =
+	process.env.VEX_GEMINI_KEY && Number.isSafeInteger(dailyLimit) && dailyLimit > 0
+		? gemini(process.env.VEX_GEMINI_KEY)
+		: undefined;
+const dialog = createDialog(provider, quota(resolve(process.env.TENNO_DATA_DIR || '.tenno'), dailyLimit));
 const port = Number(process.env.PORT ?? 4521);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
 if (!process.argv.includes('--dev') && !existsSync('dist/index.html')) {
@@ -32,6 +39,7 @@ local.on('request', async (req, res) => {
 	if (path?.startsWith('/api/tenno')) {
 		res.setHeader('Content-Type', 'application/json; charset=utf-8');
 		res.setHeader('Cache-Control', 'no-cache');
+		if (path === '/api/tenno/vex') return dialog(req, res);
 		if (path === '/api/tenno/board') {
 			const data = board();
 			const tag = 'W/"daily-' + (data.dates.at(-1) ?? 0) + '-' + data.dates.length + '"';
@@ -63,6 +71,7 @@ local.on('request', async (req, res) => {
 		if (path === '/api/tenno/status') {
 			res.end(
 				JSON.stringify({
+					vexProvider: provider?.name,
 					world: feed.world?.at,
 					stateStamp: feed.world?.data.stamp,
 					directStamp: feed.direct?.stamp,

@@ -33,15 +33,12 @@ export function guidance(text: string) {
 			...entry,
 			score: words.reduce((n, w) => n + (entry.normal.includes(w) ? w.length : 0), 0),
 		}))
-		.filter((x) => x.score >= 6)
+		.filter((x) => x.score >= 6 && !x.line.startsWith('|'))
 		.sort((a, b) => b.score - a.score)
 		.slice(0, 3);
 	return {
 		path: matches[0]?.path,
-		notes: matches
-			.map((x) => x.line)
-			.join('\n')
-			.slice(0, 840),
+		notes: matches[0]?.line.slice(0, 840),
 	};
 }
 

@@ -86,6 +86,22 @@ body.atlasPage .vexRoot {
 	right: auto;
 	left: 14px;
 }
+.vexConsent {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	padding: 10px 14px;
+	background: #102332;
+	color: #c9e4eb;
+	font-size: 12px;
+	line-height: 1.4;
+}
+.vexRoot .vexConsent input {
+	width: 18px;
+	height: 18px;
+	flex: none;
+	accent-color: var(--vx);
+}
 .vexRoot .vexPanel {
 	position: fixed;
 	right: 16px;
@@ -208,7 +224,7 @@ html .vexHints button {
 	border: 1px solid #4e747f;
 	background: #0c202c;
 }
-html .vexRoot input {
+html .vexRoot form input {
 	background: transparent;
 	color: white;
 	flex: 1;
