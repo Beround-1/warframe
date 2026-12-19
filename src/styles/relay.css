@@ -1,0 +1,429 @@
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	background: radial-gradient(ellipse at 50% 0, #132940, transparent 68%), #040913;
+	color: #edf6ff;
+	min-height: 100svh;
+	font:
+		16px/1.5 'Exo 2 Variable',
+		sans-serif;
+}
+.relay {
+	--gold: #efd099;
+	--ice: #96eaff;
+	max-width: 1400px;
+	margin: auto;
+	padding: 0 4vw 105px;
+	overflow-wrap: anywhere;
+}
+.relay :where(header, nav, .row, .status, button, header a, .lineup, .person, .composer, [role='alert']) {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.relay :where(nav, .row, .status, .lineup) {
+	flex-wrap: wrap;
+}
+.relay header,
+.relay .status,
+[role='alert'] {
+	justify-content: space-between;
+}
+.relay header {
+	height: 77px;
+}
+.relay a,
+.relay b {
+	color: var(--ice);
+	text-decoration: none;
+}
+.relay a:hover {
+	text-decoration: underline;
+}
+.relay header strong,
+.relay header a:first-child {
+	font: 700 16px Orbitron;
+	letter-spacing: 0.15em;
+	color: white;
+}
+.relay i,
+.relay small {
+	color: var(--gold);
+	font-style: normal;
+	letter-spacing: 0.15em;
+	font-weight: 600;
+	font-size: 12px;
+	text-transform: uppercase;
+}
+.relay svg {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+.relay :where(button, input, select) {
+	color: #dcecff;
+	cursor: pointer;
+	border: 1px solid #80c1e439;
+	border-radius: 5px;
+	background: #0d1b2c;
+	padding: 10px 14px;
+	font: inherit;
+	justify-content: center;
+	max-width: 100%;
+	min-width: 0;
+}
+.relay input {
+	background: #050f1a;
+	cursor: text;
+	accent-color: var(--ice);
+}
+.relay button:hover,
+.relay [aria-pressed='true'] {
+	color: var(--ice);
+	border-color: var(--ice);
+	background: #17374a;
+}
+.relay .bright {
+	color: #031422;
+	background: var(--ice);
+	font-weight: 600;
+}
+.relay .bright:hover {
+	background: white;
+	color: #031422;
+}
+.relay .bare {
+	background: transparent;
+	border: 0;
+	padding: 0;
+	display: inline;
+	color: var(--ice);
+}
+.relay button:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.relay fieldset {
+	border: 0;
+	min-width: 0;
+	padding: 0;
+	margin: 0;
+}
+.relay nav {
+	border-block: 1px solid #85bde339;
+	background: #060d187a;
+	gap: 0;
+}
+.relay nav button {
+	background: none;
+	flex: 1;
+	border-radius: 0;
+	border: none;
+	border-bottom: 2px solid transparent;
+	padding: 16px 11px;
+	white-space: nowrap;
+	min-width: max-content;
+}
+.relay nav button[aria-pressed='true'] {
+	border-color: var(--ice);
+	background: linear-gradient(transparent, #5acfff21);
+}
+.relay .status {
+	min-height: 74px;
+	padding: 12px 0;
+}
+.relay .status small {
+	color: var(--ice);
+	margin-right: auto;
+}
+.relay :where(time, p, .status span) {
+	color: #a9bfd8;
+}
+.relay time,
+.relay .status span {
+	font-size: 14px;
+}
+.relay .split,
+.relay .cards,
+.relay .grid {
+	display: grid;
+	gap: 18px;
+	grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+	margin: 8px 0 18px;
+}
+.relay .cards {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 365px), 1fr));
+	align-items: start;
+}
+.relay .grid {
+	grid-template-columns: repeat(4, 1fr);
+}
+.relay .box,
+.relay .portal,
+.relay .banner {
+	min-width: 0;
+	background: linear-gradient(140deg, #112237, #07101c);
+	border-radius: 10px;
+	border: 1px solid #91c6f02e;
+	padding: 24px;
+}
+.relay .portal {
+	justify-content: space-between;
+	font-size: 18px;
+}
+.relay .portal:hover {
+	border-color: var(--ice);
+}
+.relay .welcome {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 16px;
+}
+.relay .welcome p {
+	margin: 0;
+}
+.relay .hangar {
+	border: 1px solid #96eaff42;
+	position: relative;
+	min-height: clamp(445px, 53vh, 660px);
+	background:
+		linear-gradient(#060f21a1, transparent 50%, #050911e8),
+		url('/bridge.webp') center/cover;
+	border-radius: 10px;
+	overflow: hidden;
+}
+.relay canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	cursor: grab;
+}
+.hallTitle {
+	position: absolute;
+	left: 5%;
+	top: 6%;
+	pointer-events: none;
+	text-shadow: 0 3px 20px #000;
+}
+.relay h1 {
+	font-size: clamp(34px, 4vw, 56px);
+	line-height: 1;
+	margin: 8px 0;
+	font-weight: 550;
+}
+.relay h2 {
+	margin: 6px 0;
+	font-weight: 520;
+	font-size: 27px;
+}
+.relay .lineup {
+	position: absolute;
+	bottom: 40px;
+	left: 3%;
+	right: 3%;
+	justify-content: center;
+}
+.relay .lineup button {
+	font-size: 14px;
+	padding: 4px 10px;
+	max-width: 40%;
+	background: #051221db;
+}
+.relay .lineup img,
+.relay .person img {
+	width: 32px;
+	height: 32px;
+	object-fit: cover;
+	border-radius: 50%;
+	background: #14263a;
+	border: 1px solid #efd09985;
+}
+.relay .hangar > span {
+	position: absolute;
+	bottom: 10px;
+	left: 0;
+	width: 100%;
+	text-align: center;
+	color: #acbdd1;
+	font-size: 12px;
+	pointer-events: none;
+}
+.relay .chat {
+	display: flex;
+	flex-direction: column;
+	max-height: 620px;
+	min-height: 440px;
+}
+.relay .log {
+	overflow: auto;
+	flex: 1;
+	max-height: 480px;
+	scrollbar-width: thin;
+}
+.relay .composer input {
+	flex: 1;
+	width: 0;
+}
+.relay .composer button {
+	min-height: 44px;
+}
+.relay .person {
+	padding: 16px 0;
+	border-top: 1px solid #7eabc439;
+	margin-top: 12px;
+}
+.relay .person img {
+	width: 56px;
+	height: 56px;
+}
+.relay .person button {
+	font-size: 14px;
+	padding: 7px 10px;
+}
+.relay .row {
+	margin: 14px 0;
+}
+.relay .row h2 {
+	margin-right: auto;
+}
+.relay .row input:not([type='checkbox']) {
+	flex: 1 0 min(220px, 100%);
+}
+.relay .banner,
+.relay .crest {
+	background:
+		linear-gradient(100deg, #04101cef, #040e1db5 55%, #050c1622),
+		url('/atelier.webp') center/cover;
+}
+.relay .banner h2 {
+	font-size: 36px;
+}
+.relay .crest {
+	padding: 20px;
+	border: 1px solid currentColor;
+	border-radius: 8px;
+	text-align: center;
+}
+.relay .crest strong {
+	font-size: 56px;
+}
+.relay .note {
+	width: 100%;
+	margin: 9px 0;
+	text-align: left;
+	justify-content: space-between;
+}
+.relay .swatches {
+	display: flex;
+	margin: 14px 0;
+	border-radius: 6px;
+	overflow: hidden;
+}
+.relay .swatches span {
+	flex: 1;
+	height: 60px;
+}
+.relay summary {
+	cursor: pointer;
+	color: var(--gold);
+}
+.relay .table {
+	overflow: auto;
+}
+.relay table {
+	width: 100%;
+	text-align: left;
+	border-collapse: collapse;
+}
+.relay td,
+.relay th {
+	border-bottom: 1px solid #43617c;
+	padding: 8px;
+	min-width: 100px;
+}
+.relay [role='alert'] {
+	position: sticky;
+	top: 5px;
+	z-index: 4;
+	color: #ffdbaa;
+	padding: 10px 18px;
+	background: #231b15;
+	border: 1px solid #c87c39;
+	border-radius: 6px;
+}
+@media (max-width: 960px) {
+	.relay .grid {
+		grid-template-columns: 1fr 1fr;
+	}
+	.relay .split {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.relay .hangar {
+		min-height: 425px;
+	}
+	.relay nav button {
+		padding: 11px;
+		font-size: 14px;
+	}
+}
+@media (max-width: 600px) {
+	.relay {
+		padding: 0 12px 100px;
+		font-size: 15px;
+	}
+	.relay header {
+		height: 60px;
+	}
+	.relay header strong {
+		display: none;
+	}
+	.relay .box,
+	.relay .banner,
+	.relay .portal {
+		padding: 15px;
+	}
+	.relay .grid {
+		gap: 8px;
+	}
+	.relay .portal {
+		font-size: 14px;
+	}
+	.relay .portal small {
+		display: none;
+	}
+	.relay nav button {
+		font-size: 13px;
+		padding: 10px 6px;
+		gap: 5px;
+	}
+	.relay .status {
+		font-size: 13px;
+	}
+	.relay .hangar {
+		min-height: 390px;
+	}
+	.relay .lineup button {
+		font-size: 12px;
+	}
+	.relay .person img {
+		width: 36px;
+		height: 36px;
+	}
+	.relay .note {
+		flex-wrap: wrap;
+	}
+	.relay .row {
+		gap: 6px;
+	}
+	.relay select {
+		padding: 9px;
+	}
+	.relay .status span {
+		flex-basis: 100%;
+		order: 3;
+	}
+}

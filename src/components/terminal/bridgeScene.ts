@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { withBase } from '../../utils/url';
 
-function release(root: T.Object3D) {
+export function release(root: T.Object3D) {
 	root.traverse((obj) => {
 		if (!(
 			obj instanceof T.Mesh ||

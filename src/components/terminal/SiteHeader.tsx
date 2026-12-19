@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+	Users,
 	CircleUser,
 	Aperture,
 	BookOpen,
@@ -37,6 +38,7 @@ export function SiteHeader({ active, rootBase = false }: { active: string; rootB
 		['star-chart', withBase('/star-chart/'), 'Карта', Compass, 'Звёздная карта и циклы миров'],
 		['arsenal', withBase('/arsenal/'), 'Арсенал', Shield, undefined],
 		['glyphs', withBase('/glyphs/'), 'Глифы', Sparkles, 'Бесплатные промокоды и глифы авторов'],
+		['relay', withBase('/relay/'), 'Реле', Users, 'Сообщество Тэнно'],
 		['profile', withBase('/profile/'), 'Профиль', CircleUser, 'Профиль Тэнно'],
 		['wiki', withBase('/wiki/'), 'Кодекс', BookOpen, undefined],
 	] as const;

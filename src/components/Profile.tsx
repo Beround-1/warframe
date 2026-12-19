@@ -534,7 +534,8 @@ export default function Profile() {
 				<a href="/#orbiter">
 					<ArrowLeft /> TENNO OS
 				</a>
-				<a href={id ? '/profile/' : '#cloud'}>
+				<a href="/relay/">Реле</a>
+<a href={id ? '/profile/' : '#cloud'}>
 					<Cloud />
 					{id ? 'Мой профиль' : 'Облако'}
 				</a>

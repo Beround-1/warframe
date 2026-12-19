@@ -1,0 +1,22 @@
+---
+import VexPanel from '../components/VexPanel.astro';
+import '@fontsource-variable/exo-2';
+import '@fontsource/orbitron/700.css';
+import '@fontsource-variable/inter';
+import '../styles/relay.css';
+import Relay from '../components/Relay';
+import {withBase} from '../utils/url';
+---
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Реле Тэнно — Tenno OS</title>
+<link rel="icon" href={withBase('/favicon.svg')}/>
+</head>
+<body>
+<Relay client:only="react"><div slot="fallback">Загрузка Реле…</div></Relay>
+<VexPanel />
+	</body>
+</html>

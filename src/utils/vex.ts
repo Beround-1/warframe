@@ -45,6 +45,46 @@ export function command(input: string, frames: Frame[]): Result | 'feed' | undef
 		!/^открой цетус/.test(q)
 	)
 		return 'feed';
+	if (/друз|друг/.test(q) && /онлайн|в сети|в зале/.test(q))
+		return { path: '/relay/?tab=5', label: 'Друзья', text: 'Друзья в Реле' };
+	if (/отряд|напарник/.test(q) && /найди|покажи|подбери|открой|ищу/.test(q)) {
+		const goal = /реликв/.test(q)
+			? 'Реликвии'
+			: /эйдол/.test(q)
+				? 'Эйдолоны'
+				: /стальн/.test(q)
+					? 'Стальной путь'
+					: /ресурс/.test(q)
+						? 'Фарм ресурсов'
+						: '';
+		return jump(
+			'/relay/?tab=1' + (goal ? '&goal=' + encodeURIComponent(goal) : ''),
+			'Отряды · ' + (goal || 'Все цели')
+		);
+	}
+	if (/лучши|рейтинг|популярн/.test(q) && /сборк|билд/.test(q)) {
+		const f = frames.find((f) =>
+			[f.name, f.ru, f.ru + 'а', f.ru.replace(/а$/, 'у')].some((n) => n.length > 1 && match(q, n))
+		);
+		return jump(
+			'/relay/?tab=4&sort=top' + (f ? '&frame=' + f.slug + (/прайм|prime/.test(q) ? '_prime' : '') : ''),
+			'Рейтинг билдов' + (f ? ' · ' + f.name : '')
+		);
+	}
+	if (/^(открой |покажи )?(реле|додзе|додзё|конкурс образов|друзей|уведомления)$/.test(q))
+		return jump(
+			'/relay/?tab=' +
+				(/додз/.test(q)
+					? 2
+					: /конкурс/.test(q)
+						? '3&sort=contest'
+						: /друз/.test(q)
+							? 5
+							: /уведом/.test(q)
+								? 6
+								: 0),
+			'Реле Тэнно'
+		);
 	if (/(сборк|билд)/.test(q) && / (для|на|под) /.test(q)) {
 		const frame = frames.find((f) =>
 			[f.name, f.ru, f.ru + 'а', f.ru.replace(/а$/, 'у')].some((n) => match(q, n))

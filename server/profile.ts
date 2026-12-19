@@ -1,3 +1,4 @@
+import { relay, RelayError } from './relay.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, openSync, closeSync } from 'node:fs';
@@ -16,6 +17,7 @@ export function profiles(dir: string, origin = 'https://warframe.anisolo.online'
 	const db = new DatabaseSync(file);
 	db.exec(`CREATE TABLE IF NOT EXISTS users(handle TEXT PRIMARY KEY COLLATE NOCASE, digest TEXT NOT NULL, revision INTEGER DEFAULT 0, updated INTEGER, data BLOB, card TEXT);
  CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, handle TEXT REFERENCES users(handle), expires INTEGER);`);
+	const social = relay(db);
 	const cookie = origin.startsWith('https:') ? '__Host-tenno' : 'tenno';
 	const attempts = new Map<string, number>();
 	let reset = 0;
@@ -52,7 +54,23 @@ export function profiles(dir: string, origin = 'https://warframe.anisolo.online'
 				)
 				.get(sid, Date.now());
 		try {
+			if (now >= reset) {
+				reset = now + 60000;
+				attempts.clear();
+				db.prepare('DELETE FROM sessions WHERE expires<=?').run(now);
+			}
+			const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
+			if (op === 'relay' && req.method === 'GET') {
+				const n = (attempts.get('relay-read:' + ip) || 0) + 1;
+				attempts.set('relay-read:' + ip, n);
+				if (n > 240) return fail(429, 'Подожди минуту перед обновлением Реле.');
+			}
 			if (req.method === 'GET') {
+				if (op === 'relay')
+					return reply(
+						200,
+						social.read(String(session()?.handle || ''), new URL(req.url!, origin).searchParams)
+					);
 				if (op === 'me') return reply(200, session() || null);
 				if (op.startsWith('view/') && handlePattern.test(op.slice(5))) {
 					const row = db.prepare('SELECT handle,card FROM users WHERE handle=?').get(op.slice(5));
@@ -66,12 +84,6 @@ export function profiles(dir: string, origin = 'https://warframe.anisolo.online'
 				req.headers['content-type'] !== 'application/json'
 			)
 				return fail(403, 'Проверь адрес сайта.');
-			if (now >= reset) {
-				reset = now + 60000;
-				attempts.clear();
-				db.prepare('DELETE FROM sessions WHERE expires<=?').run(now);
-			}
-			const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress);
 			const key = (op === 'register' ? 'new' : op === 'login' ? 'login' : 'write') + ip;
 			const count = (attempts.get(key) || 0) + 1;
 			attempts.set(key, count);
@@ -116,6 +128,10 @@ export function profiles(dir: string, origin = 'https://warframe.anisolo.online'
 			const user = session();
 			if (!user) return fail(401, 'Войди в профиль снова.');
 			if (body.handle !== user.handle) return fail(409, 'Аккаунт изменился. Обнови страницу.');
+			if (op === 'relay') {
+				social.write(String(user.handle), body);
+				return reply(200, { ok: true });
+			}
 			if (op === 'load') {
 				const row = db.prepare('SELECT data FROM users WHERE handle=?').get(user.handle);
 				if (!row?.data) return fail(404, 'В облаке пока пусто.');
@@ -141,6 +157,7 @@ export function profiles(dir: string, origin = 'https://warframe.anisolo.online'
 			} else return fail(404, 'Нет такой команды.');
 			return reply(200, session());
 		} catch (e) {
+			if (e instanceof RelayError) return fail(400, e.message);
 			if (!res.headersSent)
 				return fail(400, 'Не удалось обработать запрос. Проверь данные и размер сохранения.');
 		}

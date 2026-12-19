@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+	Users,
 	AudioLines,
 	VolumeOff,
 	Pause,
@@ -147,6 +148,10 @@ export function Orbiter({ m }: { m: Model }) {
 					<Emblem />
 					TENNO <b>OS</b>
 				</div>
+				<a className="bridgeProfile relayLink" href={withBase('/relay/')} aria-label="Реле" title="Реле">
+					<Users />
+					<span>Реле</span>
+				</a>
 				<a
 					className="bridgeProfile"
 					href={withBase('/profile/')}

@@ -393,3 +393,6 @@
 .bridge .location{overflow-wrap:anywhere}
 @media(max-width:1000px){.bridgeProfile span{display:none}}
 @media(max-width:395px){.bridgeLogo svg{display:none}.bridge header{padding:0 5px}.bridge .classic{font-size:11px}}
+
+.bridge .relayLink{min-width:32px;min-height:38px}
+@media(max-width:440px){.bridgeLogo svg{display:none}.bridge header{padding:0 4px}.bridge .classic{padding:0 4px;font-size:11px}.bridge button{min-width:32px}.bridge .bridgeLogo{font-size:12px}}

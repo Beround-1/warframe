@@ -13,6 +13,8 @@ const examples = [
 	'Цена Volt Prime Set',
 	'Открой Сатурн',
 	'Открой штаб',
+	'Найди отряд на реликвии',
+	'Кто из друзей онлайн?',
 	'Покрась Вольта в синий',
 ];
 function memory(): Line[] {
@@ -143,7 +145,7 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 	}
 	function navigate(path: string, label: string) {
 		if (
-			!/^\/(?:#(?:ops|orbiter|today|baro|market|desk|farm|builds)|(?:profile|studio|star-chart|glyphs|arsenal|warframes|wiki|intro|events|worlds|trader)\/)/.test(
+			!/^\/(?:#(?:ops|orbiter|today|baro|market|desk|farm|builds)|(?:relay|profile|studio|star-chart|glyphs|arsenal|warframes|wiki|intro|events|worlds|trader)\/)/.test(
 				path
 			)
 		)
@@ -203,7 +205,20 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 			const { command, intel } = await import('../utils/vex');
 			const direct = command(query, frames);
 			const action = direct ?? (await import('../utils/vexGuides')).codexFact(query);
-			if (action === 'feed') {
+			if (direct && direct !== 'feed' && direct.path === '/relay/?tab=5' && !direct.go) {
+				const { relayState } = await import('../utils/relay');
+				const data = await relayState(new URLSearchParams(), control.signal);
+				const names = data.people.filter((p) => p.online && p.friend).map((p) => p.name);
+				result = {
+					...direct,
+					text: !data.joined
+						? 'Сначала войди в Реле.'
+						: names.length
+							? 'Сейчас в Реле · ' + names.join(', ')
+							: 'Сейчас в Реле нет друзей онлайн.',
+					source: 'VEX · Реле',
+				};
+			} else if (action === 'feed') {
 				status('Сверяю данные…');
 				const r = await fetch(withBase('/api/tenno'), {
 					signal: AbortSignal.any([control.signal, AbortSignal.timeout(12000)]),
