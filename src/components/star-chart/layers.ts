@@ -14,6 +14,8 @@ export const layers = {
 	relic: 'Реликвии',
 	standing: 'Репутация',
 	profit: 'Платина',
+	flight: 'Маршрут',
+	progress: 'Прогресс',
 };
 export type Layer = keyof typeof layers;
 export const resources: Record<string, string[]> = materials;

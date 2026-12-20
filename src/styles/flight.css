@@ -1,0 +1,176 @@
+.scViewport .flightBtn,
+.flightDeck button,
+.flightDeck input {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	color: #b1edf9;
+	padding: 8px 12px;
+	border: 1px solid #7ec4da55;
+	background: #0b2235;
+	border-radius: 6px;
+	font:
+		550 14px/1.35 'Exo 2 Variable',
+		sans-serif;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.scViewport .scLayers {
+	flex-wrap: wrap;
+	gap: 6px 10px;
+}
+.scViewport .flightBtn:hover,
+.flightDeck button:hover,
+.flightDeck button[aria-pressed='true'] {
+	background: #24435a;
+	color: #fcda99;
+	border-color: #efc989;
+}
+.scViewport .flightDeck {
+	padding: 0;
+	margin: auto;
+	width: min(550px, 94vw);
+	max-height: 86dvh;
+	overscroll-behavior: contain;
+	color: #f2f8ff;
+	background: radial-gradient(ellipse at top right, #17334a, transparent 430px), #071220;
+	border: 1px solid #547895;
+	border-radius: 16px;
+	box-shadow: 0 20px 80px #0009;
+	scrollbar-color: #45617c #091726;
+	scrollbar-width: thin;
+}
+.flightDeck::backdrop {
+	background: #000817a1;
+	backdrop-filter: blur(4px);
+}
+.flightDeck > div {
+	padding: 24px;
+}
+.flightDeck header,
+.flightDeck nav,
+.flightDeck .flightRow,
+.flyActions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.flightDeck header {
+	justify-content: space-between;
+	margin-bottom: 16px;
+}
+.flightDeck header small {
+	color: #edcb90;
+	font-size: 11px;
+	letter-spacing: 0.14em;
+}
+.flightDeck h2 {
+	margin: 6px 0;
+	font-size: 30px;
+}
+.flightDeck p {
+	margin: 12px 0;
+	color: #b5cbdf;
+	line-height: 1.6;
+}
+.flightDeck progress {
+	height: 6px;
+	accent-color: #8bdcf5;
+	width: 100%;
+	display: block;
+}
+.flightDeck nav,
+.flyActions {
+	flex-wrap: wrap;
+	margin: 18px 0;
+}
+.flightDeck nav button {
+	flex: 1;
+}
+.flightDeck section {
+	padding: 18px;
+	background: #0e2335;
+	border: 1px solid #385974;
+	border-radius: 8px;
+	margin-top: 18px;
+}
+.flightDeck section button {
+	margin: 4px;
+}
+.flightDeck .launch {
+	background: #a5edff;
+	color: #082231;
+}
+.flightDeck .flightRow {
+	border-bottom: 1px solid #799ac533;
+	padding: 9px 0;
+}
+.flightDeck .flyName {
+	display: block;
+	flex: 1;
+	min-width: 0;
+	white-space: normal;
+	text-align: left;
+	background: none;
+	border: 0;
+	padding: 4px;
+	color: #e5f5ff;
+	overflow-wrap: anywhere;
+}
+.flightDeck small {
+	display: block;
+	color: #a3b6cc;
+	font-size: 12px;
+	margin-top: 4px;
+}
+.flightDeck svg {
+	width: 17px;
+	height: 17px;
+}
+.flightDeck button:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+.flightDeck input {
+	background: #040d16;
+	width: 100%;
+	cursor: text;
+}
+.flightDeck .flightRow button:not(.flyName) {
+	width: 34px;
+	height: 34px;
+	padding: 0;
+}
+@media (max-width: 1290px) {
+	.scViewport .scLayers .scCompact {
+		display: block;
+	}
+	.scViewport .scLayers .scModes {
+		display: none;
+	}
+}
+@media (max-width: 679px) {
+	.flightDeck > div {
+		padding: 14px;
+	}
+	.flightDeck nav,
+	.flightDeck .flightRow,
+	.flyActions {
+		gap: 4px;
+	}
+	.flightDeck button,
+	.scViewport .flightBtn {
+		font-size: 13px;
+		padding: 8px;
+	}
+	.scViewport .scLayers select {
+		max-width: 43%;
+	}
+	.flightDeck .flightRow button:not(.flyName) {
+		width: 30px;
+	}
+	.scViewport .scLayers {
+		gap: 4px;
+	}
+}

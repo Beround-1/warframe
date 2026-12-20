@@ -32,6 +32,18 @@ export function command(input: string, frames: Frame[]): Result | 'feed' | undef
 		.replace(/^пожалуйста /, '');
 	if (!q) return;
 	if (/^(почему|зачем|объясни|расскажи|что такое|как работает)/.test(q)) return;
+	if (
+		/^(открой |покажи |составь |построй )?(мой )?(план вылета|маршрут вылета|маршрут на карте|план разломов|прогресс карты)$/.test(
+			q
+		)
+	) {
+		if (q.includes('прогресс')) return jump(chart('layer', 'progress'), 'Прогресс карты');
+		return jump(
+			chart('layer', 'flight') +
+				(q.includes('разлом') || /составь|построй/.test(q) ? '&deck=farm' : '&deck=plan'),
+			'План вылета'
+		);
+	}
 	if (/^(открой |покажи )?(карта|карту|звездную карту) (платины|доходности)$/.test(q))
 		return jump(chart('layer', 'profit'), 'Доходность на карте');
 	if (/^(открой|покажи) цетус$/.test(q)) return jump(chart('planet', 'Earth') + '&node=Cetus', 'Цетус');

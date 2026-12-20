@@ -217,7 +217,9 @@ function makeBelt() {
 	return belt;
 }
 
+import { createFlightPath } from './FlightPath';
 export type AtlasView = {
+	path?: BodyId[];
 	focus: BodyId | null;
 	signals?: Set<BodyId>;
 	highlights?: Set<BodyId>;
@@ -239,6 +241,8 @@ export function mountOrrery(
 	});
 	const canvas = renderer.domElement;
 	const scene = new THREE.Scene();
+	const flightPath = createFlightPath();
+	scene.add(flightPath.group);
 	const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 6000);
 	camera.position.z = 2800;
 	const key = new THREE.DirectionalLight(0xffebcf, 3.1);
@@ -402,6 +406,7 @@ export function mountOrrery(
 			pin.style.setProperty('--dy', dist.toFixed(1) + 'px');
 			pin.hidden = !visible || left < 18 || left > width - 18 || top < 0 || top > height;
 		}
+		flightPath.place(focus ? [] : (state.current.path ?? []), worlds);
 		settled = diff < 0.025;
 	}
 
@@ -435,6 +440,7 @@ export function mountOrrery(
 			streaks.material.opacity = Math.sin(Math.PI * jump) * 0.85;
 		}
 		flows.update(junctions.links, time);
+		flightPath.move(time);
 		for (const { model, body, progress, x, y, flare } of worlds) {
 			if (!model.root.visible) continue;
 			flare.visible = !!next.signals?.has(body.id);

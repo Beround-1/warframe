@@ -1,3 +1,5 @@
+import { FlightDeck } from './FlightDeck';
+import { flightKey, readFlight, cleanFlight, station, stops, orderWorlds, type Flight } from './flight';
 import { NodeGuide } from './NodeGuide';
 import { useEffect, useMemo, useState, useRef, type CSSProperties } from 'react';
 import {
@@ -295,6 +297,14 @@ function phaseProgress(c: WorldCycle<string> | undefined, now: number) {
 export default function StarChart() {
 	useEffect(() => {
 		const query = new URLSearchParams(location.search);
+		setFlight(readFlight());
+		const shared = cleanFlight({ plan: query.getAll('stop') }).plan;
+		if (shared.length) {
+			setShared(shared);
+			setDeck('plan');
+		}
+		if (query.get('deck') === 'farm') setDeck('farm');
+		if (query.get('deck') === 'plan') setDeck('plan');
 		const region = query.get('resource'),
 			destination = query.get('planet') as BodyId,
 			layer = query.get('layer');
@@ -312,6 +322,29 @@ export default function StarChart() {
 			const name = query.get('node');
 			if (name && missions(body.id, []).some((m) => m.name === name)) chooseNode(name, body.id);
 		}
+	}, []);
+	const [flight, setFlight] = useState<Flight>(() => cleanFlight());
+	const [deck, setDeck] = useState<'plan' | 'farm' | null>(null);
+	const [shared, setShared] = useState<string[]>([]);
+	const [flightError, warnFlight] = useState(false);
+	function saveFlight(value: Flight) {
+		const next = cleanFlight(value);
+		try {
+			localStorage.setItem(flightKey, JSON.stringify(next));
+			setFlight(next);
+			warnFlight(false);
+			return true;
+		} catch {
+			warnFlight(true);
+			return false;
+		}
+	}
+	useEffect(() => {
+		function sync(e: StorageEvent) {
+			if (!e.key || e.key === flightKey) setFlight(readFlight());
+		}
+		window.addEventListener('storage', sync);
+		return () => window.removeEventListener('storage', sync);
 	}, []);
 	const [feed, setFeed] = useState<Feed>({ issues: [], market: { closed: {}, books: {} } });
 	const [fallbackCycles, setFallbackCycles] = useState<WorldCycles>();
@@ -416,8 +449,8 @@ export default function StarChart() {
 	const fresh = !!snapshot && now - snapshot.stamp <= 360000;
 	const bucket = Math.floor(now / 60000);
 	const prices = useMemo(
-		() => (layer === 'profit' ? valuations(feed, bucket * 60000) : undefined),
-		[layer, feed, bucket]
+		() => (layer === 'profit' || !!deck ? valuations(feed, bucket * 60000) : undefined),
+		[layer, feed, bucket, deck]
 	);
 	const drops = useMemo(() => dropsByWorld(feed.catalog?.data.relics ?? []), [feed.catalog]);
 	const relicIds = useMemo(
@@ -434,13 +467,26 @@ export default function StarChart() {
 		if (!byBody.has(id)) byBody.set(id, []);
 		byBody.get(id)!.push(fissure);
 	}
+	const path = orderWorlds(flight.plan);
 	const markers = new Map<BodyId, string>();
 	const filterDrops = (id: BodyId) => (drops.get(id) ?? []).filter((d) => !relic || d.id === relic);
 	const eventsFor = (id: BodyId) =>
 		(byBody.get(id) ?? []).filter((f) => layer !== 'fissure' || !tier || f.tier === tier);
-	const bids = (id: BodyId) => (prices && fresh ? profitable(eventsFor(id), prices, now, minutes) : []);
+	const bids = (id: BodyId) =>
+		layer === 'profit' && prices && fresh ? profitable(eventsFor(id), prices, now, minutes) : [];
 	for (const body of destinations) {
 		const id = body.id;
+		if (layer === 'flight') {
+			const indices = flight.plan.flatMap((key, i) =>
+				station.get(key)?.body === id ? [flight.done.includes(key) ? '✓' : String(i + 1)] : []
+			);
+			if (indices.length) markers.set(id, indices.join('·'));
+		}
+		if (layer === 'progress') {
+			const total = stops.filter((s) => s.body === id).length;
+			if (total)
+				markers.set(id, flight.visited.filter((k) => station.get(k)?.body === id).length + '/' + total);
+		}
 		if (layer === 'materials' && resources[resource]?.includes(id)) markers.set(id, '◆');
 		if (layer === 'standing' && body.world && body.world !== 'duviri')
 			markers.set(id, WORLDS.find((w) => w.id === body.world)!.hub);
@@ -467,6 +513,15 @@ export default function StarChart() {
 
 	function choose(body: Destination, id = body.world) {
 		setFocus(body.id);
+		const routeStop =
+			layer === 'flight' &&
+			flight.plan
+				.map((id) => station.get(id)!)
+				.find((s) => s.body === body.id && !flight.done.includes(s.id));
+		if (routeStop) {
+			chooseNode(routeStop.node, body.id);
+			return;
+		}
 		if (id) setSelected(id);
 		const target =
 			layer === 'profit' ? bids(body.id)[0]?.f : layer === 'fissure' ? eventsFor(body.id)[0] : undefined;
@@ -530,6 +585,8 @@ export default function StarChart() {
 		locations.find((item) => item.fissures.length) ??
 		locations[0];
 
+	const stopKey = focus + '/' + picked?.name;
+	const nextStop = flight.plan.find((k) => !flight.done.includes(k));
 	const loot = focus ? regional(focus) : [];
 	const rewards = focus
 		? (layer === 'relic' ? filterDrops(focus) : (drops.get(focus) ?? [])).filter(
@@ -540,6 +597,8 @@ export default function StarChart() {
 	const best = focus ? bids(focus)[0] : undefined;
 	const hints: Record<Layer, string> = {
 		system: '',
+		flight: flight.plan.length ? 'Порядок вылетов' : 'Добавь узлы в план',
+		progress: 'Отмечено ' + flight.visited.length + ' из ' + stops.length,
 		fissure: 'Число активных разломов',
 		materials: 'Ресурсы региона, не гарантия за миссию',
 		relic: 'Лучший шанс за ротацию',
@@ -602,6 +661,10 @@ export default function StarChart() {
 					</div>
 				</div>
 				<div className="scLayers">
+					<button className="flightBtn" onClick={() => setDeck('plan')}>
+						<Waypoints size={16} /> План{' '}
+						{flight.plan.length ? flight.done.length + '/' + flight.plan.length : ''}
+					</button>
 					<div className="scModes" role="group" aria-label="Слои карты">
 						{(Object.keys(layers) as Layer[]).map((key) => (
 							<button
@@ -675,15 +738,60 @@ export default function StarChart() {
 							))}
 						</select>
 					)}
+					{layer === 'flight' && nextStop && (
+						<button
+							className="flightBtn"
+							onClick={() => {
+								const s = station.get(nextStop)!;
+								choose(bodies.get(s.body)!);
+								chooseNode(s.node, s.body);
+							}}
+						>
+							К узлу →
+						</button>
+					)}
 					{layer !== 'system' && (
 						<span role="status">
-							{hints[layer]} · {markers.size} из {destinations.length}
+							{hints[layer]}{' '}
+							{layer !== 'progress' &&
+								layer !== 'flight' &&
+								' · ' + markers.size + ' из ' + destinations.length}
 						</span>
 					)}
 				</div>
+				{flightError && <span role="alert">Не удалось сохранить план на устройстве.</span>}
+				{deck && (
+					<FlightDeck
+						data={flight}
+						save={saveFlight}
+						failure={flightError}
+						close={() => setDeck(null)}
+						shared={shared}
+						dropShared={() => {
+							setShared([]);
+							if (shared.length) history.replaceState(null, '', location.pathname + '?layer=flight');
+						}}
+						startFarm={deck === 'farm'}
+						now={now}
+						prices={fresh ? prices : undefined}
+						active={fresh ? active : []}
+						overview={() => {
+							setLayer('flight');
+							setFocus(null);
+							setDeck(null);
+						}}
+						visit={(s) => {
+							choose(bodies.get(s.body)!);
+							chooseNode(s.node, s.body);
+							setLayer('flight');
+							setDeck(null);
+						}}
+					/>
+				)}
 				<section className="scSpace" aria-label="Звёздная карта Системы Источника">
 					<StarChartMap3D
 						view={{
+							path: layer === 'flight' ? path : [],
 							focus,
 							deimos:
 								clocks.find((item) => item.info.id === 'cambion')?.cycle?.state === 'vome'
@@ -728,6 +836,7 @@ export default function StarChart() {
 														aria-pressed={picked === place}
 													>
 														<span>
+															{flight.visited.includes(focus + '/' + place.name) ? '✓ ' : ''}
 															{nameOf[place.name] ?? place.name}
 															{layer === 'relic' &&
 															focus &&
@@ -786,6 +895,51 @@ export default function StarChart() {
 									</div>
 								)}
 								<div className="scIntel">
+									{station.has(stopKey) && (
+										<div>
+											<button
+												aria-pressed={flight.plan.includes(stopKey)}
+												onClick={() => {
+													if (flight.plan.length >= 12 && !flight.plan.includes(stopKey)) {
+														setDeck('plan');
+														return;
+													}
+													saveFlight({
+														...flight,
+														plan: flight.plan.includes(stopKey)
+															? flight.plan.filter((x) => x !== stopKey)
+															: [...flight.plan, stopKey],
+													});
+												}}
+											>
+												{flight.plan.includes(stopKey) ? 'Убрать из плана' : '+ В план'}
+											</button>
+											<button
+												aria-pressed={(flight.plan.includes(stopKey) ? flight.done : flight.visited).includes(
+													stopKey
+												)}
+												onClick={() => {
+													const remove = flight.plan.includes(stopKey)
+														? flight.done.includes(stopKey)
+														: flight.visited.includes(stopKey);
+													saveFlight({
+														...flight,
+														done: remove
+															? flight.done.filter((x) => x !== stopKey)
+															: [...flight.done, stopKey],
+														visited:
+															remove && !flight.plan.includes(stopKey)
+																? flight.visited.filter((x) => x !== stopKey)
+																: [...flight.visited, stopKey],
+													});
+												}}
+											>
+												{(flight.plan.includes(stopKey) ? flight.done : flight.visited).includes(stopKey)
+													? '✓ Пройдено'
+													: 'Отметить прохождение'}
+											</button>
+										</div>
+									)}
 									{best && (
 										<a href={withBase('/' + route(best.f, best.relic))}>
 											{best.f.node} · {best.relic.id} · ≈ {Math.round(best.rate)} пл./ч ↗

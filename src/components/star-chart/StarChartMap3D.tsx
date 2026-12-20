@@ -63,7 +63,15 @@ export function StarChartMap3D({
 	}, []);
 	useEffect(() => {
 		scene.current?.refresh();
-	}, [view.focus, view.deimos, view.duviri, filtered, [...markers.keys()].join(), [...counts.keys()].join()]);
+	}, [
+		view.path?.join(),
+		view.focus,
+		view.deimos,
+		view.duviri,
+		filtered,
+		[...markers.keys()].join(),
+		[...counts.keys()].join(),
+	]);
 	const active = destinations.find((body) => body.id === view.focus);
 
 	return (

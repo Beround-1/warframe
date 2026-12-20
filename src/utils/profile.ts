@@ -25,6 +25,7 @@ const keys = new Set([
 	'tenno-desk-v1',
 	'tenno-farm-v1',
 	'tenno-watch',
+	'tenno-flight-v1',
 	'tenno-portfolio-v1',
 	'tenno-pro-alerts-v1',
 	'tenno-arsenal-stars',
