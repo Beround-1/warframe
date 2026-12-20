@@ -23,6 +23,7 @@ export const handlePattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{2,23}$/;
 const keys = new Set([
 	profileKey,
 	'tenno-desk-v1',
+	'tenno-vex-memory-v2',
 	'tenno-farm-v1',
 	'tenno-watch',
 	'tenno-flight-v1',

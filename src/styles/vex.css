@@ -106,8 +106,8 @@ body.atlasPage .vexRoot {
 	position: fixed;
 	right: 16px;
 	bottom: 16px;
-	width: min(411px, calc(100vw - 32px));
-	height: min(620px, calc(100dvh - 32px));
+	width: min(456px, calc(100vw - 32px));
+	height: min(790px, calc(100dvh - 32px));
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -307,10 +307,149 @@ html .vexRoot form button:last-child {
 		right: 6px;
 		bottom: 6px;
 		width: calc(100vw - 12px);
-		height: min(615px, calc(100dvh - 12px));
+		height: min(750px, calc(100dvh - 12px));
 	}
 	.vexIntro .vexCore {
 		width: 75px;
 		height: 75px;
 	}
+}
+
+.vexRoot .vexPanel {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.vexRoot .vexLog {
+	min-height: 120px;
+}
+.vexTabs {
+	display: flex;
+	gap: 5px;
+	padding: 6px 14px;
+	border-bottom: 1px solid var(--vl);
+}
+.vexTabs button {
+	flex: 1;
+}
+.vexSpeech {
+	font-size: 12px;
+	color: #bdd2db;
+	padding: 6px 17px 0;
+	border-top: 1px solid var(--vl);
+}
+.vexSpeech label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 28px;
+}
+.vexSpeech input {
+	accent-color: var(--vx);
+	width: 16px;
+	height: 16px;
+}
+.vexSpeech span {
+	display: block;
+	font-size: 11px;
+	color: #9bb6c9;
+	overflow-wrap: anywhere;
+	max-height: 48px;
+	overflow: auto;
+}
+.vexNotebook {
+	padding: 18px;
+	overflow: auto;
+	min-height: 175px;
+}
+.vexNotebook p {
+	font-size: 13px;
+	color: #b6cad9;
+	margin: 8px 0 16px;
+}
+.vexNotebook p[role='status'] {
+	color: var(--vx);
+}
+.vexFields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin-bottom: 20px;
+}
+.vexFields label {
+	font-size: 13px;
+	color: #d4e7f5;
+}
+html .vexNotebook :is(input, select) {
+	display: block;
+	width: 100%;
+	min-width: 0;
+	background: #06131e;
+	color: white;
+	font: inherit;
+	border-radius: 6px;
+	border: 1px solid #405867;
+	padding: 9px;
+	margin-top: 4px;
+}
+.vexNote {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	justify-content: space-between;
+	overflow-wrap: anywhere;
+	border-bottom: 1px solid var(--vl);
+	padding: 8px 0;
+}
+html .vexRoot .vexNotebook button {
+	border-color: var(--vl);
+	color: var(--vg);
+	padding-inline: 9px;
+}
+.vexRoot .vexReply small {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+html .vexRoot .vexReply small button {
+	min-height: 26px;
+}
+.vexIntro strong {
+	overflow-wrap: anywhere;
+}
+@media (max-height: 700px) {
+	.vexRoot .vexHead {
+		padding-block: 6px;
+	}
+	.vexRoot .vexHints {
+		max-height: 80px;
+		flex-shrink: 0;
+	}
+	.vexIntro .vexCore {
+		display: none;
+	}
+	.vexRoot .vexConsent {
+		padding-block: 5px;
+	}
+	.vexRoot .vexLog {
+		padding-block: 6px;
+	}
+}
+
+html .vexRoot .vexPanel .vexFields select {
+	background-color: #06131e !important;
+	color: #eaf6ff !important;
+	font-size: 13px !important;
+	padding: 9px !important;
+	height: 40px;
+	border: 1px solid #405867 !important;
+}
+.vexNote button {
+	white-space: nowrap;
+	flex: none;
+}
+.vexNote input {
+	flex: 1;
+}
+html .vexRoot .vexPanel .vexNote button {
+	font-size: 13px;
 }

@@ -1,3 +1,17 @@
+import { VexNotebook } from './VexNotebook';
+import { useVexVoice, MicButton } from './VexVoice';
+import {
+	privateText,
+	loadMemory,
+	memoryKey,
+	operator,
+	personal,
+	remember,
+	assistant,
+	followup,
+	buildContext,
+	type Memory,
+} from '../utils/vexMemory';
 import { validateReply } from '../utils/vexDialog';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, ArrowUpRight, Volume2, VolumeX, Trash2, X, Square } from 'lucide-react';
@@ -8,7 +22,10 @@ import '../styles/vex.css';
 type Line = Result & { user?: boolean; source?: string };
 const key = 'tenno-vex-session';
 const examples = [
-	'Фарм на 30 минут',
+	'Мой брифинг',
+	'Мой фарм',
+	'Мой билд',
+	'Что ты помнишь?',
 	'Где нейродатчики?',
 	'Цена Volt Prime Set',
 	'Открой Сатурн',
@@ -25,12 +42,12 @@ function memory(): Line[] {
 		return [];
 	}
 }
-async function chat(question: string, signal: AbortSignal): Promise<Line> {
+async function chat(question: string, signal: AbortSignal, context?: string): Promise<Line> {
 	const response = await fetch(withBase('/api/tenno/vex'), {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
-		body: JSON.stringify({ question }),
+		body: JSON.stringify({ question, context }),
 	});
 	if (response.status === 429) return { text: 'Лимит запросов к ИИ исчерпан. Команды и Кодекс доступны.' };
 	if (!response.ok) throw Error();
@@ -63,6 +80,31 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 		[rows, setRows] = useState(memory);
 	const [provider, setProvider] = useState(''),
 		[consent, allow] = useState(false);
+	const [prefs, pref] = useState(loadMemory),
+		[book, showBook] = useState(false),
+		[share, shareWith] = useState(false);
+	const mic = useVexVoice((s) => submit(s, true), type);
+	function saveMemory(v: Memory) {
+		try {
+			localStorage.setItem(memoryKey, JSON.stringify(v));
+			pref(v);
+			return true;
+		} catch {
+			return false;
+		}
+	}
+	useEffect(() => {
+		if (!open) return;
+		function refresh() {
+			pref(loadMemory());
+		}
+		refresh();
+		const sync = (e: StorageEvent) => {
+			if (!e.key || e.key === memoryKey) refresh();
+		};
+		window.addEventListener('storage', sync);
+		return () => window.removeEventListener('storage', sync);
+	}, [open]);
 	const dialogEnabled = !!provider && consent;
 	useEffect(() => {
 		if (!open) {
@@ -108,6 +150,11 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 		timer.current = window.setTimeout(() => note(''), 3200);
 	}
 	function close() {
+		mic.stop();
+		mic.mode(false);
+		window.speechSynthesis?.cancel();
+		shareWith(false);
+		showBook(false);
 		abort.current?.abort();
 		toggle(false);
 		trigger.current?.focus({ preventScroll: true });
@@ -135,7 +182,18 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 	}, [open]);
 	useEffect(() => {
 		if (log.current) log.current.scrollTop = log.current.scrollHeight;
-	}, [rows, open, busy]);
+	}, [rows, open, busy, book]);
+	useEffect(() => {
+		if (!open || book || busy) return;
+		function key(e: KeyboardEvent) {
+			if (e.altKey && e.code === 'KeyM' && !e.repeat) {
+				e.preventDefault();
+				mic.start();
+			}
+		}
+		window.addEventListener('keydown', key, true);
+		return () => window.removeEventListener('keydown', key, true);
+	});
 	function store(lines: Line[]) {
 		const recent = lines.slice(-24);
 		setRows(recent);
@@ -169,11 +227,11 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 			const text = (e as CustomEvent<string>).detail;
 			if (typeof text !== 'string') return;
 			if (!abort.current) store([...rows, { text, source: 'VEX · Штаб', path: '/#ops', label: 'Штаб' }]);
-			if (voice) say(text);
+			if (voice && !mic.listening) say(text);
 		}
 		window.addEventListener('vex:signal', receive);
 		return () => window.removeEventListener('vex:signal', receive);
-	}, [rows, voice]);
+	}, [rows, voice, mic.listening]);
 	function say(line: string) {
 		const synth = window.speechSynthesis;
 		const ru = synth?.getVoices().find((v) => v.localService && v.lang.startsWith('ru'));
@@ -189,12 +247,25 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 		synth.speak(utterance);
 		return true;
 	}
-	async function submit(raw: string) {
-		const query = raw.trim().slice(0, 600);
-		if (!query || abort.current) return;
+	async function submit(raw: string, spoken = false) {
+		const original = raw.trim().slice(0, 600);
+		if (!original || abort.current) return;
+		mic.stop();
+		const query = followup(original, rows, frames, prefs);
+		const saved = remember(original, prefs, frames);
+		if (
+			spoken &&
+			(saved || /уведом|сообщи|оповести|поставь сигнал|отслеживай|запомни|забудь|удали|добавь/i.test(query))
+		) {
+			type(original);
+			return;
+		}
 		const control = new AbortController();
 		abort.current = control;
-		const next = [...rows, { user: true, text: query }];
+		const next = [
+			...rows,
+			{ user: true, text: saved && privateText(original) ? 'Запрос не сохранён' : query },
+		];
 		store(next);
 		type('');
 		hints(false);
@@ -203,9 +274,20 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 		let ai = false;
 		try {
 			const { command, intel } = await import('../utils/vex');
-			const direct = command(query, frames);
+			if (control.signal.aborted) throw Error();
+			const direct = saved
+				? ({
+						text:
+							saved.value && !saveMemory(saved.value)
+								? 'Не удалось сохранить память на устройстве.'
+								: saved.text,
+					} as Result)
+				: (assistant(original, prefs) ?? command(query, frames));
 			const action = direct ?? (await import('../utils/vexGuides')).codexFact(query);
-			if (direct && direct !== 'feed' && direct.path === '/relay/?tab=5' && !direct.go) {
+			if (spoken && !action) {
+				type(original);
+				result = { text: 'Проверь текст и нажми ↑ для отправки.' };
+			} else if (direct && direct !== 'feed' && direct.path === '/relay/?tab=5' && !direct.go) {
 				const { relayState } = await import('../utils/relay');
 				const data = await relayState(new URLSearchParams(), control.signal);
 				const names = data.people.filter((p) => p.online && p.friend).map((p) => p.name);
@@ -225,10 +307,7 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 				});
 				if (!r.ok) throw Error();
 				const { minutes } = await import('./terminal/model');
-				let person;
-				try {
-					person = JSON.parse(localStorage.getItem('tenno-desk-v1') ?? 'null');
-				} catch {}
+				const person = personal(prefs);
 				const feed = await r.json();
 				const { marketAnswer } = await import('../utils/proVex');
 				const answer = await marketAnswer(
@@ -246,7 +325,11 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 			else if (dialogEnabled) {
 				ai = true;
 				status('VEX обдумывает ответ…');
-				result = await chat(query, control.signal);
+				result = await chat(
+					original,
+					control.signal,
+					share ? buildContext(original, prefs, rows) : undefined
+				);
 			} else {
 				const { guidance } = await import('../utils/vexGuides');
 				const { path, notes } = guidance(query);
@@ -276,7 +359,7 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 		status('');
 		if (control.signal.aborted) return;
 		store([...next, result]);
-		if (voice) say(result.text);
+		if (voice && !result.go) say(result.text);
 		if (result.go && result.path) navigate(result.path, result.label || result.text);
 		else input.current?.focus({ preventScroll: true });
 	}
@@ -303,7 +386,7 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 					<div className="vexHead">
 						<Core />
 						<div>
-							<strong>VEX</strong>
+							<strong>VEX 2.0</strong>
 							<small>{dialogEnabled ? 'Команды и ИИ' : 'Команды и Кодекс'}</small>
 						</div>
 						<button
@@ -335,85 +418,146 @@ export default function Vex({ frames }: { frames: Frame[] }) {
 							<X />
 						</button>
 					</div>
-					{provider && (
-						<label className="vexConsent">
-							<input
-								type="checkbox"
-								checked={consent}
-								disabled={!!busy}
-								onChange={(e) => allow(e.target.checked)}
-							/>
-							<span>
-								Спрашивать {provider} до закрытия чата. Передаётся только текущий вопрос, если команды и
-								Кодекс не дали точного ответа. Не вводи личные данные.
-							</span>
-						</label>
-					)}
-					<div className="vexLog" role="log" ref={log}>
-						{!rows.length && (
-							<div className="vexIntro">
-								<Core />
-								<strong>На связи, Оператор.</strong>
-								<p>Куда держим курс? Могу найти нужный ресурс, сверить цену или собрать маршрут.</p>
+					<div className="vexTabs">
+						<button aria-pressed={!book} onClick={() => showBook(false)}>
+							Диалог
+						</button>
+						<button
+							disabled={!!busy}
+							aria-pressed={book}
+							onClick={() => {
+								mic.stop();
+								showBook(true);
+							}}
+						>
+							Память · {prefs.notes.length}
+						</button>
+					</div>
+					{book ? (
+						<VexNotebook memory={prefs} save={saveMemory} frames={frames} />
+					) : (
+						<>
+							{provider && (
+								<label className="vexConsent">
+									<input
+										type="checkbox"
+										checked={consent}
+										disabled={!!busy}
+										onChange={(e) => {
+											allow(e.target.checked);
+											shareWith(false);
+										}}
+									/>
+									<span>Спрашивать {provider}, если нет ответа в Кодексе и командах. До закрытия чата.</span>
+								</label>
+							)}
+							{dialogEnabled && (
+								<label className="vexConsent">
+									<input
+										type="checkbox"
+										disabled={!!busy}
+										checked={share}
+										onChange={(e) => shareWith(e.target.checked)}
+									/>
+									<span>
+										Передавать также позывной, ранг, фрейм, план фарма, заметки и до двух прошлых диалогов с
+										Gemini.
+									</span>
+								</label>
+							)}
+							<div className="vexLog" role="log" ref={log}>
+								{!rows.length && (
+									<div className="vexIntro">
+										<Core />
+										<strong>На связи, {operator(prefs).name}.</strong>
+										<p>Скажи «Мой брифинг» или «Запомни, я фармлю по 30 минут».</p>
+									</div>
+								)}
+								{rows.map((row, i) => (
+									<div className={row.user ? 'vexUser' : 'vexReply'} key={i}>
+										{!row.user && (
+											<small>
+												{row.source ?? 'VEX'}{' '}
+												<button aria-label="Озвучить ответ" onClick={() => say(row.text)}>
+													<Volume2 />
+												</button>
+											</small>
+										)}
+										{row.text}
+										{row.path && (
+											<button className="vexLink" onClick={() => navigate(row.path!, row.label!)}>
+												{row.label}
+												<ArrowUpRight />
+											</button>
+										)}
+									</div>
+								))}
+								{busy && <small role="status">{busy}</small>}
 							</div>
-						)}
-						{rows.map((row, i) => (
-							<div className={row.user ? 'vexUser' : 'vexReply'} key={i}>
-								{!row.user && <small>{row.source ?? 'VEX'}</small>}
-								{row.text}
-								{row.path && (
-									<button className="vexLink" onClick={() => navigate(row.path!, row.label!)}>
-										{row.label}
-										<ArrowUpRight />
+							{suggest && (
+								<div className="vexHints">
+									{examples.map((e) => (
+										<button key={e} onClick={() => submit(e)}>
+											{e}
+										</button>
+									))}
+								</div>
+							)}
+							<div className="vexSpeech">
+								<label>
+									<input
+										type="checkbox"
+										checked={mic.auto}
+										disabled={mic.listening}
+										onChange={(e) => mic.mode(e.target.checked)}
+									/>{' '}
+									Выполнять знакомые команды сразу
+								</label>
+								<span role="status">
+									{mic.hint || 'Alt + M · Браузер может передать звук службе распознавания.'}
+								</span>
+							</div>
+							<form
+								onSubmit={(e) => {
+									e.preventDefault();
+									submit(text);
+								}}
+							>
+								<button
+									type="button"
+									title="Примеры команд"
+									aria-label="Примеры команд"
+									aria-pressed={suggest}
+									onClick={() => hints(!suggest)}
+								>
+									?
+								</button>
+								<input
+									ref={input}
+									readOnly={mic.listening}
+									aria-label="Сообщение VEX"
+									placeholder="Спроси VEX…"
+									autoComplete="off"
+									maxLength={600}
+									value={text}
+									onChange={(e) => {
+										mic.clear();
+										type(e.target.value);
+									}}
+								/>
+								<MicButton voice={mic} disabled={!!busy} />
+								{busy ? (
+									<button type="button" aria-label="Остановить" onClick={() => abort.current?.abort()}>
+										<Square />
+									</button>
+								) : (
+									<button disabled={!text.trim()} aria-label="Отправить" type="submit">
+										<ArrowUp />
 									</button>
 								)}
-							</div>
-						))}
-						{busy && <small role="status">{busy}</small>}
-					</div>
-					{suggest && (
-						<div className="vexHints">
-							{examples.map((e) => (
-								<button key={e} onClick={() => submit(e)}>
-									{e}
-								</button>
-							))}
-						</div>
+							</form>
+						</>
 					)}
-					<form
-						onSubmit={(e) => {
-							e.preventDefault();
-							submit(text);
-						}}
-					>
-						<button
-							type="button"
-							title="Примеры команд"
-							aria-label="Примеры команд"
-							aria-pressed={suggest}
-							onClick={() => hints(!suggest)}
-						>
-							?
-						</button>
-						<input
-							ref={input}
-							aria-label="Сообщение VEX"
-							placeholder="Спроси VEX…"
-							autoComplete="off"
-							maxLength={600}
-							value={text}
-							onChange={(e) => type(e.target.value)}
-						/>
-						{busy ? (
-							<button type="button" aria-label="Остановить" onClick={() => abort.current?.abort()}>
-								<Square />
-							</button>
-						) : (
-							<button disabled={!text.trim()} aria-label="Отправить" type="submit">
-								<ArrowUp />
-							</button>
-						)}
-					</form>
 				</section>
 			)}
 		</div>
